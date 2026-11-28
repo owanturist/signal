@@ -397,6 +397,18 @@
       }
     },
 
+    // the ui prototype allows `use*` calls in branches and loops
+    {
+      "includes": ["packages/ui/**/*"],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "useHookAtTopLevel": "off"
+          }
+        }
+      }
+    },
+
     // public packages test env setup
     {
       "includes": ["packages/signal*/tests/**/*.{ts,tsx}"],
