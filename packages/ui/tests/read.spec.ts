@@ -1,6 +1,5 @@
 import { type Monitor, Signal } from "@owanturist/signal"
-
-import { button, component, div, mount, read } from "../src"
+import { button, component, div, mount, read } from "@owanturist/ui"
 
 import { click, text } from "./helpers"
 

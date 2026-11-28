@@ -63,9 +63,9 @@ function key<TResult>(id: Key, execute: () => TResult): TResult {
 /**
  * Builds the identity from outer scopes to the call's own id, with the hook kind last.
  */
-function identify(owner: Owner, kind: Slot["kind"], id: Key): string {
+function identify(owner: Owner, kind: Slot["kind"], id: string): string {
   return JSON.stringify([...owner.scope, id, kind])
 }
 
 export type { Owner }
-export { getOwner, identify, key, runAsOwner }
+export { getOwner, identify, key, runAsOwner, runInScope }

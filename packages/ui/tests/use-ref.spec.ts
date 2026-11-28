@@ -1,6 +1,5 @@
 import { type Monitor, Signal } from "@owanturist/signal"
-
-import { button, component, div, mount, read, useEffect, useRef } from "../src"
+import { button, component, div, mount, read, useEffect, useRef } from "@owanturist/ui"
 
 import { click, text } from "./helpers"
 
@@ -11,7 +10,7 @@ it("keeps a lazily initialized value across re-renders", () => {
   const App = component(() => {
     read(tick)
 
-    const count = useRef(init, "count")
+    const count = useRef(init)
 
     expectTypeOf(count).toEqualTypeOf<Signal<number>>()
 
@@ -52,7 +51,7 @@ it("passes one untracked monitor to the initializer without subscribing the rend
     read(tick)
     onRender()
 
-    const value = useRef(init, "value")
+    const value = useRef(init)
 
     expectTypeOf(value).toEqualTypeOf<number>()
 
@@ -93,7 +92,7 @@ it("keeps initializer reads untracked and restores render tracking afterwards", 
       log.push(`init:${read(source)}`)
 
       return read(source)
-    }, "value")
+    })
 
     log.push(`render:${read(tick)}`)
 
@@ -129,7 +128,7 @@ it("lives while its branch renders, even after an early return", () => {
       return div({}, ["closed"])
     }
 
-    const draft = useRef(init, "draft")
+    const draft = useRef(init)
 
     return button({ onClick: () => draft.write("edited") }, [read(draft)])
   })
@@ -167,7 +166,7 @@ it("keeps an explicitly mutable object across re-renders", () => {
   const App = component(() => {
     read(tick)
 
-    const ref = useRef({ current: 0 }, "ref")
+    const ref = useRef({ current: 0 })
 
     expectTypeOf(ref).toEqualTypeOf<{ current: number }>()
     ref.current += 1
@@ -199,7 +198,7 @@ it.each([0, false, "", null, undefined, 42])(
     const values: Array<unknown> = []
 
     const App = component(() => {
-      values.push(useRef(read(input), "value"))
+      values.push(useRef(read(input)))
 
       return null
     })
@@ -222,7 +221,7 @@ it("does not call an initializer again when its saved value is undefined", () =>
 
   const App = component(() => {
     read(tick)
-    expect(useRef(init, "value")).toBeUndefined()
+    expect(useRef(init)).toBeUndefined()
 
     return null
   })
@@ -248,7 +247,7 @@ it("retains a function returned by an initializer without calling the saved func
   const App = component(() => {
     read(tick)
 
-    const saved = useRef(init, "callback")
+    const saved = useRef(init)
 
     expectTypeOf(saved).toEqualTypeOf<typeof callback>()
     log.push(saved)
@@ -271,7 +270,7 @@ it("retains a function returned by an initializer without calling the saved func
   root.unmount()
 })
 
-it("starts fresh when a branch switches between hook types sharing an id", () => {
+it("starts fresh when a branch switches between refs and effects", () => {
   const log: Array<string> = []
 
   const isEffect = Signal(false)
@@ -279,17 +278,13 @@ it("starts fresh when a branch switches between hook types sharing an id", () =>
 
   const App = component(() => {
     if (read(isEffect)) {
-      useEffect(
-        () => {
-          log.push("start")
+      useEffect(() => {
+        log.push("start")
 
-          return () => {
-            log.push("stop")
-          }
-        },
-        [],
-        "value",
-      )
+        return () => {
+          log.push("stop")
+        }
+      }, [])
 
       return div({}, ["effect"])
     }
@@ -299,7 +294,7 @@ it("starts fresh when a branch switches between hook types sharing an id", () =>
       log.push(`init:${current}`)
 
       return current
-    }, "value")
+    })
 
     return div({}, [value])
   })

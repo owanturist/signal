@@ -1,11 +1,10 @@
 import { Signal } from "@owanturist/signal"
-
-import { button, component, div, key, mount, read, useRef } from "../src"
+import { button, component, div, key, mount, read, useRef } from "@owanturist/ui"
 
 import { click, text } from "./helpers"
 
 function useCounter() {
-  const count = useRef(() => Signal(0), "count")
+  const count = useRef(() => Signal(0))
 
   return {
     count,
@@ -24,7 +23,7 @@ it("keeps per-item state when the list reorders", () => {
       {},
       read(items).map((item) =>
         key(item.id, () => {
-          const count = useRef(() => Signal(0), "count")
+          const count = useRef(() => Signal(0))
 
           return button(
             {
@@ -116,7 +115,7 @@ it("re-keys a node that a helper already keyed", () => {
   const labels = Signal(["a", "b"])
 
   const Row = component((label: string) => {
-    const count = useRef(() => Signal(0), "count")
+    const count = useRef(() => Signal(0))
 
     return button(
       {
@@ -150,26 +149,26 @@ it("re-keys a node that a helper already keyed", () => {
   expect(text(root)).toBe("b:1a:0")
 })
 
-it("throws when the same helper is called twice without a key", () => {
+it("throws when a helper repeats at one call site without item keys", () => {
   const App = component(() => {
-    useCounter()
-    useCounter()
+    for (const _value of [1, 2]) {
+      useCounter()
+    }
 
     return div({}, [])
   })
 
-  expect(() => mount(App())).toThrow('The identity ["count","ref"] is used twice in one render.')
+  expect(() => mount(App())).toThrow('","ref"] is used twice in one render.')
 })
 
 it("throws when the same helper is called twice with the same key", () => {
   const App = component(() => {
-    key("counter", () => useCounter())
-    key("counter", () => useCounter())
+    for (const _value of [1, 2]) {
+      key("counter", () => useCounter())
+    }
 
     return div({}, [])
   })
 
-  expect(() => mount(App())).toThrow(
-    'The identity ["counter","count","ref"] is used twice in one render.',
-  )
+  expect(() => mount(App())).toThrow('The identity ["counter",')
 })

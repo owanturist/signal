@@ -1,6 +1,5 @@
 import { Signal } from "@owanturist/signal"
-
-import { component, div, mount, read, useEffect } from "../src"
+import { component, div, mount, read, useEffect } from "@owanturist/ui"
 
 import { text } from "./helpers"
 
@@ -14,19 +13,15 @@ it("flushes only its own renders and effects when roots share signals", () => {
     const value = read(count)
 
     log.push(`render:${label}:${value}`)
-    useEffect(
-      () => {
-        const current = read(source)
+    useEffect(() => {
+      const current = read(source)
 
-        log.push(`start:${label}:${value}:${current}`)
+      log.push(`start:${label}:${value}:${current}`)
 
-        return () => {
-          log.push(`stop:${label}:${value}:${current}`)
-        }
-      },
-      [label, value],
-      "effect",
-    )
+      return () => {
+        log.push(`stop:${label}:${value}:${current}`)
+      }
+    }, [label, value])
 
     return div({}, [label, ":", value])
   })
@@ -94,13 +89,9 @@ it("updates independent roots automatically in microtasks", async () => {
   const Counter = component((label: string) => {
     const value = read(count)
 
-    useEffect(
-      () => {
-        log.push(`${label}:${value}`)
-      },
-      [label, value],
-      "effect",
-    )
+    useEffect(() => {
+      log.push(`${label}:${value}`)
+    }, [label, value])
 
     return div({}, [value])
   })
@@ -140,19 +131,15 @@ it("unmounts pending renders and effects without affecting another root", async 
     const value = read(count)
 
     log.push(`render:${label}:${value}`)
-    useEffect(
-      () => {
-        const current = read(source)
+    useEffect(() => {
+      const current = read(source)
 
-        log.push(`start:${label}:${current}`)
+      log.push(`start:${label}:${current}`)
 
-        return () => {
-          log.push(`stop:${label}:${current}`)
-        }
-      },
-      [label],
-      "effect",
-    )
+      return () => {
+        log.push(`stop:${label}:${current}`)
+      }
+    }, [label])
 
     return div({}, [value])
   })
@@ -214,13 +201,9 @@ it("keeps another root's pending work when one root exceeds the update limit", (
   })
 
   const Counter = component(() => {
-    useEffect(
-      () => {
-        log.push(read(count))
-      },
-      [],
-      "effect",
-    )
+    useEffect(() => {
+      log.push(read(count))
+    }, [])
 
     return div({}, [read(count)])
   })

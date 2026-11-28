@@ -1,29 +1,39 @@
 import { Signal } from "@owanturist/signal"
-
-import { button, component, div, key, mount, read, useEffect, useRef } from "../src"
+import { button, component, div, key, mount, read, useEffect, useRef } from "@owanturist/ui"
 
 import { click } from "./helpers"
+import { Effect, Ref } from "./fixtures/uncompiled"
+
+it("requires the compiler for refs", () => {
+  expect(() => mount(Ref())).toThrow("useRef requires the UI hooks compiler.")
+})
+
+it("requires the compiler for effects", () => {
+  expect(() => mount(Effect())).toThrow("useEffect requires the UI hooks compiler.")
+})
 
 it("throws when one ref identity is used twice in a render", () => {
   const App = component(() => {
-    useRef(1, "value")
-    useRef(2, "value")
+    for (const value of [1, 2]) {
+      useRef(value)
+    }
 
     return div({}, [])
   })
 
-  expect(() => mount(App())).toThrow('The identity ["value","ref"] is used twice in one render.')
+  expect(() => mount(App())).toThrow('","ref"] is used twice in one render.')
 })
 
 it("throws when one effect identity is used twice in a render", () => {
   const App = component(() => {
-    useEffect(() => undefined, [], "value")
-    useEffect(() => undefined, [], "value")
+    for (const _value of [1, 2]) {
+      useEffect(() => undefined, [])
+    }
 
     return div({}, [])
   })
 
-  expect(() => mount(App())).toThrow('The identity ["value","effect"] is used twice in one render.')
+  expect(() => mount(App())).toThrow('","effect"] is used twice in one render.')
 })
 
 it("throws when a creator is called in an event handler", () => {
@@ -31,7 +41,7 @@ it("throws when a creator is called in an event handler", () => {
     button(
       {
         onClick: () => {
-          useRef(1, "late")
+          useRef(1)
         },
       },
       ["click me"],
@@ -47,13 +57,9 @@ it("throws when a creator is called in an event handler", () => {
 
 it("throws when a creator is called in an effect", () => {
   const App = component(() => {
-    useEffect(
-      () => {
-        useRef(1, "late")
-      },
-      [],
-      "effect",
-    )
+    useEffect(() => {
+      useRef(1)
+    }, [])
 
     return div({}, [])
   })

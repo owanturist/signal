@@ -1,0 +1,47 @@
+import type { Destructor, Monitor } from "@owanturist/signal"
+
+import { EffectSlot } from "./effect-slot"
+import { getOwner, identify } from "./owner"
+import { read, runWithMonitor } from "./read"
+
+function isInitializer<TValue>(
+  initial: TValue | ((monitor: Monitor) => TValue),
+): initial is (monitor: Monitor) => TValue {
+  return typeof initial === "function"
+}
+
+function useRef<TValue>(id: string, initial: TValue | ((monitor: Monitor) => TValue)): TValue {
+  const owner = getOwner("useRef")
+  const identity = identify(owner, "ref", id)
+  const slot = owner.instance.claim(identity)
+
+  if (slot?.kind === "ref") {
+    // biome-ignore lint/nursery/noUnsafeTypeAssertion: this identity stores the TValue supplied as the initial value or returned by its initializer
+    return slot.value as TValue
+  }
+
+  const value = isInitializer(initial) ? runWithMonitor(null, () => read(initial)) : initial
+
+  owner.instance.store(identity, { kind: "ref", value })
+
+  return value
+}
+
+function useEffect(
+  id: string,
+  listener: () => Destructor,
+  dependencies?: ReadonlyArray<unknown>,
+): void {
+  const owner = getOwner("useEffect")
+  const identity = identify(owner, "effect", id)
+  const slot = owner.instance.claim(identity)
+
+  if (slot?.kind === "effect") {
+    slot.listener = listener
+    slot.dependencies = dependencies
+  } else {
+    owner.instance.store(identity, new EffectSlot(listener, dependencies, owner.instance.scheduler))
+  }
+}
+
+export { useEffect, useRef }

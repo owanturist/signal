@@ -1,61 +1,47 @@
 import type { Destructor, Monitor } from "@owanturist/signal"
 
-import { EffectSlot } from "./effect-slot"
-import type { Key } from "./node"
-import { getOwner, identify } from "./owner"
-import { read, runWithMonitor } from "./read"
+import { getOwner } from "./owner"
 
-function isInitializer<TValue>(
-  initial: TValue | ((monitor: Monitor) => TValue),
-): initial is (monitor: Monitor) => TValue {
-  return typeof initial === "function"
+function requireCompiler(hook: string, ..._args: ReadonlyArray<unknown>): never {
+  getOwner(hook)
+
+  throw new Error(`${hook} requires the UI hooks compiler.`)
 }
 
 /**
- * Retains the initial value directly while renders keep calling this id.
- * A function is called once with an untracked monitor to initialize the value.
- * Wrap a function in an initializer to retain it.
- * The first render that doesn't call this id drops the value.
+ * Retains the initial value directly for this call site's lifetime, without a wrapper.
+ * Requires the UI hooks compiler. Enclosing keys and helper scopes define its identity.
+ *
+ * A function is a lazy initializer, called once with an untracked monitor.
+ * Reads through `read()` inside it are also untracked. To retain a function,
+ * return it from an initializer. Later initial arguments do not replace the saved value.
+ *
+ * The first committed render that skips this hook drops the value.
+ * Calling it again starts a fresh lifetime. Declare it before a branch or early return
+ * when its value should survive that branch becoming inactive.
  */
-function useRef<TValue>(initial: TValue | ((monitor: Monitor) => TValue), id: Key): TValue {
-  const owner = getOwner("useRef")
-  const identity = identify(owner, "ref", id)
-  const slot = owner.instance.claim(identity)
-
-  if (slot?.kind === "ref") {
-    // biome-ignore lint/nursery/noUnsafeTypeAssertion: this identity stores the TValue supplied as the initial value or returned by its initializer
-    return slot.value as TValue
-  }
-
-  const value = isInitializer(initial) ? runWithMonitor(null, () => read(initial)) : initial
-
-  owner.instance.store(identity, { kind: "ref", value })
-
-  return value
+function useRef<TValue>(initial: TValue | ((monitor: Monitor) => TValue)): TValue {
+  return requireCompiler("useRef", initial)
 }
 
 /**
- * Runs `listener()` after the first commit, then when a dependency changes by Object.is
- * or a signal read through `read` changes. An empty array skips render-driven re-runs;
- * undefined runs after every render. Re-runs wait for pending renders, use the latest closure,
- * and clean up the previous run first.
- * The first render that doesn't call this id disposes it.
+ * Runs `listener()` after the first commit. Requires the UI hooks compiler.
+ * Enclosing keys and helper scopes define its identity.
+ *
+ * Dependencies are compared by length and Object.is; their number can change.
+ * An empty array skips render-driven re-runs. Omitted or undefined dependencies
+ * request a run after every render.
+ *
+ * The listener receives no arguments. Synchronous signals read through `read()`
+ * also trigger re-runs, independently of the dependency array. Each run replaces
+ * those subscriptions. Reads in promises, timers, and code after await are untracked.
+ *
+ * Re-runs wait for this root's pending renders and use the latest render's closure.
+ * The listener's returned cleanup runs untracked before a re-run, when a committed
+ * render skips this hook, or on unmount. Calling an inactive hook starts a fresh lifetime.
  */
-function useEffect(
-  listener: () => Destructor,
-  dependencies: ReadonlyArray<unknown> | undefined,
-  id: Key,
-): void {
-  const owner = getOwner("useEffect")
-  const identity = identify(owner, "effect", id)
-  const slot = owner.instance.claim(identity)
-
-  if (slot?.kind === "effect") {
-    slot.listener = listener
-    slot.dependencies = dependencies
-  } else {
-    owner.instance.store(identity, new EffectSlot(listener, dependencies, owner.instance.scheduler))
-  }
+function useEffect(listener: () => Destructor, dependencies?: ReadonlyArray<unknown>): void {
+  requireCompiler("useEffect", listener, dependencies)
 }
 
 export { useEffect, useRef }

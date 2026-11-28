@@ -5,7 +5,10 @@
   "private": true,
   "description": "Prototype of a small UI runtime built on signals, without the rules of hooks",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./compiler": "./compiler/transform.ts",
+    "./compiler-runtime": "./src/compiler-runtime.ts",
+    "./vite": "./compiler/vite.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"
@@ -14,6 +17,8 @@
     "@owanturist/signal": "workspace:*"
   },
   "devDependencies": {
+    "magic-string": "^1.4.5",
+    "oxc-walker": "^1.1.1",
     "vite": "catalog:",
     "vitest": "catalog:"
   }

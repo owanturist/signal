@@ -2,7 +2,23 @@
 
 A private UI runtime built on [`@owanturist/signal`](../signal). Components re-render when their signals change, and hooks can be called in branches, after early returns, and in loops.
 
-The prototype renders a plain node tree. Hook ids are explicit; automatic ids, a DOM renderer, and JSX are planned.
+The prototype renders a plain node tree. A build transform supplies hook identities; a DOM renderer and JSX are planned.
+
+## Hook identities
+
+Enable automatic identities in Vite (and Vitest):
+
+```ts
+import { uiHooks } from "@owanturist/ui/vite"
+
+export default {
+  plugins: [uiHooks()],
+}
+```
+
+Import built-in hooks directly from `@owanturist/ui`; named aliases and namespace imports work. The compiler supplies identities and scopes calls to custom helpers named `use*`, including imported helpers. Compile both helper definitions and their callers. Helper scopes don't key returned nodes; loops still need `key(itemId, fn)`.
+
+Hooks require the compiler; explicit identities are not supported. Development ids include the project-relative file and source location; production ids use a short module hash and call-site number. Compiler errors retain source locations in both modes. Vite selects the format automatically and accepts `include` and `exclude` filters; other tools can use `transformHooks` from `@owanturist/ui/compiler` with `production: true` for compact ids. Optional helper calls and helper calls through `super` currently produce compiler errors.
 
 ## Current API
 
@@ -11,7 +27,7 @@ import { Signal } from "@owanturist/signal"
 import { button, component, mount, read, useRef } from "@owanturist/ui"
 
 const Counter = component((label: string) => {
-  const count = useRef(() => Signal(0), "count")
+  const count = useRef(() => Signal(0))
 
   return button(
     { onClick: () => count.write((value) => value + 1) },
@@ -31,9 +47,9 @@ Define components once. Calling the resulting function creates a node; its rende
 ## Behavior and decisions
 
 - **Use virtual DOM.** Build on the existing reconciler to preserve ordinary JavaScript branches, loops, and helpers. Revisit compiled direct DOM updates only if measurements justify the added complexity.
-- **Identify hooks by call site, scope, and type.** Each hook currently takes an explicit id. `useRef` and `useEffect` have separate namespaces, so they can share an id. Repeating the same hook type and id within one scope during a render throws.
+- **Identify hooks by call site, scope, and type.** The compiler supplies call-site ids and helper scopes. Repeating one hook call site within the same scope during a render throws.
 - **Hook lifetimes follow committed renders.** Skipping a hook drops its retained value or cleans up its effect. Calling it again starts a fresh lifetime. Declare a hook before a branch or early return when its value should survive that branch becoming inactive.
-- **Refs retain values directly.** `useRef(initial, id)` returns the initial value, without an object wrapper. A function is a lazy initializer called once per lifetime with an untracked monitor. To retain a function, return it from an initializer. Use signals for values that should trigger rendering.
+- **Refs retain values directly.** `useRef(initial)` returns the initial value, without an object wrapper. A function is a lazy initializer called once per lifetime with an untracked monitor. To retain a function, return it from an initializer. Use signals for values that should trigger rendering.
 - **Keys cover hooks and children.** `key(id, fn)` scopes hooks inside `fn` and keys the node it returns; the outermost key wins. Use item keys in loops. Unkeyed children are matched by their index among siblings of the same type. For repeated children of one type, retained values stay at their positions when items reorder.
 - **Each mount is independent.** Its renders and effect re-runs batch into a microtask. `root.flush()` settles only that root, and unmounting cancels its pending work. Shared signals can schedule multiple roots without coupling their queues.
 - **Renders commit synchronously.** There are no interruptible or discarded renders. Children currently re-render with their parent; memoization is not implemented.
@@ -44,7 +60,7 @@ Define components once. Calling the resulting function creates a node; its rende
 
 `read((monitor) => result)` supplies the same contextual monitor for custom readers or multiple reads. Use `untracked(signal)` or `untracked((monitor) => result)` from the signal package to explicitly bypass tracking.
 
-`useEffect(listener, dependencies, id)` runs after its first commit. Explicit dependencies are compared by length and `Object.is`; their number can change. `[]` skips render-driven re-runs, while `undefined` requests a run after every render.
+`useEffect(listener, dependencies?)` runs after its first commit. Explicit dependencies are compared by length and `Object.is`; their number can change. `[]` skips render-driven re-runs, while omitted dependencies or `undefined` request a run after every render.
 
 Listeners receive no arguments; signals read with `read()` can also trigger re-runs, independently of the array. Each run replaces those subscriptions and uses the latest render's closure. Pending renders settle before effect re-runs, and cleanup runs before a re-run, when the hook becomes inactive, or on unmount.
 
@@ -52,9 +68,8 @@ The [tests](./tests) cover these contracts.
 
 ## Roadmap
 
-1. **Automatic hook identities.** Add a build transform for built-in hooks and custom helpers named `use*`. Recognize built-ins by import binding and generate stable call-site ids with useful development locations. Helper scopes must preserve hook identity without changing returned nodes' keys. Keep explicit ids supported; loops still need item keys. Decide the generated id transport when implementing the compiler rather than relying on runtime stack traces.
-2. **DOM renderer.** Extend virtual DOM reconciliation to create, update, remove, and reorder actual DOM nodes, including props and event handlers. Keep snapshots available for tests.
-3. **JSX as the primary authoring API.** Keep the current function API for the prototype. Later, lead examples and documentation with JSX. Its runtime will create component nodes from plain render functions receiving props, so `component(render)` is no longer required. Node creation must remain separate from rendering, with the same hook lifetimes and root isolation.
+1. **DOM renderer.** Extend virtual DOM reconciliation to create, update, remove, and reorder actual DOM nodes, including props and event handlers. Keep snapshots available for tests.
+2. **JSX as the primary authoring API.** Keep the current function API for the prototype. Later, lead examples and documentation with JSX. Its runtime will create component nodes from plain render functions receiving props, so `component(render)` is no longer required. Node creation must remain separate from rendering, with the same hook lifetimes and root isolation.
 
 ## Open questions
 

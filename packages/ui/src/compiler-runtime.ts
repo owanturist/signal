@@ -1,0 +1,27 @@
+import type { Key } from "./node"
+import { runInScope } from "./owner"
+
+/**
+ * Generated helper calls evaluate their arguments before entering the helper's scope.
+ * This also preserves await/yield in arguments and avoids a pending global identity.
+ */
+function scopeHook<TArgs extends Array<unknown>, TResult>(
+  id: Key,
+  hook: (...args: TArgs) => TResult,
+): (...args: TArgs) => TResult {
+  return (...args) => runInScope(id, () => hook(...args))
+}
+
+/**
+ * Resolves the receiver and its method once, before evaluating the call's arguments.
+ * Scoping a helper only affects hooks; it never assigns a key to a returned node.
+ */
+function scopeMethod(id: Key, receiver: object, property: PropertyKey) {
+  const hook = Reflect.get(receiver, property)
+
+  return (...args: Array<unknown>): unknown =>
+    runInScope(id, () => Reflect.apply(hook, receiver, args))
+}
+
+export { useEffect, useRef } from "./compiled-hooks"
+export { scopeHook, scopeMethod }

@@ -1,5 +1,4 @@
 import { Signal } from "@owanturist/signal"
-
 import {
   type Child,
   button,
@@ -11,12 +10,12 @@ import {
   span,
   useEffect,
   useRef,
-} from "../src"
+} from "@owanturist/ui"
 
 import { click, text } from "./helpers"
 
 const Counter = component((label: string) => {
-  const count = useRef(() => Signal(0), "count")
+  const count = useRef(() => Signal(0))
 
   return button({ onClick: () => count.write((value) => value + 1) }, [label, ":", read(count)])
 })
@@ -55,19 +54,15 @@ it("renders children passed to a component only when it includes them in its out
       log.push("init")
 
       return "child"
-    }, "label")
+    })
 
-    useEffect(
-      () => {
-        log.push("start")
+    useEffect(() => {
+      log.push("start")
 
-        return () => {
-          log.push("stop")
-        }
-      },
-      [],
-      "effect",
-    )
+      return () => {
+        log.push("stop")
+      }
+    }, [])
 
     return span({}, [label])
   })
@@ -258,7 +253,7 @@ it("remounts a child when its key changes", () => {
   const onUnmount = vi.fn()
 
   const Child = component(() => {
-    useEffect(() => onUnmount, [], "effect")
+    useEffect(() => onUnmount, [])
 
     return Counter("count")
   })
@@ -286,7 +281,7 @@ it("disposes a child's effects when its branch stops rendering", () => {
   const onUnmount = vi.fn()
 
   const Child = component(() => {
-    useEffect(() => onUnmount, [], "effect")
+    useEffect(() => onUnmount, [])
 
     return div({}, ["child"])
   })
