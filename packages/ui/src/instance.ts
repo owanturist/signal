@@ -3,6 +3,7 @@ import { MonitorFactory } from "@owanturist/signal/monitor-factory"
 import type { EffectSlot } from "./effect-slot"
 import type { Child, ComponentVNode, HostVNode, Key, Props } from "./node"
 import { runAsOwner } from "./owner"
+import { runWithMonitor } from "./read"
 import type { Scheduler } from "./scheduler"
 
 type Slot =
@@ -71,10 +72,10 @@ class Instance {
     this.scheduler.unscheduleRender(this)
     this.marked.clear()
 
-    const next = runAsOwner(
+    const next = runWithMonitor(
       // a fresh monitor drops the previous render's dependencies
-      { instance: this, monitor: this.factory.create(), scope: [] },
-      this.node.render,
+      this.factory.create(),
+      () => runAsOwner({ instance: this, scope: [] }, this.node.render),
     )
 
     this.output = reconcile(this.scheduler, this, this.output, next)

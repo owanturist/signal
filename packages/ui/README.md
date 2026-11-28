@@ -40,11 +40,13 @@ Define components once. Calling the resulting function creates a node; its rende
 
 ### Reads and effects
 
-Currently, `read(signal)` subscribes the rendering component and throws outside render. Effect listeners receive their own monitor and use `signal.read(monitor)` for reactive reads.
+`read(signal)` tracks the rendering component or running effect. Reads in ref initializers, cleanup, event handlers, and other code are untracked. Tracking lasts only for the synchronous call; promises, timers, and code after `await` read untracked.
+
+`read((monitor) => result)` supplies the same contextual monitor for custom readers or multiple reads. Use `untracked(signal)` or `untracked((monitor) => result)` from the signal package to explicitly bypass tracking.
 
 `useEffect(listener, dependencies, id)` runs after its first commit. Explicit dependencies are compared by length and `Object.is`; their number can change. `[]` skips render-driven re-runs, while `undefined` requests a run after every render.
 
-Signals read through the listener's monitor can also trigger re-runs, independently of the array. Each run replaces those subscriptions and uses the latest render's closure. Pending renders settle before effect re-runs, and cleanup runs before a re-run, when the hook becomes inactive, or on unmount.
+Listeners receive no arguments; signals read with `read()` can also trigger re-runs, independently of the array. Each run replaces those subscriptions and uses the latest render's closure. Pending renders settle before effect re-runs, and cleanup runs before a re-run, when the hook becomes inactive, or on unmount.
 
 The [tests](./tests) cover these contracts.
 
@@ -56,7 +58,6 @@ The [tests](./tests) cover these contracts.
 
 ## Open questions
 
-- Allow `read()` outside render as an untracked read, and ensure ref initializer reads stay untracked.
 - Improve loop detection so large batches of independent updates do not hit a total-run cap.
 - Memoization, fragments, context, error boundaries, and interruptible renders.
 - Effect re-run ordering and tracking implicit signal conversions such as `String(signal)`.

@@ -1,8 +1,305 @@
-import { Signal, untracked } from "@owanturist/signal"
+import { type Monitor, Signal, untracked } from "@owanturist/signal"
 
 import { component, div, key, mount, read, useEffect, useRef } from "../src"
 
 import { text } from "./helpers"
+
+it("calls its listener without arguments on initial and signal-driven runs", () => {
+  const log: Array<Array<unknown>> = []
+
+  const source = Signal(0)
+
+  const App = component(() => {
+    useEffect(
+      (...args: Array<unknown>) => {
+        log.push(args)
+        read(source)
+      },
+      [],
+      "effect",
+    )
+
+    return null
+  })
+
+  const root = mount(App())
+
+  expect(log).toStrictEqual([[]])
+
+  source.write(1)
+  root.flush()
+
+  expect(log).toStrictEqual([[], []])
+
+  root.unmount()
+})
+
+it("tracks custom readers and multiple signals through its own monitor", ({ monitor }) => {
+  const log: Array<string> = []
+
+  const first = Signal(1)
+  const second = Signal(2)
+  const sum = (monitor: Monitor) => first.read(monitor) + second.read(monitor)
+
+  const App = component(() => {
+    log.push("render")
+    useEffect(
+      () => {
+        expect(read((current) => current)).not.toBe(monitor)
+        log.push(`effect:${read(sum)}`)
+      },
+      [],
+      "effect",
+    )
+
+    return null
+  })
+
+  const root = mount(App())
+
+  expect(log).toStrictEqual(["render", "effect:3"])
+
+  first.write(3)
+  root.flush()
+
+  expect(log).toStrictEqual(["render", "effect:3", "effect:5"])
+
+  second.write(4)
+  root.flush()
+
+  expect(log).toStrictEqual(["render", "effect:3", "effect:5", "effect:7"])
+
+  root.unmount()
+})
+
+it("keeps cleanup reads untracked", ({ monitor }) => {
+  const log: Array<string> = []
+
+  const source = Signal(0)
+  const cleanupSource = Signal(10)
+
+  const App = component(() => {
+    log.push("render")
+    useEffect(
+      () => {
+        log.push(`start:${read(source)}`)
+
+        return () => {
+          expect(read((current) => current)).toBe(monitor)
+          log.push(`stop:${read(cleanupSource)}`)
+        }
+      },
+      [],
+      "effect",
+    )
+
+    return null
+  })
+
+  const root = mount(App())
+
+  expect(log).toStrictEqual(["render", "start:0"])
+
+  source.write(1)
+  root.flush()
+
+  expect(log).toStrictEqual(["render", "start:0", "stop:10", "start:1"])
+
+  cleanupSource.write(11)
+  root.flush()
+
+  expect(log).toStrictEqual(["render", "start:0", "stop:10", "start:1"])
+
+  root.unmount()
+
+  expect(log).toStrictEqual(["render", "start:0", "stop:10", "start:1", "stop:11"])
+})
+
+it("restores its monitor after mounting another root", () => {
+  const log: Array<string> = []
+
+  const inner = Signal(0)
+  const outer = Signal(10)
+
+  const Inner = component(() => {
+    log.push(`inner:${read(inner)}`)
+
+    return null
+  })
+
+  const App = component(() => {
+    log.push("render")
+    useEffect(
+      () => {
+        const nested = mount(Inner())
+
+        log.push(`outer:${read(outer)}`)
+
+        return () => nested.unmount()
+      },
+      [],
+      "effect",
+    )
+
+    return null
+  })
+
+  const root = mount(App())
+
+  expect(log).toStrictEqual(["render", "inner:0", "outer:10"])
+
+  outer.write(11)
+  root.flush()
+
+  expect(log).toStrictEqual(["render", "inner:0", "outer:10", "inner:0", "outer:11"])
+
+  root.unmount()
+})
+
+it("restores the untracked monitor when an effect throws", ({ monitor }) => {
+  const log: Array<number> = []
+
+  const source = Signal(0)
+
+  const App = component(() => {
+    useEffect(
+      () => {
+        const value = read(source)
+
+        if (value > 0) {
+          throw new Error("effect failed")
+        }
+
+        log.push(value)
+      },
+      [],
+      "effect",
+    )
+
+    return null
+  })
+
+  const root = mount(App())
+
+  expect(log).toStrictEqual([0])
+  expect(read((current) => current)).toBe(monitor)
+
+  source.write(1)
+
+  expect(() => root.flush()).toThrow("effect failed")
+  expect(log).toStrictEqual([0])
+  expect(read((current) => current)).toBe(monitor)
+  expect(read(source)).toBe(1)
+
+  root.unmount()
+})
+
+it("keeps reads after await untracked while synchronous reads subscribe", async ({ monitor }) => {
+  const log: Array<string> = []
+
+  const source = Signal(0)
+  const later = Signal(10)
+  const readLater = async () => {
+    await Promise.resolve()
+    expect(read((current) => current)).toBe(monitor)
+    log.push(`later:${read(later)}`)
+  }
+
+  const App = component(() => {
+    log.push("render")
+    useEffect(
+      () => {
+        log.push(`effect:${read(source)}`)
+        readLater()
+      },
+      [],
+      "effect",
+    )
+
+    return null
+  })
+
+  const root = mount(App())
+
+  expect(log).toStrictEqual(["render", "effect:0"])
+
+  await Promise.resolve()
+
+  expect(log).toStrictEqual(["render", "effect:0", "later:10"])
+
+  later.write(11)
+  root.flush()
+
+  expect(log).toStrictEqual(["render", "effect:0", "later:10"])
+
+  source.write(1)
+  root.flush()
+
+  expect(log).toStrictEqual(["render", "effect:0", "later:10", "effect:1"])
+
+  await Promise.resolve()
+
+  expect(log).toStrictEqual(["render", "effect:0", "later:10", "effect:1", "later:11"])
+
+  root.unmount()
+})
+
+it("keeps reads in timers untracked while synchronous reads subscribe", ({ monitor }) => {
+  const log: Array<string> = []
+
+  vi.useFakeTimers()
+
+  const source = Signal(0)
+  const later = Signal(10)
+
+  const App = component(() => {
+    log.push("render")
+    useEffect(
+      () => {
+        log.push(`effect:${read(source)}`)
+
+        const timer = setTimeout(() => {
+          expect(read((current) => current)).toBe(monitor)
+          log.push(`timer:${read(later)}`)
+        }, 0)
+
+        return () => clearTimeout(timer)
+      },
+      [],
+      "effect",
+    )
+
+    return null
+  })
+
+  const root = mount(App())
+
+  expect(log).toStrictEqual(["render", "effect:0"])
+
+  later.write(11)
+  root.flush()
+  vi.runAllTimers()
+
+  expect(log).toStrictEqual(["render", "effect:0", "timer:11"])
+
+  later.write(12)
+  root.flush()
+  vi.runAllTimers()
+
+  expect(log).toStrictEqual(["render", "effect:0", "timer:11"])
+
+  source.write(1)
+  root.flush()
+
+  expect(log).toStrictEqual(["render", "effect:0", "timer:11", "effect:1"])
+
+  vi.runAllTimers()
+
+  expect(log).toStrictEqual(["render", "effect:0", "timer:11", "effect:1", "timer:12"])
+
+  root.unmount()
+  vi.useRealTimers()
+})
 
 it("runs after the render commits, children before parents", () => {
   const log: Array<string> = []
@@ -97,8 +394,8 @@ it("cleans up when an early return skips it and starts fresh when called again",
     }
 
     useEffect(
-      (monitor) => {
-        const value = source.read(monitor)
+      () => {
+        const value = read(source)
 
         log.push(`start:${value}`)
 
@@ -237,8 +534,8 @@ it("does not re-run when the same write makes the render drop it", () => {
 
     if (current) {
       useEffect(
-        (monitor) => {
-          log.push(`start:${value.read(monitor)}`)
+        () => {
+          log.push(`start:${read(value)}`)
 
           return () => {
             log.push("stop")
@@ -390,8 +687,8 @@ it("tracks signals with an empty dependency array and disconnects on unmount", (
     read(tick)
     log.push("render")
     useEffect(
-      (monitor) => {
-        const value = source.read(monitor)
+      () => {
+        const value = read(source)
 
         log.push(`start:${value}`)
 
@@ -435,8 +732,8 @@ it("combines signal and dependency triggers into one re-run with the latest clos
     const current = read(label)
 
     useEffect(
-      (monitor) => {
-        const value = source.read(monitor)
+      () => {
+        const value = read(source)
 
         log.push(`start:${current}:${value}`)
 
@@ -485,8 +782,8 @@ it("replaces signal subscriptions when explicit dependencies select a different 
     const source = read(selection) ? first : second
 
     useEffect(
-      (monitor) => {
-        log.push(source.read(monitor))
+      () => {
+        log.push(read(source))
       },
       [source],
       "effect",
@@ -522,10 +819,10 @@ it("refreshes signal subscriptions on signal-driven re-runs", () => {
 
   const App = component(() => {
     useEffect(
-      (monitor) => {
-        const source = selection.read(monitor) ? first : second
+      () => {
+        const source = read(selection) ? first : second
 
-        log.push(source.read(monitor))
+        log.push(read(source))
       },
       [],
       "effect",

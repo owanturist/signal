@@ -1,16 +1,9 @@
-import { type Destructor, type Monitor, type ReadableSignal, untracked } from "@owanturist/signal"
+import type { Destructor, Monitor } from "@owanturist/signal"
 
 import { EffectSlot } from "./effect-slot"
 import type { Key } from "./node"
 import { getOwner, identify } from "./owner"
-
-/**
- * Reads a signal in the current render. A later write to it re-renders the component.
- * Needs no id: dependencies are tracked again on every render, so it works in any branch.
- */
-function read<TValue>(signal: ReadableSignal<TValue>): TValue {
-  return signal.read(getOwner("read").monitor)
-}
+import { read, runWithMonitor } from "./read"
 
 function isInitializer<TValue>(
   initial: TValue | ((monitor: Monitor) => TValue),
@@ -34,7 +27,7 @@ function useRef<TValue>(initial: TValue | ((monitor: Monitor) => TValue), id: Ke
     return slot.value as TValue
   }
 
-  const value = isInitializer(initial) ? untracked(initial) : initial
+  const value = isInitializer(initial) ? runWithMonitor(null, () => read(initial)) : initial
 
   owner.instance.store(identity, { kind: "ref", value })
 
@@ -42,14 +35,14 @@ function useRef<TValue>(initial: TValue | ((monitor: Monitor) => TValue), id: Ke
 }
 
 /**
- * Runs `listener(monitor)` after the first commit, then when a dependency changes by Object.is
- * or a signal read with the monitor changes. An empty array skips render-driven re-runs;
+ * Runs `listener()` after the first commit, then when a dependency changes by Object.is
+ * or a signal read through `read` changes. An empty array skips render-driven re-runs;
  * undefined runs after every render. Re-runs wait for pending renders, use the latest closure,
  * and clean up the previous run first.
  * The first render that doesn't call this id disposes it.
  */
 function useEffect(
-  listener: (monitor: Monitor) => Destructor,
+  listener: () => Destructor,
   dependencies: ReadonlyArray<unknown> | undefined,
   id: Key,
 ): void {
@@ -65,4 +58,4 @@ function useEffect(
   }
 }
 
-export { read, useEffect, useRef }
+export { useEffect, useRef }

@@ -1,6 +1,8 @@
-import type { Destructor, Monitor } from "@owanturist/signal"
+import type { Destructor } from "@owanturist/signal"
 import { MonitorFactory } from "@owanturist/signal/monitor-factory"
 
+import { runAsOwner } from "./owner"
+import { runWithMonitor } from "./read"
 import type { Scheduler } from "./scheduler"
 
 /**
@@ -19,7 +21,7 @@ class EffectSlot {
 
   public constructor(
     // the latest render's closure, so a re-run never sees stale values
-    public listener: (monitor: Monitor) => Destructor,
+    public listener: () => Destructor,
     public dependencies: ReadonlyArray<unknown> | undefined,
     private readonly scheduler: Scheduler,
   ) {}
@@ -53,7 +55,7 @@ class EffectSlot {
     this.previousDependencies = this.dependencies?.slice()
     this.runCleanup()
     // a fresh monitor drops the previous run's signal dependencies
-    this.cleanup = this.listener(this.factory.create())
+    this.cleanup = runAsOwner(null, () => runWithMonitor(this.factory.create(), this.listener))
   }
 
   public dispose(): void {
@@ -70,7 +72,7 @@ class EffectSlot {
     this.cleanup = undefined
 
     if (typeof cleanup === "function") {
-      cleanup()
+      runAsOwner(null, () => runWithMonitor(null, cleanup))
     }
   }
 }

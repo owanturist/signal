@@ -1,5 +1,3 @@
-import type { Monitor } from "@owanturist/signal"
-
 import type { Instance, Slot } from "./instance"
 import { type Key, isVNode } from "./node"
 
@@ -8,13 +6,12 @@ import { type Key, isVNode } from "./node"
  */
 interface Owner {
   readonly instance: Instance
-  readonly monitor: Monitor
   readonly scope: Array<Key>
 }
 
 let current: null | Owner = null
 
-function runAsOwner<TResult>(owner: Owner, execute: () => TResult): TResult {
+function runAsOwner<TResult>(owner: null | Owner, execute: () => TResult): TResult {
   const previous = current
 
   current = owner

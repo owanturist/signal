@@ -15,8 +15,8 @@ it("flushes only its own renders and effects when roots share signals", () => {
 
     log.push(`render:${label}:${value}`)
     useEffect(
-      (monitor) => {
-        const current = source.read(monitor)
+      () => {
+        const current = read(source)
 
         log.push(`start:${label}:${value}:${current}`)
 
@@ -141,8 +141,8 @@ it("unmounts pending renders and effects without affecting another root", async 
 
     log.push(`render:${label}:${value}`)
     useEffect(
-      (monitor) => {
-        const current = source.read(monitor)
+      () => {
+        const current = read(source)
 
         log.push(`start:${label}:${current}`)
 
@@ -215,8 +215,8 @@ it("keeps another root's pending work when one root exceeds the update limit", (
 
   const Counter = component(() => {
     useEffect(
-      (monitor) => {
-        log.push(count.read(monitor))
+      () => {
+        log.push(read(count))
       },
       [],
       "effect",

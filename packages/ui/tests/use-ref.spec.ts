@@ -81,6 +81,45 @@ it("passes one untracked monitor to the initializer without subscribing the rend
   root.unmount()
 })
 
+it("keeps initializer reads untracked and restores render tracking afterwards", ({ monitor }) => {
+  const log: Array<string> = []
+
+  const source = Signal(1)
+  const tick = Signal(0)
+
+  const App = component(() => {
+    const value = useRef(() => {
+      expect(read((current) => current)).toBe(monitor)
+      log.push(`init:${read(source)}`)
+
+      return read(source)
+    }, "value")
+
+    log.push(`render:${read(tick)}`)
+
+    return div({}, [value])
+  })
+
+  const root = mount(App())
+
+  expect(text(root)).toBe("1")
+  expect(log).toStrictEqual(["init:1", "render:0"])
+
+  source.write(2)
+  root.flush()
+
+  expect(text(root)).toBe("1")
+  expect(log).toStrictEqual(["init:1", "render:0"])
+
+  tick.write(1)
+  root.flush()
+
+  expect(text(root)).toBe("1")
+  expect(log).toStrictEqual(["init:1", "render:0", "render:1"])
+
+  root.unmount()
+})
+
 it("lives while its branch renders, even after an early return", () => {
   const isOpen = Signal(false)
   const init = vi.fn(() => Signal("draft"))

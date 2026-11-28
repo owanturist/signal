@@ -61,63 +61,6 @@ it("throws when a creator is called in an effect", () => {
   expect(() => mount(App())).toThrow("useRef can only be called while a component renders")
 })
 
-it("throws when read is called during an effect's initial run", () => {
-  const source = Signal(0)
-
-  const App = component(() => {
-    useEffect(
-      () => {
-        read(source)
-      },
-      [],
-      "effect",
-    )
-
-    return div({}, [])
-  })
-
-  expect(() => mount(App())).toThrow("read can only be called while a component renders")
-})
-
-it("throws when read is called during an effect's signal-driven re-run", () => {
-  const log: Array<number> = []
-
-  const source = Signal(0)
-
-  const App = component(() => {
-    useEffect(
-      (monitor) => {
-        const value = source.read(monitor)
-
-        if (value > 0) {
-          read(source)
-        }
-
-        log.push(value)
-      },
-      [],
-      "effect",
-    )
-
-    return div({}, [])
-  })
-
-  const root = mount(App())
-
-  expect(log).toStrictEqual([0])
-
-  source.write(1)
-
-  expect(() => root.flush()).toThrow("read can only be called while a component renders")
-  expect(log).toStrictEqual([0])
-
-  root.unmount()
-})
-
-it("throws when a signal is read outside a render", () => {
-  expect(() => read(Signal(0))).toThrow("read can only be called while a component renders")
-})
-
 it("throws when two siblings share a key", () => {
   const Item = component(() => div({}, []))
 
