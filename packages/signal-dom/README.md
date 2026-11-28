@@ -1,6 +1,6 @@
-# `@owanturist/ui` (prototype)
+# `@owanturist/signal-dom` (prototype)
 
-A private UI runtime built on [`@owanturist/signal`](../signal). Components re-render when their signals change, and hooks can be called in branches, after early returns, and in loops.
+A private DOM rendering runtime built on [`@owanturist/signal`](../signal). Components re-render when their signals change, and hooks can be called in branches, after early returns, and in loops.
 
 The prototype renders a plain node tree. A build transform supplies hook identities; a DOM renderer and JSX are planned.
 
@@ -9,22 +9,22 @@ The prototype renders a plain node tree. A build transform supplies hook identit
 Enable automatic identities in Vite (and Vitest):
 
 ```ts
-import { uiHooks } from "@owanturist/ui/vite"
+import { signalDomHooks } from "@owanturist/signal-dom/vite"
 
 export default {
-  plugins: [uiHooks()],
+  plugins: [signalDomHooks()],
 }
 ```
 
-Import built-in hooks directly from `@owanturist/ui`; named aliases and namespace imports work. The compiler supplies identities and scopes calls to custom helpers named `use*`, including imported helpers. Compile both helper definitions and their callers. Helper scopes don't key returned nodes; loops still need `key(itemId, fn)`.
+Import built-in hooks directly from `@owanturist/signal-dom`; named aliases and namespace imports work. The compiler supplies identities and scopes calls to custom helpers named `use*`, including imported helpers. Compile both helper definitions and their callers. Helper scopes don't key returned nodes; loops still need `key(itemId, fn)`.
 
-Hooks require the compiler; explicit identities are not supported. Development ids include the project-relative file and source location; production ids use a short module hash and call-site number. Compiler errors retain source locations in both modes. Vite selects the format automatically and accepts `include` and `exclude` filters; other tools can use `transformHooks` from `@owanturist/ui/compiler` with `production: true` for compact ids. Optional helper calls and helper calls through `super` currently produce compiler errors.
+Hooks require the compiler; explicit identities are not supported. Development ids include the project-relative file and source location; production ids use a short module hash and call-site number. Compiler errors retain source locations in both modes. Vite selects the format automatically and accepts `include` and `exclude` filters; other tools can use `transformHooks` from `@owanturist/signal-dom/compiler` with `production: true` for compact ids. Optional helper calls and helper calls through `super` currently produce compiler errors.
 
 ## Current API
 
 ```ts
 import { Signal } from "@owanturist/signal"
-import { button, component, mount, read, useRef } from "@owanturist/ui"
+import { button, component, mount, read, useRef } from "@owanturist/signal-dom"
 
 const Counter = component((label: string) => {
   const count = useRef(() => Signal(0))

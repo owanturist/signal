@@ -2,7 +2,7 @@
 import { fileURLToPath } from "node:url"
 import { build, createServer, defaultClientConditions } from "vite"
 
-import { uiHooks } from "../compiler/vite"
+import { signalDomHooks } from "../compiler/vite"
 
 const COMPACT_ID = /"[\w-]{12}:[\da-z]+"/u
 
@@ -19,7 +19,7 @@ it("keeps readable identities in development", async ({ onTestFinished }) => {
     resolve: {
       conditions: ["@owanturist/source", ...defaultClientConditions],
     },
-    plugins: [uiHooks()],
+    plugins: [signalDomHooks()],
     server: { middlewareMode: true, watch: null, ws: false },
   })
   onTestFinished(() => server.close())
@@ -46,7 +46,7 @@ it("compiles a production bundle with compact identities and its runtime helpers
     resolve: {
       conditions: ["@owanturist/source", ...defaultClientConditions],
     },
-    plugins: [uiHooks()],
+    plugins: [signalDomHooks()],
     build: {
       write: false,
       minify: false,

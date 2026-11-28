@@ -1,4 +1,4 @@
-import { component, useEffect, useRef } from "@owanturist/ui"
+import { component, useEffect, useRef } from "@owanturist/signal-dom"
 
 const Ref = component(() => {
   useRef(0)

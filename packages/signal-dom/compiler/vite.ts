@@ -14,13 +14,13 @@ interface HooksOptions {
 /**
  * Assigns hook identities before Vite strips TypeScript or lowers JSX.
  */
-function uiHooks(options: HooksOptions = {}): Plugin {
+function signalDomHooks(options: HooksOptions = {}): Plugin {
   const filter = createFilter(options.include, options.exclude)
   let root = ""
   let production = false
 
   return {
-    name: "@owanturist/ui/hooks",
+    name: "@owanturist/signal-dom/hooks",
     enforce: "pre",
     configResolved({ root: configuredRoot, isProduction }) {
       root = configuredRoot
@@ -45,4 +45,4 @@ function uiHooks(options: HooksOptions = {}): Plugin {
 }
 
 export type { HooksOptions }
-export { uiHooks }
+export { signalDomHooks }

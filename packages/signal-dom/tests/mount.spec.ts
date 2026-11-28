@@ -1,5 +1,5 @@
 import { Signal } from "@owanturist/signal"
-import { component, div, mount, read, useEffect } from "@owanturist/ui"
+import { component, div, mount, read, useEffect } from "@owanturist/signal-dom"
 
 import { text } from "./helpers"
 

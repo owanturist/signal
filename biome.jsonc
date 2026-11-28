@@ -299,7 +299,7 @@
 
     // packages entrypoints
     {
-      "includes": ["packages/*/src/index.ts", "packages/ui/src/compiler-runtime.ts"],
+      "includes": ["packages/*/src/index.ts", "packages/signal-dom/src/compiler-runtime.ts"],
       "linter": {
         "rules": {
           "style": {
@@ -341,9 +341,9 @@
       }
     },
 
-    // the UI compiler runs in Node.js
+    // the signal-dom compiler runs in Node.js
     {
-      "includes": ["packages/ui/compiler/**/*.ts"],
+      "includes": ["packages/signal-dom/compiler/**/*.ts"],
       "linter": {
         "rules": {
           "correctness": {
@@ -409,9 +409,9 @@
       }
     },
 
-    // the ui prototype allows `use*` calls in branches and loops
+    // the signal-dom prototype allows `use*` calls in branches and loops
     {
-      "includes": ["packages/ui/**/*"],
+      "includes": ["packages/signal-dom/**/*"],
       "linter": {
         "rules": {
           "correctness": {

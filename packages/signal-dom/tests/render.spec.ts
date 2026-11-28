@@ -1,5 +1,5 @@
 import { Signal, untracked } from "@owanturist/signal"
-import { component, div, mount, read, span } from "@owanturist/ui"
+import { component, div, mount, read, span } from "@owanturist/signal-dom"
 
 import { text } from "./helpers"
 

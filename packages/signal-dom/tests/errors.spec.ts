@@ -1,15 +1,15 @@
 import { Signal } from "@owanturist/signal"
-import { button, component, div, key, mount, read, useEffect, useRef } from "@owanturist/ui"
+import { button, component, div, key, mount, read, useEffect, useRef } from "@owanturist/signal-dom"
 
 import { click } from "./helpers"
 import { Effect, Ref } from "./fixtures/uncompiled"
 
 it("requires the compiler for refs", () => {
-  expect(() => mount(Ref())).toThrow("useRef requires the UI hooks compiler.")
+  expect(() => mount(Ref())).toThrow("useRef requires the signal-dom hooks compiler.")
 })
 
 it("requires the compiler for effects", () => {
-  expect(() => mount(Effect())).toThrow("useEffect requires the UI hooks compiler.")
+  expect(() => mount(Effect())).toThrow("useEffect requires the signal-dom hooks compiler.")
 })
 
 it("throws when one ref identity is used twice in a render", () => {

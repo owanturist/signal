@@ -1,5 +1,5 @@
 import { Signal } from "@owanturist/signal"
-import { useRef } from "@owanturist/ui"
+import { useRef } from "@owanturist/signal-dom"
 
 function useCounter(initial = 0) {
   const count = useRef(() => Signal(initial))

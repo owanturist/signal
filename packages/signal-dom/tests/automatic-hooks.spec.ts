@@ -1,7 +1,7 @@
 import { Signal } from "@owanturist/signal"
 // biome-ignore lint/performance/noNamespaceImport: verifies compiled namespace imports
-import * as ui from "@owanturist/ui"
-import { button, component, div, key, mount, read, useEffect, useRef } from "@owanturist/ui"
+import * as dom from "@owanturist/signal-dom"
+import { button, component, div, key, mount, read, useEffect, useRef } from "@owanturist/signal-dom"
 
 import { click, text } from "./helpers"
 // biome-ignore lint/performance/noNamespaceImport: verifies imported helper namespaces
@@ -139,7 +139,7 @@ it("supports namespace imports of hooks and custom helpers", () => {
   const App = component(() => {
     read(tick)
 
-    const label = ui.useRef("count")
+    const label = dom.useRef("count")
     const count = hooks.useCounter(1)
     // biome-ignore lint/complexity/useLiteralKeys: verifies computed string properties
     // biome-ignore lint/performance/noDynamicNamespaceImportAccess: verifies computed string properties

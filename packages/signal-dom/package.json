@@ -1,9 +1,9 @@
 {
   "type": "module",
-  "name": "@owanturist/ui",
+  "name": "@owanturist/signal-dom",
   "version": "0.0.0",
   "private": true,
-  "description": "Prototype of a small UI runtime built on signals, without the rules of hooks",
+  "description": "Prototype of a small DOM rendering runtime built on signals, without the rules of hooks",
   "exports": {
     ".": "./src/index.ts",
     "./compiler": "./compiler/transform.ts",

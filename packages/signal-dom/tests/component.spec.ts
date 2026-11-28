@@ -10,7 +10,7 @@ import {
   span,
   useEffect,
   useRef,
-} from "@owanturist/ui"
+} from "@owanturist/signal-dom"
 
 import { click, text } from "./helpers"
 

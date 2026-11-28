@@ -8,8 +8,8 @@ import { type ESTree, type ParseResult, parseSync } from "vite"
 import { collectBindings, imported } from "./bindings.ts"
 
 const HELPER_NAME = /^use[A-Z0-9]/u
-const UI_MODULE = "@owanturist/ui"
-const RUNTIME_MODULE = `${UI_MODULE}/compiler-runtime`
+const SIGNAL_DOM_MODULE = "@owanturist/signal-dom"
+const RUNTIME_MODULE = `${SIGNAL_DOM_MODULE}/compiler-runtime`
 const HOOK_ARITY = { useRef: 1, useEffect: 2 } as const
 const MODULE_HASH_LENGTH = 12
 const ID_RADIX = 36
@@ -79,7 +79,7 @@ function memberTarget(callee: MemberExpression, scopes: ScopeTracker) {
     const receiver = unwrap(callee.object)
     const binding = receiver.type === "Identifier" ? imported(scopes, receiver.name) : null
 
-    return binding?.namespace && binding.module === UI_MODULE
+    return binding?.namespace && binding.module === SIGNAL_DOM_MODULE
       ? { kind: "builtin" as const, name }
       : null
   }
@@ -95,7 +95,7 @@ function target(call: CallExpression, scopes: ScopeTracker) {
     const name = binding?.name ?? callee.name
 
     if (isHookName(name)) {
-      return binding?.module === UI_MODULE ? { kind: "builtin" as const, name } : null
+      return binding?.module === SIGNAL_DOM_MODULE ? { kind: "builtin" as const, name } : null
     }
 
     return HELPER_NAME.test(name) ? { kind: "helper" as const } : null
@@ -270,7 +270,7 @@ function addRuntimeImports(
 }
 
 /**
- * Routes UI hooks through compiler-only entry points and scopes custom `use*` helpers.
+ * Routes signal-dom hooks through compiler-only entry points and scopes custom `use*` helpers.
  * Oxc supplies the syntax tree; source edits preserve formatting and original mappings.
  * Returns null for unchanged modules.
  */

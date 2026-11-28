@@ -1,4 +1,4 @@
-import { component, div, mount, read } from "@owanturist/ui"
+import { component, div, mount, read } from "@owanturist/signal-dom"
 
 import { useCounter } from "./hooks"
 

@@ -6,9 +6,9 @@ const options = { filename: "/project/src/app.ts", root: "/project" }
 const COMPACT_ID = /^[\w-]{12}:[\da-z]+$/u
 const HOOK_IDS = /_(?:useRef|useEffect|scopeHook|scopeMethod)\("(?<id>[^"]+)"/gu
 
-it("generates readable ids for aliased UI imports with project-relative paths", () => {
+it("generates readable ids for aliased signal-dom imports with project-relative paths", () => {
   const source = [
-    'import { useRef as ref, useEffect as effect } from "@owanturist/ui"',
+    'import { useRef as ref, useEffect as effect } from "@owanturist/signal-dom"',
     "const value = ref(0)",
     "effect(() => {}, [])",
   ].join("\n")
@@ -27,7 +27,7 @@ it("generates readable ids for aliased UI imports with project-relative paths", 
 
 it("generates compact production ids for built-ins and custom helpers", () => {
   const source = [
-    'import { useRef, useEffect } from "@owanturist/ui"',
+    'import { useRef, useEffect } from "@owanturist/signal-dom"',
     "useRef(0)",
     "useEffect(() => {}, [])",
     "useValue()",
@@ -50,7 +50,7 @@ it("generates compact production ids for built-ins and custom helpers", () => {
 })
 
 it("distinguishes production ids across files with identical hook calls", () => {
-  const source = 'import { useRef } from "@owanturist/ui"; useRef(0)'
+  const source = 'import { useRef } from "@owanturist/signal-dom"; useRef(0)'
   const first = transformHooks(source, { ...options, production: true })
   const second = transformHooks(source, {
     ...options,
@@ -69,8 +69,8 @@ it("distinguishes production ids across files with identical hook calls", () => 
 
 it.each([
   "const broken =",
-  'import { useRef } from "@owanturist/ui"; useRef()',
-  'import { useRef } from "@owanturist/ui"; useRef(0, "ref")',
+  'import { useRef } from "@owanturist/signal-dom"; useRef()',
+  'import { useRef } from "@owanturist/signal-dom"; useRef(0, "ref")',
   "useValue?.()",
   "class Child extends Parent { run() { return super.useValue() } }",
 ])("retains source locations in production compiler errors: %s", (source) => {
@@ -79,9 +79,9 @@ it.each([
 
 it("recognizes namespace imports, including computed string properties", () => {
   const source = [
-    'import * as ui from "@owanturist/ui"',
-    "ui.useRef(0)",
-    'ui["useEffect"](() => {}, [])',
+    'import * as dom from "@owanturist/signal-dom"',
+    "dom.useRef(0)",
+    'dom["useEffect"](() => {}, [])',
   ].join("\n")
   const result = transformHooks(source, options)
 
@@ -92,15 +92,15 @@ it("recognizes namespace imports, including computed string properties", () => {
 it.each(['useRef(0, "ref")', 'useEffect(() => {}, [], "effect")'])(
   "rejects explicit identities: %s",
   (call) => {
-    const source = `import { useRef, useEffect } from "@owanturist/ui"; ${call}`
+    const source = `import { useRef, useEffect } from "@owanturist/signal-dom"; ${call}`
 
     expect(() => transformHooks(source, options)).toThrow("does not accept an explicit identity")
   },
 )
 
-it("ignores other packages' built-ins and shadowed UI imports", () => {
+it("ignores other packages' built-ins and shadowed signal-dom imports", () => {
   const source = [
-    'import { useRef as ref } from "@owanturist/ui"',
+    'import { useRef as ref } from "@owanturist/signal-dom"',
     'import { useRef, useEffect } from "react"',
     "function render(ref: (value: number) => number) { return ref(0) }",
     "useRef(0)",
@@ -121,7 +121,9 @@ it.each([
   "const Render = class ref { static value = ref(0) }",
   "class Render { static { ref(0); var ref = () => 0 } }",
 ])("resolves shadowed aliases in lexical scopes: %s", (body) => {
-  const source = ['import { useRef as ref } from "@owanturist/ui"', body, "ref(1)"].join("\n")
+  const source = ['import { useRef as ref } from "@owanturist/signal-dom"', body, "ref(1)"].join(
+    "\n",
+  )
   const result = transformHooks(source, options)
 
   expect(result?.code).toContain(body)
@@ -132,7 +134,7 @@ it.each([
 
 it("keeps default parameter reads outside the function body's var scope", () => {
   const source = [
-    'import { useRef as ref } from "@owanturist/ui"',
+    'import { useRef as ref } from "@owanturist/signal-dom"',
     "function render(value = ref(0)) { var ref = () => 0; return value }",
   ].join("\n")
   const result = transformHooks(source, options)
@@ -143,7 +145,7 @@ it("keeps default parameter reads outside the function body's var scope", () => 
 
 it("resolves a switch discriminant before entering its case scope", () => {
   const source = [
-    'import { useRef as ref } from "@owanturist/ui"',
+    'import { useRef as ref } from "@owanturist/signal-dom"',
     "switch (ref(0)) { case 0: const ref = () => 0; ref(1) }",
   ].join("\n")
   const result = transformHooks(source, options)
@@ -156,7 +158,7 @@ it("resolves a switch discriminant before entering its case scope", () => {
 it("ignores type-only shadowing and resolves imports declared after calls", () => {
   const source = [
     "function render() { type ref = number; return ref(0) }",
-    'import { useRef as ref } from "@owanturist/ui"',
+    'import { useRef as ref } from "@owanturist/signal-dom"',
   ].join("\n")
   const result = transformHooks(source, options)
 
@@ -173,7 +175,7 @@ it("scopes local helpers, imported aliases, and namespace helpers", () => {
   ].join("\n")
   const result = transformHooks(source, options)
 
-  expect(result?.code).toContain('from "@owanturist/ui/compiler-runtime"')
+  expect(result?.code).toContain('from "@owanturist/signal-dom/compiler-runtime"')
   expect(result?.code).toContain('_scopeHook("src/app.ts:3:30", counter)()')
   expect(result?.code).toContain('_scopeHook("src/app.ts:3:41", counter)()')
   expect(result?.code).toContain('_scopeHook("src/app.ts:4:1", usePair)()')
@@ -182,7 +184,7 @@ it("scopes local helpers, imported aliases, and namespace helpers", () => {
 
 it("preserves nested hooks, type arguments, comments, and trailing commas", () => {
   const source = [
-    'import { useRef, useEffect } from "@owanturist/ui"',
+    'import { useRef, useEffect } from "@owanturist/signal-dom"',
     "function useNumber() { return useRef<number>(0) }",
     "useRef(useNumber(), /* keep */)",
     "useEffect(() => {}, /* every render */)",
@@ -227,7 +229,7 @@ it("avoids generated import name collisions and is idempotent", () => {
 
 it("avoids generated imports shadowed by nested parameters and unresolved names", () => {
   const source = [
-    'import { useRef } from "@owanturist/ui"',
+    'import { useRef } from "@owanturist/signal-dom"',
     "_useRef2",
     "function render(_useRef: number) { return useRef(0) }",
   ].join("\n")
@@ -247,7 +249,7 @@ it("inserts runtime imports after directives and shebangs", () => {
 })
 
 it.each(["useRef()", "useEffect()"])("reports missing required hook arguments: %s", (call) => {
-  const source = `import { useRef, useEffect } from "@owanturist/ui"; ${call}`
+  const source = `import { useRef, useEffect } from "@owanturist/signal-dom"; ${call}`
 
   expect(() => transformHooks(source, options)).toThrow("requires")
   expect(() => transformHooks(source, options)).toThrow("src/app.ts:1:")
@@ -255,7 +257,7 @@ it.each(["useRef()", "useEffect()"])("reports missing required hook arguments: %
 
 it("places generated identities before spread arguments", () => {
   const source = [
-    'import { useRef, useEffect } from "@owanturist/ui"',
+    'import { useRef, useEffect } from "@owanturist/signal-dom"',
     "useRef(...initial)",
     "useEffect(...effect)",
   ].join("\n")
@@ -295,8 +297,8 @@ it("preserves comments in transformed method properties and nested receiver call
 
 it("preserves callee comments without inserting a newline after return", () => {
   const source = [
-    'import * as ui from "@owanturist/ui"',
-    "function render() { return ui // keep",
+    'import * as dom from "@owanturist/signal-dom"',
+    "function render() { return dom // keep",
     "  .useRef(0) }",
   ].join("\n")
   const result = transformHooks(source, options)
@@ -308,7 +310,7 @@ it("preserves callee comments without inserting a newline after return", () => {
 
 it("keeps Unicode columns, CRLF line endings, and untouched source formatting", () => {
   const body = 'const emoji = "😀";  ref( 0 ) // keep'
-  const source = ['import { useRef as ref } from "@owanturist/ui"', body].join("\r\n")
+  const source = ['import { useRef as ref } from "@owanturist/signal-dom"', body].join("\r\n")
   const result = transformHooks(source, { ...options, filename: "src/app.ts?direct" })
   const column = body.indexOf("ref(") + 1
 
@@ -323,7 +325,8 @@ it("reports parser errors with the original filename", () => {
 })
 
 it("supports TSX without lowering JSX and skips modules without hooks", () => {
-  const source = 'import { useRef } from "@owanturist/ui"; const App = () => <div>{useRef(0)}</div>'
+  const source =
+    'import { useRef } from "@owanturist/signal-dom"; const App = () => <div>{useRef(0)}</div>'
   const result = transformHooks(source, { ...options, filename: "/project/src/app.tsx" })
 
   expect(result?.code).toContain("<div>")
