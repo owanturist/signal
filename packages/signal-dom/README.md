@@ -16,7 +16,7 @@ export default {
 }
 ```
 
-Import built-in hooks directly from `@owanturist/signal-dom`; named aliases and namespace imports work. The compiler supplies identities and scopes calls to custom helpers named `use*`, including imported helpers. Compile both helper definitions and their callers. Helper scopes don't key returned nodes; loops still need `key(itemId, fn)`.
+Import built-in hooks directly from `@owanturist/signal-dom`; named aliases and namespace imports work. The compiler supplies identities and scopes calls to custom helpers named `use*`, including imported helpers. Compile both helper definitions and their callers. Helper scopes don't key returned nodes; loops still need `keyed(itemId, fn)`.
 
 Hooks require the compiler; explicit identities are not supported. Development ids include the project-relative file and source location; production ids use a short module hash and call-site number. Compiler errors retain source locations in both modes. Vite selects the format automatically and accepts `include` and `exclude` filters; other tools can use `transformHooks` from `@owanturist/signal-dom/compiler` with `production: true` for compact ids. Optional helper calls and helper calls through `super` currently produce compiler errors.
 
@@ -24,23 +24,55 @@ Hooks require the compiler; explicit identities are not supported. Development i
 
 ```ts
 import { Signal } from "@owanturist/signal"
-import { button, component, mount, read, useRef } from "@owanturist/signal-dom"
+import {
+  button,
+  component,
+  div,
+  keyed,
+  mount,
+  read,
+  useEffect,
+  useRef,
+} from "@owanturist/signal-dom"
 
 const Counter = component((label: string) => {
   const count = useRef(() => Signal(0))
+  const running = useRef(() => Signal(false))
+
+  if (read(running)) {
+    useEffect(() => {
+      const timer = setInterval(() => count.write((value) => value + 1), 1000)
+
+      return () => clearInterval(timer)
+    }, [])
+  }
 
   return button(
-    { onClick: () => count.write((value) => value + 1) },
+    { onClick: () => running.write((value) => !value) },
     [label, ": ", read(count)],
   )
 })
 
-const root = mount(Counter("count"), document.body)
+const App = component(() => {
+  const labels = useRef(() => Signal(["first", "second"]))
+
+  return div({}, [
+    button(
+      { onClick: () => labels.write((values) => [...values].reverse()) },
+      ["reverse"],
+    ),
+    ...read(labels).map((label) => keyed(label, () => Counter(label))),
+  ])
+})
+
+const root = mount(App(), document.body)
 
 root.tree() // current output as a plain snapshot
 root.flush() // settle this root's pending renders and effects
 root.unmount()
 ```
+
+Click a counter to start or pause it. The conditional effect starts its timer and cleans it up when paused or unmounted. `keyed` preserves each counter's state and active effect when the list reverses.
 
 Define components once. Calling the resulting function creates a node; its render function runs only when that node is included in the rendered output. Creating a new component definition during render changes its identity and causes remounts.
 
@@ -56,7 +88,7 @@ Props use DOM properties and attributes, including `class`/`className`, `for`/`h
 - **Identify hooks by call site, scope, and type.** The compiler supplies call-site ids and helper scopes. Repeating one hook call site within the same scope during a render throws.
 - **Hook lifetimes follow committed renders.** Skipping a hook drops its retained value or cleans up its effect. Calling it again starts a fresh lifetime. Declare a hook before a branch or early return when its value should survive that branch becoming inactive.
 - **Refs retain values directly.** `useRef(initial)` returns the initial value, without an object wrapper. A function is a lazy initializer called once per lifetime with an untracked monitor. To retain a function, return it from an initializer. Use signals for values that should trigger rendering.
-- **Keys cover hooks and children.** `key(id, fn)` scopes hooks inside `fn` and keys the node it returns; the outermost key wins. Use item keys in loops. Unkeyed children are matched by their index among siblings of the same type. For repeated children of one type, retained values stay at their positions when items reorder.
+- **Keys cover hooks and children.** `keyed(id, fn)` scopes hooks inside `fn` and keys the node it returns; the outermost key wins. Use item keys in loops. Unkeyed children are matched by their index among siblings of the same type. For repeated children of one type, retained values stay at their positions when items reorder.
 - **Each mount is independent.** Its renders and effect re-runs batch into a microtask. `root.flush()` settles only that root, and unmounting cancels its pending work. Shared signals can schedule multiple roots without coupling their queues.
 - **Renders commit synchronously.** There are no interruptible or discarded renders. Children currently re-render with their parent; memoization is not implemented.
 
@@ -75,8 +107,6 @@ The [tests](./tests) cover these contracts.
 ## Roadmap
 
 **JSX as the primary authoring API.** Keep the current function API for the prototype. Later, lead examples and documentation with JSX. Its runtime will create component nodes from plain render functions receiving props, so `component(render)` is no longer required. Node creation must remain separate from rendering, with the same hook lifetimes and root isolation.
-
-**Rename `key` to `keyed`.** The name should describe running a callback within a keyed scope for hooks and returned nodes.
 
 **Bind signals directly to DOM props.** Typed element attributes and properties accept `Bindable<T> = T | ReadableSignal<T>`. Passing a signal updates that attribute or property without re-rendering its component. Binding updates use the owning root's scheduler; subscriptions are disposed when replaced, removed, or unmounted. Component props receive signals unchanged, and special props such as `ref` retain their own meaning. Input events still write user edits back explicitly.
 

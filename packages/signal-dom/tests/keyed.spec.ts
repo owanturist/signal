@@ -1,5 +1,5 @@
 import { Signal } from "@owanturist/signal"
-import { button, component, div, key, mount, read, useRef } from "@owanturist/signal-dom"
+import { button, component, div, keyed, mount, read, useRef } from "@owanturist/signal-dom"
 
 import { click, text } from "./helpers"
 
@@ -22,7 +22,7 @@ it("keeps per-item state when the list reorders", () => {
     div(
       {},
       read(items).map((item) =>
-        key(item.id, () => {
+        keyed(item.id, () => {
           const count = useRef(() => Signal(0))
 
           return button(
@@ -62,8 +62,8 @@ it("keeps per-item state when the list reorders", () => {
 
 it("keeps separate state for two calls of the same helper", () => {
   const App = component(() => {
-    const menu = key("menu", () => useCounter())
-    const dialog = key("dialog", () => useCounter())
+    const menu = keyed("menu", () => useCounter())
+    const dialog = keyed("dialog", () => useCounter())
 
     return div({}, [
       button({ onClick: menu.increment }, ["menu:", read(menu.count)]),
@@ -83,12 +83,12 @@ it("keeps separate state for two calls of the same helper", () => {
 
 it("lets helpers call helpers", () => {
   function usePair() {
-    return [key("first", () => useCounter()), key("second", () => useCounter())] as const
+    return [keyed("first", () => useCounter()), keyed("second", () => useCounter())] as const
   }
 
   const App = component(() => {
-    const [left, right] = key("left", () => usePair())
-    const [other] = key("right", () => usePair())
+    const [left, right] = keyed("left", () => usePair())
+    const [other] = keyed("right", () => usePair())
 
     return div({}, [
       button({ onClick: left.increment }, ["left:", read(left.count)]),
@@ -126,13 +126,13 @@ it("re-keys a node that a helper already keyed", () => {
   })
 
   function useRow(label: string) {
-    return key("row", () => Row(label))
+    return keyed("row", () => Row(label))
   }
 
   const App = component(() =>
     div(
       {},
-      read(labels).map((label) => key(label, () => useRow(label))),
+      read(labels).map((label) => keyed(label, () => useRow(label))),
     ),
   )
 
@@ -164,7 +164,7 @@ it("throws when a helper repeats at one call site without item keys", () => {
 it("throws when the same helper is called twice with the same key", () => {
   const App = component(() => {
     for (const _value of [1, 2]) {
-      key("counter", () => useCounter())
+      keyed("counter", () => useCounter())
     }
 
     return div({}, [])

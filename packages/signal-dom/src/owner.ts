@@ -53,7 +53,7 @@ function runInScope<TResult>(id: Key, execute: () => TResult): TResult {
  * and keys the node it returns among its siblings.
  * Use it for each item of a loop, and around repeated calls of the same helper.
  */
-function key<TResult>(id: Key, execute: () => TResult): TResult {
+function keyed<TResult>(id: Key, execute: () => TResult): TResult {
   const result = runInScope(id, execute)
 
   // the outermost key wins, so a loop can re-key a node that a helper already keyed
@@ -68,4 +68,4 @@ function identify(owner: Owner, kind: Slot["kind"], id: string): string {
 }
 
 export type { Owner }
-export { getOwner, identify, key, runAsOwner, runInScope }
+export { getOwner, identify, keyed, runAsOwner, runInScope }

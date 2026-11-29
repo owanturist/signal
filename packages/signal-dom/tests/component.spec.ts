@@ -4,7 +4,7 @@ import {
   button,
   component,
   div,
-  key,
+  keyed,
   mount,
   read,
   span,
@@ -208,7 +208,7 @@ it("keeps keyed children's state when they reorder", () => {
   const App = component(() =>
     div(
       {},
-      read(labels).map((label) => key(label, () => Counter(label))),
+      read(labels).map((label) => keyed(label, () => Counter(label))),
     ),
   )
 
@@ -231,7 +231,7 @@ it("keeps the components inside keyed host nodes when they reorder", () => {
   const App = component(() =>
     div(
       {},
-      read(labels).map((label) => key(label, () => div({}, [Counter(label)]))),
+      read(labels).map((label) => keyed(label, () => div({}, [Counter(label)]))),
     ),
   )
 
@@ -258,7 +258,7 @@ it("remounts a child when its key changes", () => {
     return Counter("count")
   })
 
-  const App = component(() => div({}, [key(read(id), () => Child())]))
+  const App = component(() => div({}, [keyed(read(id), () => Child())]))
 
   const root = mount(App())
 

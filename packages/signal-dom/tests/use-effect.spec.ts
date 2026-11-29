@@ -1,5 +1,5 @@
 import { type Monitor, Signal, untracked } from "@owanturist/signal"
-import { component, div, key, mount, read, useEffect, useRef } from "@owanturist/signal-dom"
+import { component, div, keyed, mount, read, useEffect, useRef } from "@owanturist/signal-dom"
 
 import { text } from "./helpers"
 
@@ -905,7 +905,7 @@ it("keeps effects with keyed loop items and cleans up removed items", () => {
 
   const App = component(() => {
     for (const item of read(items)) {
-      key(item, () => {
+      keyed(item, () => {
         useItem(item)
       })
     }

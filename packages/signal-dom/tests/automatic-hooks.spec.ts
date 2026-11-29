@@ -1,7 +1,16 @@
 import { Signal } from "@owanturist/signal"
 // biome-ignore lint/performance/noNamespaceImport: verifies compiled namespace imports
 import * as dom from "@owanturist/signal-dom"
-import { button, component, div, key, mount, read, useEffect, useRef } from "@owanturist/signal-dom"
+import {
+  button,
+  component,
+  div,
+  keyed,
+  mount,
+  read,
+  useEffect,
+  useRef,
+} from "@owanturist/signal-dom"
 
 import { click, text } from "./helpers"
 // biome-ignore lint/performance/noNamespaceImport: verifies imported helper namespaces
@@ -167,7 +176,7 @@ it("retains keyed helper state across reorder and resets removed items", () => {
     div(
       {},
       read(items).map((label) =>
-        key(label, () => {
+        keyed(label, () => {
           const count = counter()
 
           return button({ onClick: count.increment }, [label, ":", read(count.count)])

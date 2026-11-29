@@ -1,5 +1,14 @@
 import { Signal } from "@owanturist/signal"
-import { button, component, div, key, mount, read, useEffect, useRef } from "@owanturist/signal-dom"
+import {
+  button,
+  component,
+  div,
+  keyed,
+  mount,
+  read,
+  useEffect,
+  useRef,
+} from "@owanturist/signal-dom"
 
 import { click } from "./helpers"
 import { Effect, Ref } from "./fixtures/uncompiled"
@@ -70,7 +79,7 @@ it("throws when a creator is called in an effect", () => {
 it("throws when two siblings share a key", () => {
   const Item = component(() => div({}, []))
 
-  const App = component(() => div({}, [key(1, () => Item()), key(1, () => Item())]))
+  const App = component(() => div({}, [keyed(1, () => Item()), keyed(1, () => Item())]))
 
   expect(() => mount(App())).toThrow("Two siblings share the key 1.")
 })

@@ -1,5 +1,5 @@
 /**
- * Identifies a node among its siblings, or a scope created with `key`.
+ * Identifies a node among its siblings, or a scope created with `keyed`.
  */
 type Key = number | string
 
@@ -13,7 +13,7 @@ type Props = Readonly<Record<string, unknown>>
 interface HostVNode {
   readonly kind: "host"
   readonly tag: string
-  // set by `key`
+  // set by `keyed`
   readonly key: undefined | Key
   readonly props: Props
   readonly children: ReadonlyArray<Child>
@@ -25,7 +25,7 @@ interface ComponentVNode {
    * The component definition, compared by identity when reconciling.
    */
   readonly type: object
-  // set by `key`
+  // set by `keyed`
   readonly key: undefined | Key
   /**
    * Renders the component with the arguments it was created with.

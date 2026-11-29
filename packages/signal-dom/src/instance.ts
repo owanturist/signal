@@ -84,7 +84,7 @@ class Instance {
   public claim(identity: string): undefined | Slot {
     if (this.marked.has(identity)) {
       throw new Error(
-        `The identity ${identity} is used twice in one render. Give each call its own id, or wrap repeated calls in key().`,
+        `The identity ${identity} is used twice in one render. Give each call its own id, or wrap repeated calls in keyed().`,
       )
     }
 

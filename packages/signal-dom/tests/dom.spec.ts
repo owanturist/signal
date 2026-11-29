@@ -6,7 +6,7 @@ import {
   component,
   div,
   h,
-  key,
+  keyed,
   mount,
   read,
   span,
@@ -95,7 +95,7 @@ it("moves keyed elements while preserving their state and native listeners", () 
     div(
       {},
       read(items).map((item) =>
-        key(item, () => {
+        keyed(item, () => {
           const count = useRef(() => Signal(0))
 
           return button({ onClick: () => count.write((value) => value + 1) }, [
@@ -168,7 +168,7 @@ it("moves keyed component ranges and cleans up only removed components", () => {
   const App = component(() =>
     div(
       {},
-      read(items).map((item) => key(item, () => Row(item))),
+      read(items).map((item) => keyed(item, () => Row(item))),
     ),
   )
 
@@ -293,7 +293,7 @@ it("moves empty keyed components before they become visible", () => {
   const App = component(() =>
     div(
       {},
-      read(items).map((item) => key(item, () => Row(item))),
+      read(items).map((item) => keyed(item, () => Row(item))),
     ),
   )
 
@@ -319,7 +319,7 @@ it("replaces an element when its tag or key changes", () => {
   const tag = Signal("div")
   const identity = Signal("first")
 
-  const App = component(() => key(read(identity), () => h(read(tag), {}, ["content"])))
+  const App = component(() => keyed(read(identity), () => h(read(tag), {}, ["content"])))
 
   const root = mount(App(), container)
 
