@@ -8,6 +8,10 @@ interface Runnable {
   readonly run: VoidFunction
 }
 
+interface Binding extends Runnable {
+  readonly isControlled: boolean
+}
+
 // guards against renders or effects that keep triggering more renders
 const MAX_RUNS_PER_FLUSH = 1000
 
@@ -17,6 +21,7 @@ const MAX_RUNS_PER_FLUSH = 1000
  */
 class Scheduler {
   private readonly pendingRenders = new Set<Renderable>()
+  private readonly pendingBindings = new Set<Binding>()
   private readonly pendingEffects = new Set<Runnable>()
   private readonly pendingCommits: Array<VoidFunction> = []
   private readonly pendingRefs: Array<VoidFunction> = []
@@ -35,6 +40,17 @@ class Scheduler {
 
   public unscheduleRender(instance: Renderable): void {
     this.pendingRenders.delete(instance)
+  }
+
+  public scheduleBinding(binding: Binding): void {
+    if (!this.isDisposed) {
+      this.pendingBindings.add(binding)
+      this.requestFlush()
+    }
+  }
+
+  public unscheduleBinding(binding: Binding): void {
+    this.pendingBindings.delete(binding)
   }
 
   public scheduleEffect(effect: Runnable): void {
@@ -99,7 +115,7 @@ class Scheduler {
   }
 
   /**
-   * Settles this root's renders, parents before children, then effect re-runs.
+   * Settles renders, DOM bindings, then effect re-runs.
    */
   public flush(): void {
     if (this.isDisposed || this.isFlushing) {
@@ -113,6 +129,7 @@ class Scheduler {
       for (let runs = 1; this.runNext(); runs += 1) {
         if (runs >= MAX_RUNS_PER_FLUSH) {
           this.pendingRenders.clear()
+          this.pendingBindings.clear()
           this.pendingEffects.clear()
 
           throw new Error(
@@ -130,6 +147,7 @@ class Scheduler {
   public dispose(): void {
     this.isDisposed = true
     this.pendingRenders.clear()
+    this.pendingBindings.clear()
     this.pendingEffects.clear()
     this.pendingCommits.length = 0
     this.pendingRefs.length = 0
@@ -172,6 +190,27 @@ class Scheduler {
     return undefined
   }
 
+  private takeFirstBinding(): undefined | Binding {
+    let first: undefined | Binding
+
+    for (const binding of this.pendingBindings) {
+      first ??= binding
+
+      // Option attributes settle before controlled select values are applied.
+      if (!binding.isControlled) {
+        first = binding
+
+        break
+      }
+    }
+
+    if (first !== undefined) {
+      this.pendingBindings.delete(first)
+    }
+
+    return first
+  }
+
   private runNext(): boolean {
     const instance = this.takeShallowestRender()
 
@@ -184,7 +223,15 @@ class Scheduler {
       return true
     }
 
-    // effects wait for this root's renders, so a dropped effect is disposed before it re-runs
+    const binding = this.takeFirstBinding()
+
+    if (binding !== undefined) {
+      binding.run()
+
+      return true
+    }
+
+    // Effects observe the DOM after renders and bindings have settled.
     const effect = this.takeFirstEffect()
 
     if (effect !== undefined) {

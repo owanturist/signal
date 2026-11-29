@@ -48,7 +48,10 @@ const Counter = component((label: string) => {
   }
 
   return button(
-    { onClick: () => running.write((value) => !value) },
+    {
+      onClick: () => running.write((value) => !value),
+      "aria-pressed": running,
+    },
     [label, ": ", read(count)],
   )
 })
@@ -80,6 +83,8 @@ Define components once. Calling the resulting function creates a node; its rende
 
 Props use DOM properties and attributes, including `class`/`className`, `for`/`htmlFor`, and `data-*`/`aria-*`. `onClick`, `onInput`, and other `on*` handlers receive native events; a `Capture` suffix enables capture. Updating a handler keeps its DOM listener attached and replaces only the callback. Controlled `value`, `checked`, and `selected` are restored on each render.
 
+DOM attributes and properties also accept readable signals directly, such as `{ value: name }` or `"aria-pressed": running` above. Signal changes update only the bound DOM prop, without re-rendering the component, through the owning root's queue before effects run. Replacing or removing a binding, or unmounting its element, disconnects its subscription. Bindings are one-way; use event handlers to write user edits back. Component props receive signals unchanged, and `ref` and event handlers keep their own meaning.
+
 `style` accepts CSS text or an object. Numeric lengths use `px`; unitless properties and CSS custom properties retain raw numbers. `ref` accepts a writable signal, which receives the element before effects run and `null` when detached. SVG elements and HTML inside `foreignObject` use their respective namespaces.
 
 ## Behavior and decisions
@@ -108,7 +113,7 @@ The [tests](./tests) cover these contracts.
 
 **JSX as the primary authoring API.** Keep the current function API for the prototype. Later, lead examples and documentation with JSX. Its runtime will create component nodes from plain render functions receiving props, so `component(render)` is no longer required. Node creation must remain separate from rendering, with the same hook lifetimes and root isolation.
 
-**Bind signals directly to DOM props.** Typed element attributes and properties accept `Bindable<T> = T | ReadableSignal<T>`. Passing a signal updates that attribute or property without re-rendering its component. Binding updates use the owning root's scheduler; subscriptions are disposed when replaced, removed, or unmounted. Component props receive signals unchanged, and special props such as `ref` retain their own meaning. Input events still write user edits back explicitly.
+**Typed DOM props.** Add element-specific attribute and property definitions accepting `Bindable<T> = T | ReadableSignal<T>` so TypeScript checks signal value types.
 
 ## Open questions
 

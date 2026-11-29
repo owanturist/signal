@@ -399,6 +399,7 @@
             "noSecrets": "off" // too much false-positives in tests
           },
           "nursery": {
+            "noUnsafeTypeAssertion": "off",
             "noConditionalExpect": "off", // conditional expect() is common in test helper utilities
             "noComponentHookFactories": "off", // inline component factories are a common test pattern
             "noExcessiveNestedCallbacks": "off", // describe/it nesting often exceeds the default threshold

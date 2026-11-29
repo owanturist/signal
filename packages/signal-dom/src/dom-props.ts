@@ -1,8 +1,15 @@
 import type { WritableSignal } from "@owanturist/signal"
 
+import {
+  CONTROLLED_PROPERTIES,
+  disposeBindings,
+  isReadableSignal,
+  patchBinding,
+} from "./dom-bindings"
 import type { Props } from "./node"
 import { runAsOwner } from "./owner"
 import { runWithMonitor } from "./read"
+import type { Scheduler } from "./scheduler"
 
 interface Handler {
   callback: EventListener
@@ -16,7 +23,6 @@ const CAPITAL_LETTER = /[A-Z]/gu
 const MS_PREFIX = /^ms-/u
 const POINTER_CAPTURE_EVENTS = new Set(["onGotPointerCapture", "onLostPointerCapture"])
 const listeners = new WeakMap<Element, Map<string, Handler>>()
-const CONTROLLED_PROPERTIES = new Set(["value", "checked", "selected"])
 const CONTENT_PROPERTIES = new Set(["innerHTML", "outerHTML", "textContent", "children"])
 const UNITLESS_STYLES = new Set([
   "animationIterationCount",
@@ -191,7 +197,7 @@ function patchStyle(element: Element, previous: unknown, next: unknown): void {
   }
 }
 
-function patchProperty(element: Element, name: string, previous: unknown, value: unknown): void {
+function applyProperty(element: Element, name: string, previous: unknown, value: unknown): void {
   if (name === "ref") {
     return
   }
@@ -233,29 +239,53 @@ function setProperty(element: Element, name: string, value: unknown): void {
   }
 }
 
-function patchProps(element: Element, previous: Props, next: Props): void {
+function patchProperty(
+  scheduler: Scheduler,
+  element: Element,
+  name: string,
+  previous: unknown,
+  value: unknown,
+): void {
+  if (name === "ref" || EVENT_NAME.test(name) || CONTENT_PROPERTIES.has(name)) {
+    applyProperty(element, name, previous, value)
+  } else {
+    patchBinding(scheduler, element, name, previous, value, (before, after) =>
+      applyProperty(element, name, before, after),
+    )
+  }
+}
+
+function patchProps(scheduler: Scheduler, element: Element, previous: Props, next: Props): void {
   runWithMonitor(null, () => {
     for (const name of Object.keys(previous)) {
       if (!(name in next)) {
-        patchProperty(element, name, previous[name], undefined)
+        patchProperty(scheduler, element, name, previous[name], undefined)
       }
     }
 
     for (const [name, value] of Object.entries(next)) {
-      if (!(CONTROLLED_PROPERTIES.has(name) || Object.is(previous[name], value))) {
-        patchProperty(element, name, previous[name], value)
+      if (
+        !CONTROLLED_PROPERTIES.has(name) &&
+        (!Object.is(previous[name], value) || isReadableSignal(value))
+      ) {
+        patchProperty(scheduler, element, name, previous[name], value)
       }
     }
 
-    patchControlledProperties(element, previous, next)
+    patchControlledProperties(scheduler, element, previous, next)
   })
 }
 
-function patchControlledProperties(element: Element, previous: Props, next: Props): void {
+function patchControlledProperties(
+  scheduler: Scheduler,
+  element: Element,
+  previous: Props,
+  next: Props,
+): void {
   // Apply controlled properties last, regardless of prop order or user edits.
   for (const name of CONTROLLED_PROPERTIES) {
     if (name in next) {
-      patchProperty(element, name, previous[name], next[name])
+      patchProperty(scheduler, element, name, previous[name], next[name])
     }
   }
 }
@@ -295,6 +325,8 @@ function patchRef(element: Element, previous: unknown, next: unknown): void {
 }
 
 function disposeProps(element: Element, props: Props): void {
+  disposeBindings(element)
+
   for (const name of listeners.get(element)?.keys() ?? []) {
     patchEvent(element, name, undefined)
   }

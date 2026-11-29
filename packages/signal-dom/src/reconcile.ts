@@ -205,7 +205,7 @@ function commitHost(
 ): void {
   placeChildren(dom, children)
   // Form values, including select.value, apply after children have been reconciled.
-  patchProps(dom, previous, next)
+  patchProps(scheduler, dom, previous, next)
   validateRef(next.ref)
 
   if (scope !== null) {
