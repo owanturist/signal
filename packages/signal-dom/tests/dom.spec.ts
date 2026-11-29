@@ -407,7 +407,7 @@ it("uses htmlFor and keeps custom attributes on custom elements", () => {
   root.unmount()
 })
 
-it("replaces and removes native event listeners without duplicates", () => {
+it("updates event callbacks without replacing native listeners", () => {
   const log: Array<string> = []
 
   const container = document.createElement("main")
@@ -427,31 +427,121 @@ it("replaces and removes native event listeners without duplicates", () => {
   expect(container.textContent).toBe("click")
   expect(log).toStrictEqual([])
 
-  const element = container.querySelector("button")
+  const element = container.querySelector("button")!
+  const addListener = vi.spyOn(element, "addEventListener")
+  const removeListener = vi.spyOn(element, "removeEventListener")
 
-  element?.click()
+  element.click()
 
   expect(log).toStrictEqual(["first"])
+  expect(addListener).not.toHaveBeenCalled()
+  expect(removeListener).not.toHaveBeenCalled()
 
   label.write("second")
   tick.write(1)
   root.flush()
-  element?.click()
+  element.click()
 
   expect(log).toStrictEqual(["first", "second"])
+  expect(addListener).not.toHaveBeenCalled()
+  expect(removeListener).not.toHaveBeenCalled()
+
+  tick.write(2)
+  root.flush()
+  element.click()
+
+  expect(log).toStrictEqual(["first", "second", "second"])
+  expect(addListener).not.toHaveBeenCalled()
+  expect(removeListener).not.toHaveBeenCalled()
 
   label.write(null)
   root.flush()
-  element?.click()
+  element.click()
 
-  expect(log).toStrictEqual(["first", "second"])
+  expect(log).toStrictEqual(["first", "second", "second"])
+  expect(addListener).not.toHaveBeenCalled()
+  expect(removeListener).toHaveBeenCalledExactlyOnceWith("click", expect.any(Function), false)
 
-  root.unmount()
   label.write("third")
   root.flush()
-  element?.click()
+  element.click()
 
-  expect(log).toStrictEqual(["first", "second"])
+  expect(log).toStrictEqual(["first", "second", "second", "third"])
+  expect(addListener).toHaveBeenCalledExactlyOnceWith("click", expect.any(Function), false)
+  expect(removeListener).toHaveBeenCalledOnce()
+
+  root.unmount()
+  element.click()
+
+  expect(log).toStrictEqual(["first", "second", "second", "third"])
+  expect(addListener).toHaveBeenCalledOnce()
+  expect(removeListener).toHaveBeenCalledTimes(2)
+  expect(removeListener).toHaveBeenLastCalledWith("click", addListener.mock.calls[0]?.[1], false)
+})
+
+it("updates capture and bubbling callbacks independently while preserving native events", () => {
+  const log: Array<string> = []
+
+  const container = document.createElement("main")
+  const label = Signal("first")
+
+  const App = component(() => {
+    const current = read(label)
+
+    return div(
+      {
+        onClickCapture(this: HTMLDivElement, event: Event) {
+          expect(event.currentTarget).toBe(this)
+          expect(this).toBe(container.querySelector("div"))
+          expect(event.target).toBe(container.querySelector("button"))
+          log.push("capture", current)
+        },
+        onClick(this: HTMLDivElement, event: Event) {
+          expect(event.currentTarget).toBe(this)
+          expect(this).toBe(container.querySelector("div"))
+          expect(event.target).toBe(container.querySelector("button"))
+          log.push("bubble", current)
+        },
+      },
+      [button({}, ["click"])],
+    )
+  })
+
+  const root = mount(App(), container)
+
+  expect(container.textContent).toBe("click")
+  expect(log).toStrictEqual([])
+
+  const element = container.querySelector("div")!
+  const addListener = vi.spyOn(element, "addEventListener")
+  const removeListener = vi.spyOn(element, "removeEventListener")
+
+  container.querySelector("button")?.click()
+
+  expect(log).toStrictEqual(["capture", "first", "bubble", "first"])
+
+  label.write("second")
+  root.flush()
+  container.querySelector("button")?.click()
+
+  expect(log).toStrictEqual([
+    "capture",
+    "first",
+    "bubble",
+    "first",
+    "capture",
+    "second",
+    "bubble",
+    "second",
+  ])
+  expect(addListener).not.toHaveBeenCalled()
+  expect(removeListener).not.toHaveBeenCalled()
+
+  root.unmount()
+
+  expect(removeListener).toHaveBeenCalledTimes(2)
+  expect(removeListener).toHaveBeenCalledWith("click", expect.any(Function), true)
+  expect(removeListener).toHaveBeenCalledWith("click", expect.any(Function), false)
 })
 
 it("supports native capture, bubbling, and double click events", () => {

@@ -4,13 +4,18 @@ import type { Props } from "./node"
 import { runAsOwner } from "./owner"
 import { runWithMonitor } from "./read"
 
+interface Handler {
+  callback: EventListener
+  readonly listener: EventListener
+}
+
 const HTML_NAMESPACE = "http://www.w3.org/1999/xhtml"
 const XLINK_NAMESPACE = "http://www.w3.org/1999/xlink"
 const EVENT_NAME = /^on(?<event>.+?)(?<capture>Capture)?$/u
 const CAPITAL_LETTER = /[A-Z]/gu
 const MS_PREFIX = /^ms-/u
 const POINTER_CAPTURE_EVENTS = new Set(["onGotPointerCapture", "onLostPointerCapture"])
-const listeners = new WeakMap<Element, Map<string, EventListener>>()
+const listeners = new WeakMap<Element, Map<string, Handler>>()
 const CONTROLLED_PROPERTIES = new Set(["value", "checked", "selected"])
 const CONTENT_PROPERTIES = new Set(["innerHTML", "outerHTML", "textContent", "children"])
 const UNITLESS_STYLES = new Set([
@@ -81,6 +86,10 @@ function setAttribute(element: Element, name: string, value: unknown): void {
   }
 }
 
+function isEventCallback(value: unknown): value is EventListener {
+  return typeof value === "function"
+}
+
 function patchEvent(element: Element, name: string, value: unknown): void {
   const match = EVENT_NAME.exec(name)
   const capture = match?.groups?.capture !== undefined && !POINTER_CAPTURE_EVENTS.has(name)
@@ -93,27 +102,40 @@ function patchEvent(element: Element, name: string, value: unknown): void {
   }
 
   const type = eventName === "doubleclick" ? "dblclick" : eventName
-  const handlers = listeners.get(element) ?? new Map<string, EventListener>()
-  const previous = handlers.get(name)
+  const handlers = listeners.get(element)
+  const previous = handlers?.get(name)
 
-  if (previous !== undefined) {
-    element.removeEventListener(type, previous, capture)
-    handlers.delete(name)
-  }
-
-  if (value != null && value !== false) {
-    if (typeof value !== "function") {
-      throw new TypeError(`${name} must be a function, null, or undefined.`)
+  if (value == null || value === false) {
+    if (previous !== undefined) {
+      element.removeEventListener(type, previous.listener, capture)
+      handlers?.delete(name)
     }
 
-    const listener: EventListener = (event) =>
-      runAsOwner(null, () => runWithMonitor(null, () => Reflect.apply(value, element, [event])))
-
-    handlers.set(name, listener)
-    element.addEventListener(type, listener, capture)
+    return
   }
 
-  listeners.set(element, handlers)
+  if (!isEventCallback(value)) {
+    throw new TypeError(`${name} must be a function, null, or undefined.`)
+  }
+
+  if (previous !== undefined) {
+    previous.callback = value
+
+    return
+  }
+
+  const handler: Handler = {
+    callback: value,
+    listener: (event) =>
+      runAsOwner(null, () =>
+        runWithMonitor(null, () => Reflect.apply(handler.callback, element, [event])),
+      ),
+  }
+  const next = handlers ?? new Map<string, Handler>()
+
+  next.set(name, handler)
+  listeners.set(element, next)
+  element.addEventListener(type, handler.listener, capture)
 }
 
 function styleName(name: string): string {

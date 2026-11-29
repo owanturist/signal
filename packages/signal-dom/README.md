@@ -46,7 +46,7 @@ Define components once. Calling the resulting function creates a node; its rende
 
 `mount(node, container)` owns the container's children, replacing existing content and unmounting any previous root there. Elements, shadow roots, and document fragments are supported. Omitting the container renders snapshots without accessing the DOM. `root.unmount()` removes rendered nodes, listeners, and refs.
 
-Props use DOM properties and attributes, including `class`/`className`, `for`/`htmlFor`, and `data-*`/`aria-*`. `onClick`, `onInput`, and other `on*` handlers receive native events; a `Capture` suffix enables capture. Controlled `value`, `checked`, and `selected` are restored on each render.
+Props use DOM properties and attributes, including `class`/`className`, `for`/`htmlFor`, and `data-*`/`aria-*`. `onClick`, `onInput`, and other `on*` handlers receive native events; a `Capture` suffix enables capture. Updating a handler keeps its DOM listener attached and replaces only the callback. Controlled `value`, `checked`, and `selected` are restored on each render.
 
 `style` accepts CSS text or an object. Numeric lengths use `px`; unitless properties and CSS custom properties retain raw numbers. `ref` accepts a writable signal, which receives the element before effects run and `null` when detached. SVG elements and HTML inside `foreignObject` use their respective namespaces.
 
@@ -75,8 +75,6 @@ The [tests](./tests) cover these contracts.
 ## Roadmap
 
 **JSX as the primary authoring API.** Keep the current function API for the prototype. Later, lead examples and documentation with JSX. Its runtime will create component nodes from plain render functions receiving props, so `component(render)` is no longer required. Node creation must remain separate from rendering, with the same hook lifetimes and root isolation.
-
-**Stable event listeners.** Attach one DOM listener per event and capture mode, then update its stored callback when the handler changes. Remove the listener when the handler is removed or the element is unmounted.
 
 **Rename `key` to `keyed`.** The name should describe running a callback within a keyed scope for hooks and returned nodes.
 
