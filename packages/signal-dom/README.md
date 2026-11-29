@@ -2,7 +2,7 @@
 
 A private DOM rendering runtime built on [`@owanturist/signal`](../signal). Components re-render when their signals change, and hooks can be called in branches, after early returns, and in loops.
 
-The prototype renders a plain node tree. A build transform supplies hook identities; a DOM renderer and JSX are planned.
+The prototype renders browser DOM or plain snapshots. A build transform supplies hook identities; JSX is planned.
 
 ## Hook identities
 
@@ -35,7 +35,7 @@ const Counter = component((label: string) => {
   )
 })
 
-const root = mount(Counter("count"))
+const root = mount(Counter("count"), document.body)
 
 root.tree() // current output as a plain snapshot
 root.flush() // settle this root's pending renders and effects
@@ -43,6 +43,12 @@ root.unmount()
 ```
 
 Define components once. Calling the resulting function creates a node; its render function runs only when that node is included in the rendered output. Creating a new component definition during render changes its identity and causes remounts.
+
+`mount(node, container)` owns the container's children, replacing existing content and unmounting any previous root there. Elements, shadow roots, and document fragments are supported. Omitting the container renders snapshots without accessing the DOM. `root.unmount()` removes rendered nodes, listeners, and refs.
+
+Props use DOM properties and attributes, including `class`/`className`, `for`/`htmlFor`, and `data-*`/`aria-*`. `onClick`, `onInput`, and other `on*` handlers receive native events; a `Capture` suffix enables capture. Controlled `value`, `checked`, and `selected` are restored on each render.
+
+`style` accepts CSS text or an object. Numeric lengths use `px`; unitless properties and CSS custom properties retain raw numbers. `ref` accepts a writable signal, which receives the element before effects run and `null` when detached. SVG elements and HTML inside `foreignObject` use their respective namespaces.
 
 ## Behavior and decisions
 
@@ -60,7 +66,7 @@ Define components once. Calling the resulting function creates a node; its rende
 
 `read((monitor) => result)` supplies the same contextual monitor for custom readers or multiple reads. Use `untracked(signal)` or `untracked((monitor) => result)` from the signal package to explicitly bypass tracking.
 
-`useEffect(listener, dependencies?)` runs after its first commit. Explicit dependencies are compared by length and `Object.is`; their number can change. `[]` skips render-driven re-runs, while omitted dependencies or `undefined` request a run after every render.
+`useEffect(listener, dependencies?)` first runs synchronously after the complete rendered tree has updated the DOM and assigned refs, children before parents. Explicit dependencies are compared by length and `Object.is`; their number can change. `[]` skips render-driven re-runs, while omitted dependencies or `undefined` request a run after every render.
 
 Listeners receive no arguments; signals read with `read()` can also trigger re-runs, independently of the array. Each run replaces those subscriptions and uses the latest render's closure. Pending renders settle before effect re-runs, and cleanup runs before a re-run, when the hook becomes inactive, or on unmount.
 
@@ -68,8 +74,13 @@ The [tests](./tests) cover these contracts.
 
 ## Roadmap
 
-1. **DOM renderer.** Extend virtual DOM reconciliation to create, update, remove, and reorder actual DOM nodes, including props and event handlers. Keep snapshots available for tests.
-2. **JSX as the primary authoring API.** Keep the current function API for the prototype. Later, lead examples and documentation with JSX. Its runtime will create component nodes from plain render functions receiving props, so `component(render)` is no longer required. Node creation must remain separate from rendering, with the same hook lifetimes and root isolation.
+**JSX as the primary authoring API.** Keep the current function API for the prototype. Later, lead examples and documentation with JSX. Its runtime will create component nodes from plain render functions receiving props, so `component(render)` is no longer required. Node creation must remain separate from rendering, with the same hook lifetimes and root isolation.
+
+**Stable event listeners.** Attach one DOM listener per event and capture mode, then update its stored callback when the handler changes. Remove the listener when the handler is removed or the element is unmounted.
+
+**Rename `key` to `keyed`.** The name should describe running a callback within a keyed scope for hooks and returned nodes.
+
+**Bind signals directly to DOM props.** Typed element attributes and properties accept `Bindable<T> = T | ReadableSignal<T>`. Passing a signal updates that attribute or property without re-rendering its component. Binding updates use the owning root's scheduler; subscriptions are disposed when replaced, removed, or unmounted. Component props receive signals unchanged, and special props such as `ref` retain their own meaning. Input events still write user edits back explicitly.
 
 ## Open questions
 

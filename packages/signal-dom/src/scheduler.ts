@@ -18,6 +18,8 @@ const MAX_RUNS_PER_FLUSH = 1000
 class Scheduler {
   private readonly pendingRenders = new Set<Renderable>()
   private readonly pendingEffects = new Set<Runnable>()
+  private readonly pendingCommits: Array<VoidFunction> = []
+  private readonly pendingRefs: Array<VoidFunction> = []
   private isScheduled = false
   private isFlushing = false
   private isDisposed = false
@@ -48,6 +50,54 @@ class Scheduler {
     this.pendingEffects.delete(effect)
   }
 
+  public initializeEffect(effect: Runnable): void {
+    if (this.isDisposed) {
+      return
+    }
+
+    if (this.isFlushing) {
+      this.scheduleEffect(effect)
+    } else {
+      effect.run()
+    }
+  }
+
+  public scheduleCommit(commit: VoidFunction): void {
+    if (!this.isDisposed) {
+      this.pendingCommits.push(commit)
+    }
+  }
+
+  public scheduleRef(ref: VoidFunction): void {
+    if (!this.isDisposed) {
+      this.pendingRefs.push(ref)
+    }
+  }
+
+  /**
+   * Components commit in child-before-parent order, after the whole render has
+   * updated the DOM. Initial effects remain synchronous without flushing writes.
+   */
+  public finishRender(): void {
+    for (const ref of this.pendingRefs.splice(0)) {
+      if (this.isDisposed) {
+        return
+      }
+
+      ref()
+    }
+
+    const commits = this.pendingCommits.splice(0)
+
+    for (const commit of commits) {
+      if (this.isDisposed) {
+        return
+      }
+
+      commit()
+    }
+  }
+
   /**
    * Settles this root's renders, parents before children, then effect re-runs.
    */
@@ -72,6 +122,8 @@ class Scheduler {
       }
     } finally {
       this.isFlushing = false
+      this.pendingCommits.length = 0
+      this.pendingRefs.length = 0
     }
   }
 
@@ -79,6 +131,8 @@ class Scheduler {
     this.isDisposed = true
     this.pendingRenders.clear()
     this.pendingEffects.clear()
+    this.pendingCommits.length = 0
+    this.pendingRefs.length = 0
   }
 
   private requestFlush(): void {
@@ -124,6 +178,7 @@ class Scheduler {
     if (instance !== undefined) {
       if (instance.isMounted) {
         instance.render()
+        this.finishRender()
       }
 
       return true

@@ -303,6 +303,9 @@ importers:
         specifier: workspace:*
         version: link:../signal
     devDependencies:
+      happy-dom:
+        specifier: ^21.0.4
+        version: 21.0.4
       magic-string:
         specifier: ^1.4.5
         version: 1.4.5

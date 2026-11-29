@@ -1,4 +1,4 @@
-import { component, div, mount, read } from "@owanturist/signal-dom"
+import { type Container, component, div, mount, read } from "@owanturist/signal-dom"
 
 import { useCounter } from "./hooks"
 
@@ -9,8 +9,8 @@ const App = component(() => {
   return div({}, [read(first.count), ":", read(second.count)])
 })
 
-function createApp() {
-  return mount(App())
+function createApp(container?: Container) {
+  return mount(App(), container)
 }
 
 export { createApp }

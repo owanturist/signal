@@ -1,5 +1,6 @@
 // biome-ignore lint/correctness/noNodejsModules: tests the Node.js build plugin against real source files
 import { fileURLToPath } from "node:url"
+import { Window } from "happy-dom"
 import { build, createServer, defaultClientConditions } from "vite"
 
 import { signalDomHooks } from "../compiler/vite"
@@ -85,4 +86,16 @@ it("compiles a production bundle with compact identities and its runtime helpers
   })
 
   root.unmount()
+
+  const window = new Window()
+  const container = window.document.createElement("main")
+  const domRoot = compiled.createApp(container)
+
+  expect(container.textContent).toBe("0:0")
+
+  domRoot.unmount()
+
+  expect(container.childNodes).toHaveLength(0)
+
+  await window.happyDOM.close()
 })

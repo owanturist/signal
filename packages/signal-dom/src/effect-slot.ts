@@ -32,7 +32,7 @@ class EffectSlot {
         this.isInvalidated = true
         this.scheduler.scheduleEffect(this)
       })
-      this.run()
+      this.scheduler.initializeEffect(this)
     } else if (
       this.isInvalidated ||
       this.dependencies === undefined ||

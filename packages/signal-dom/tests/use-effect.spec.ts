@@ -992,6 +992,42 @@ it("disposes a queued effect when a later render drops its branch", () => {
   root.unmount()
 })
 
+it("does not start a newly created effect if a pending render drops it", () => {
+  const log: Array<string> = []
+
+  const value = Signal(0)
+
+  const App = component(() => {
+    const current = read(value)
+
+    if (current === 1) {
+      value.write(2)
+      useEffect(() => {
+        log.push("start")
+
+        return () => {
+          log.push("stop")
+        }
+      }, [])
+    }
+
+    return div({}, [current])
+  })
+
+  const root = mount(App())
+
+  expect(text(root)).toBe("0")
+  expect(log).toStrictEqual([])
+
+  value.write(1)
+  root.flush()
+
+  expect(text(root)).toBe("2")
+  expect(log).toStrictEqual([])
+
+  root.unmount()
+})
+
 it("keeps lifetimes independent for refs and effects", () => {
   const log: Array<string> = []
 

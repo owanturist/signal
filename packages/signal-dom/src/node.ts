@@ -45,7 +45,7 @@ function isVNode(value: unknown): value is VNode {
 }
 
 /**
- * Creates a host node, the prototype's stand-in for a DOM element.
+ * Describes a DOM element. The renderer creates and retains its actual DOM node.
  */
 function h(tag: string, props: Props = {}, children: ReadonlyArray<Child> = []): HostVNode {
   return { kind: "host", tag, key: undefined, props, children }

@@ -17,6 +17,7 @@
     "@owanturist/signal": "workspace:*"
   },
   "devDependencies": {
+    "happy-dom": "^21.0.4",
     "magic-string": "^1.4.5",
     "oxc-walker": "^1.1.1",
     "vite": "catalog:",
