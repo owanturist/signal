@@ -1,6 +1,7 @@
 import type { ReadableSignal } from "@owanturist/signal"
 import { MonitorFactory } from "@owanturist/signal/monitor-factory"
 
+import type { ErrorHandler } from "./error-handler"
 import { runAsOwner } from "./owner"
 import { runWithMonitor } from "./read"
 import type { Scheduler } from "./scheduler"
@@ -21,11 +22,22 @@ class PropBinding {
     public readonly isControlled: boolean,
     public value: unknown,
     private readonly patch: Patch,
+    public onError: ErrorHandler | undefined,
   ) {
     this.disconnect = this.factory.connect(() => this.scheduler.scheduleBinding(this))
   }
 
   public run(): void {
+    try {
+      this.update()
+    } catch (error) {
+      if (!this.onError?.(error)) {
+        throw error
+      }
+    }
+  }
+
+  public update(): void {
     this.scheduler.unscheduleBinding(this)
 
     if (this.isDisposed) {
@@ -65,12 +77,14 @@ function patchBinding(
   previous: unknown,
   value: unknown,
   patch: Patch,
+  onError: ErrorHandler | undefined,
 ): void {
   const existing = bindings.get(element)
   const current = existing?.get(name)
 
   if (current !== undefined && current.signal === value) {
-    current.run()
+    current.onError = onError
+    current.update()
 
     return
   }
@@ -87,12 +101,13 @@ function patchBinding(
       CONTROLLED_PROPERTIES.has(name) && element.localName !== "option",
       before,
       patch,
+      onError,
     )
     const next = existing ?? new Map<string, PropBinding>()
 
     next.set(name, binding)
     bindings.set(element, next)
-    binding.run()
+    binding.update()
   } else {
     patch(before, value)
   }

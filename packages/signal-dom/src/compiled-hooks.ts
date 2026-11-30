@@ -37,10 +37,12 @@ function useEffect(
   const slot = owner.instance.claim(identity)
 
   if (slot?.kind === "effect") {
-    slot.listener = listener
-    slot.dependencies = dependencies
+    owner.instance.updateEffect(slot, listener, dependencies)
   } else {
-    owner.instance.store(identity, new EffectSlot(listener, dependencies, owner.instance.scheduler))
+    owner.instance.store(
+      identity,
+      new EffectSlot(listener, dependencies, owner.instance.scheduler, owner.instance.captureError),
+    )
   }
 }
 

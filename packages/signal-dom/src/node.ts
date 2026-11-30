@@ -35,6 +35,7 @@ interface ComponentVNode {
    * The component definition, compared by identity when reconciling.
    */
   readonly type: object
+  readonly props: Props
   // set by `keyed`
   readonly key: undefined | Key
   /**
@@ -88,7 +89,7 @@ function h<TProps>(
     // biome-ignore lint/nursery/noUnsafeTypeAssertion: overloads validate component props before reserved attributes are removed
     const values = supplied as TProps
 
-    return { kind: "component", type, key: undefined, render: () => type(values) }
+    return { kind: "component", type, props: supplied, key: undefined, render: () => type(values) }
   }
 
   return {

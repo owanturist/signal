@@ -287,8 +287,8 @@ it.each([
     expect(log).toStrictEqual([
       "init:first",
       "start:first",
-      "stop:first",
       "init:second",
+      "stop:first",
       "start:second",
     ])
 
@@ -300,11 +300,11 @@ it.each([
     expect(log).toStrictEqual([
       "init:first",
       "start:first",
-      "stop:first",
       "init:second",
+      "stop:first",
       "start:second",
-      "stop:second",
       "init:first",
+      "stop:second",
       "start:first",
     ])
 
@@ -313,11 +313,11 @@ it.each([
     expect(log).toStrictEqual([
       "init:first",
       "start:first",
-      "stop:first",
       "init:second",
+      "stop:first",
       "start:second",
-      "stop:second",
       "init:first",
+      "stop:second",
       "start:first",
       "stop:first",
     ])
@@ -372,8 +372,8 @@ it("restarts the lifecycle when branches return the same component with differen
   expect(log).toStrictEqual([
     "init:active",
     "start:active",
-    "stop:active",
     "init:inactive",
+    "stop:active",
     "start:inactive",
   ])
 
@@ -385,11 +385,11 @@ it("restarts the lifecycle when branches return the same component with differen
   expect(log).toStrictEqual([
     "init:active",
     "start:active",
-    "stop:active",
     "init:inactive",
+    "stop:active",
     "start:inactive",
-    "stop:inactive",
     "init:active",
+    "stop:inactive",
     "start:active",
   ])
 
@@ -398,11 +398,11 @@ it("restarts the lifecycle when branches return the same component with differen
   expect(log).toStrictEqual([
     "init:active",
     "start:active",
-    "stop:active",
     "init:inactive",
+    "stop:active",
     "start:inactive",
-    "stop:inactive",
     "init:active",
+    "stop:inactive",
     "start:active",
     "stop:active",
   ])

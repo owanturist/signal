@@ -62,4 +62,21 @@ function text(root: Root): string {
   return textOf(snapshot(root))
 }
 
-export { render, text }
+interface Deferred<TValue> {
+  readonly promise: Promise<TValue>
+  readonly resolve: (value: TValue | PromiseLike<TValue>) => void
+  readonly reject: (error: unknown) => void
+}
+
+function deferred<TValue>(): Deferred<TValue> {
+  let resolve: Deferred<TValue>["resolve"] = () => undefined
+  let reject: Deferred<TValue>["reject"] = () => undefined
+  const promise = new Promise<TValue>((onResolve, onReject) => {
+    resolve = onResolve
+    reject = onReject
+  })
+
+  return { promise, resolve, reject }
+}
+
+export { type Deferred, deferred, render, text }

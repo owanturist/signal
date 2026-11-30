@@ -6,6 +6,7 @@ import {
   isReadableSignal,
   patchBinding,
 } from "./dom-bindings"
+import type { ErrorHandler } from "./error-handler"
 import type { Props } from "./node"
 import { runAsOwner } from "./owner"
 import { runWithMonitor } from "./read"
@@ -23,6 +24,7 @@ const CAPITAL_LETTER = /[A-Z]/gu
 const MS_PREFIX = /^ms-/u
 const POINTER_CAPTURE_EVENTS = new Set(["onGotPointerCapture", "onLostPointerCapture"])
 const listeners = new WeakMap<Element, Map<string, Handler>>()
+const errorHandlers = new WeakMap<Element, ErrorHandler>()
 const CONTENT_PROPERTIES = new Set(["innerHTML", "outerHTML", "textContent", "children"])
 const UNITLESS_STYLES = new Set([
   "animationIterationCount",
@@ -249,13 +251,27 @@ function patchProperty(
   if (name === "ref" || EVENT_NAME.test(name) || CONTENT_PROPERTIES.has(name)) {
     applyProperty(element, name, previous, value)
   } else {
-    patchBinding(scheduler, element, name, previous, value, (before, after) =>
-      applyProperty(element, name, before, after),
+    patchBinding(
+      scheduler,
+      element,
+      name,
+      previous,
+      value,
+      (before, after) => applyProperty(element, name, before, after),
+      errorHandlers.get(element),
     )
   }
 }
 
-function patchProps(scheduler: Scheduler, element: Element, previous: Props, next: Props): void {
+function patchProps(
+  scheduler: Scheduler,
+  element: Element,
+  previous: Props,
+  next: Props,
+  onError: ErrorHandler,
+): void {
+  errorHandlers.set(element, onError)
+
   runWithMonitor(null, () => {
     for (const name of Object.keys(previous)) {
       if (!(name in next)) {
@@ -319,8 +335,14 @@ function validateRef(ref: unknown): void {
 
 function patchRef(element: Element, previous: unknown, next: unknown): void {
   if (!Object.is(previous, next)) {
-    writeRef(previous, null)
-    writeRef(next, element)
+    try {
+      writeRef(previous, null)
+      writeRef(next, element)
+    } catch (error) {
+      if (!errorHandlers.get(element)?.(error)) {
+        throw error
+      }
+    }
   }
 }
 
@@ -332,7 +354,16 @@ function disposeProps(element: Element, props: Props): void {
   }
 
   listeners.delete(element)
-  writeRef(props.ref, null)
+
+  try {
+    writeRef(props.ref, null)
+  } catch (error) {
+    if (!errorHandlers.get(element)?.(error)) {
+      throw error
+    }
+  } finally {
+    errorHandlers.delete(element)
+  }
 }
 
 export { disposeProps, patchProps, patchRef, validateRef }

@@ -383,6 +383,7 @@
             "noSvgWithoutTitle": "off" // SVG titles are optional in tests
           },
           "style": {
+            "noDefaultExport": "off", // test fixtures may model default-exported modules
             "noMagicNumbers": "off", // magic numbers are fine in tests
             "noNonNullAssertion": "off",
             "noDoneCallback": "off", // false-positive for context in hooks like "beforeAll(context => { context.thing = 42 })"

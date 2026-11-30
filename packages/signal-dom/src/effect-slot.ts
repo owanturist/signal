@@ -24,6 +24,7 @@ class EffectSlot {
     public listener: () => Destructor,
     public dependencies: ReadonlyArray<unknown> | undefined,
     private readonly scheduler: Scheduler,
+    private readonly onError: (error: unknown) => boolean,
   ) {}
 
   public commit(): void {
@@ -53,9 +54,17 @@ class EffectSlot {
     this.scheduler.unscheduleEffect(this)
     this.isInvalidated = false
     this.previousDependencies = this.dependencies?.slice()
-    this.runCleanup()
+    if (!this.runCleanup()) {
+      return
+    }
     // a fresh monitor drops the previous run's signal dependencies
-    this.cleanup = runAsOwner(null, () => runWithMonitor(this.factory.create(), this.listener))
+    try {
+      this.cleanup = runAsOwner(null, () => runWithMonitor(this.factory.create(), this.listener))
+    } catch (error) {
+      if (!this.onError(error)) {
+        throw error
+      }
+    }
   }
 
   public dispose(): void {
@@ -66,14 +75,24 @@ class EffectSlot {
     this.runCleanup()
   }
 
-  private runCleanup(): void {
+  private runCleanup(): boolean {
     const { cleanup } = this
 
     this.cleanup = undefined
 
     if (typeof cleanup === "function") {
-      runAsOwner(null, () => runWithMonitor(null, cleanup))
+      try {
+        runAsOwner(null, () => runWithMonitor(null, cleanup))
+      } catch (error) {
+        if (!this.onError(error)) {
+          throw error
+        }
+
+        return false
+      }
     }
+
+    return true
   }
 }
 

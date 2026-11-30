@@ -1,358 +1,158 @@
-import { type DomScope, createElement, insert, placeChildren, rangeScope, remove } from "./dom"
-import { disposeProps, patchProps, patchRef, validateRef } from "./dom-props"
-import { Instance } from "./instance"
-import {
-  type Child,
-  type ComponentVNode,
-  type HostVNode,
-  type Key,
-  type Props,
-  isChildArray,
-} from "./node"
-import {
-  type Rendered,
-  type RenderedComponent,
-  type RenderedFragment,
-  type RenderedHost,
-  type RenderedText,
-  unmount,
-} from "./rendered"
+import { ErrorBoundary, SuspenseBoundary } from "./boundaries"
+import { type DomScope, insert, placeChildren } from "./dom"
+import { Instance, type RenderContext } from "./instance"
+import { type Child, type ComponentVNode, isChildArray } from "./node"
+import { type Plan, Preparation } from "./preparation"
+import { prepareBoundary } from "./prepare-boundary"
+import { prepareFragment } from "./prepare-fragment"
+import { prepareHost } from "./prepare-host"
+import { type Rendered, unmount } from "./rendered"
 import type { Scheduler } from "./scheduler"
+import { Suspension } from "./use"
 
-const TEXT = Symbol("text")
-const FRAGMENT = Symbol("fragment")
+const ROOT_CONTEXT: RenderContext = { boundary: null, errorBoundary: null }
 
-function describeRendered(
-  rendered: Rendered,
-): null | readonly [type: unknown, key: undefined | Key] {
-  if (rendered === null) {
-    return null
-  }
-
-  if (rendered.kind === "text") {
-    return [TEXT, undefined]
-  }
-
-  if (rendered.kind === "fragment") {
-    return [FRAGMENT, undefined]
-  }
-
-  if (rendered.kind === "host") {
-    return [rendered.node.tag, rendered.node.key]
-  }
-
-  return [rendered.instance.node.type, rendered.instance.node.key]
-}
-
-function describeChild(child: Child): null | readonly [type: unknown, key: undefined | Key] {
-  if (child == null || typeof child === "boolean") {
-    return null
-  }
-
-  if (typeof child === "string" || typeof child === "number") {
-    return [TEXT, undefined]
-  }
-
-  if (isChildArray(child)) {
-    return [FRAGMENT, undefined]
-  }
-
-  return [child.kind === "host" ? child.tag : child.type, child.key]
-}
-
-/**
- * Names the position of a sibling: by its key, or by its index among the siblings of its type.
- */
-function createSlotNamer(): (type: unknown, key: undefined | Key) => string {
-  const counts = new Map<unknown, number>()
-
-  return (type, key) => {
-    if (key !== undefined) {
-      return `key:${key}`
-    }
-
-    const index = counts.get(type) ?? 0
-
-    counts.set(type, index + 1)
-
-    return `index:${index}`
-  }
-}
-
-function indexPrevious(previous: ReadonlyArray<Rendered>): Map<unknown, Map<string, Rendered>> {
-  const byType = new Map<unknown, Map<string, Rendered>>()
-  const nameSlot = createSlotNamer()
-
-  for (const rendered of previous) {
-    const description = describeRendered(rendered)
-
-    if (description !== null) {
-      const [type, key] = description
-      const slots = byType.get(type) ?? new Map<string, Rendered>()
-
-      slots.set(nameSlot(type, key), rendered)
-      byType.set(type, slots)
-    }
-  }
-
-  return byType
-}
-
-function reconcileChildren(
+function prepareComponent(
   scheduler: Scheduler,
-  parent: null | Instance,
-  previous: ReadonlyArray<Rendered>,
-  next: ReadonlyArray<Child>,
-  dom: DomScope | null,
-): Array<Rendered> {
-  const available = indexPrevious(previous)
-  const taken = new Map<unknown, Set<string>>()
-  const nameSlot = createSlotNamer()
-
-  const children: Array<Rendered> = []
-
-  function reconcileChild(child: Child): Rendered {
-    const description = describeChild(child)
-
-    if (description === null) {
-      return null
-    }
-
-    const [type, key] = description
-    const slot = nameSlot(type, key)
-    const takenOfType = taken.get(type) ?? new Set<string>()
-
-    if (takenOfType.has(slot)) {
-      throw new Error(`Two siblings share the key ${String(key)}.`)
-    }
-
-    takenOfType.add(slot)
-    taken.set(type, takenOfType)
-
-    const match = available.get(type)?.get(slot) ?? null
-
-    available.get(type)?.delete(slot)
-
-    return reconcile(scheduler, parent, match, child, dom)
-  }
-
-  try {
-    for (const child of next) {
-      children.push(reconcileChild(child))
-    }
-  } catch (error) {
-    for (const child of children) {
-      unmount(child)
-    }
-
-    throw error
-  } finally {
-    for (const slots of available.values()) {
-      for (const rest of slots.values()) {
-        unmount(rest)
-      }
-    }
-  }
-
-  return children
-}
-
-function reconcileHost(
-  scheduler: Scheduler,
-  parent: null | Instance,
-  previous: Rendered,
-  next: HostVNode,
-  scope: DomScope | null,
-): RenderedHost {
-  const isSameHost =
-    previous !== null &&
-    previous.kind === "host" &&
-    previous.node.tag === next.tag &&
-    previous.node.key === next.key
-
-  if (!isSameHost) {
-    unmount(previous)
-  }
-
-  const dom = isSameHost ? previous.dom : createElement(scope, next)
-  const before = isSameHost ? previous.node.props : {}
-
-  let children: Array<Rendered> = []
-
-  try {
-    children = reconcileChildren(
-      scheduler,
-      parent,
-      isSameHost ? previous.children : [],
-      next.children,
-      dom === null ? null : { parent: dom, before: null },
-    )
-
-    if (dom !== null) {
-      commitHost(scheduler, dom, before, next.props, children, isSameHost ? null : scope)
-    }
-
-    return {
-      kind: "host",
-      node: next,
-      children,
-      dom,
-    }
-  } catch (error) {
-    for (const child of children) {
-      unmount(child)
-    }
-
-    if (dom !== null) {
-      disposeProps(dom, before)
-      remove(dom)
-    }
-
-    throw error
-  }
-}
-
-function commitHost(
-  scheduler: Scheduler,
-  dom: Element,
-  previous: Props,
-  next: Props,
-  children: ReadonlyArray<Rendered>,
-  scope: DomScope | null,
-): void {
-  placeChildren(dom, children)
-  // Form values, including select.value, apply after children have been reconciled.
-  patchProps(scheduler, dom, previous, next)
-  validateRef(next.ref)
-
-  if (scope !== null) {
-    // Custom elements connect with their properties and children already populated.
-    insert(scope, dom)
-  }
-
-  if (!Object.is(previous.ref, next.ref)) {
-    scheduler.scheduleRef(() => patchRef(dom, previous.ref, next.ref))
-  }
-}
-
-function reconcileComponent(
-  scheduler: Scheduler,
-  parent: null | Instance,
+  parent: Instance | null,
   previous: Rendered,
   next: ComponentVNode,
-  dom: DomScope | null,
-): RenderedComponent {
-  if (
-    previous !== null &&
-    previous.kind === "component" &&
+  context: RenderContext,
+  preparation: Preparation,
+): Plan {
+  const same =
+    previous?.kind === "component" &&
     previous.instance.node.type === next.type &&
     previous.instance.node.key === next.key
-  ) {
-    previous.instance.update(next)
+  const instance = same ? previous.instance : new Instance(next, parent, scheduler)
+  const attempt = instance.begin(next, context)
 
-    return previous
+  preparation.track(instance, attempt, !same)
+
+  const boundary = next.type === SuspenseBoundary || next.type === ErrorBoundary
+  const outputPlan = boundary
+    ? prepareBoundary(scheduler, instance, attempt, context, preparation)
+    : prepare(
+        scheduler,
+        instance,
+        instance.output,
+        instance.evaluate(attempt),
+        context,
+        preparation,
+      )
+
+  return (dom) => {
+    if (!same) {
+      unmount(previous)
+    }
+
+    const scope = instance.attach(dom)
+
+    try {
+      instance.output = outputPlan(scope)
+
+      if (scope !== null) {
+        placeChildren(scope.parent, [instance.output], scope.before)
+      }
+
+      instance.commit(attempt)
+
+      return { kind: "component", instance }
+    } catch (error) {
+      if (!same) {
+        instance.unmount()
+      }
+
+      throw error
+    }
   }
-
-  unmount(previous)
-
-  const instance = new Instance(next, parent, scheduler, dom)
-
-  try {
-    instance.render()
-  } catch (error) {
-    instance.unmount()
-
-    throw error
-  }
-
-  return { kind: "component", instance }
 }
 
-function reconcileFragment(
+function prepare(
   scheduler: Scheduler,
-  parent: null | Instance,
-  previous: Rendered,
-  next: ReadonlyArray<Child>,
-  scope: DomScope | null,
-): RenderedFragment {
-  const same = previous?.kind === "fragment"
-
-  if (!same) {
-    unmount(previous)
-  }
-
-  const anchor = same ? previous.anchor : (scope?.parent.ownerDocument.createComment("") ?? null)
-
-  if (!same && scope !== null && anchor !== null) {
-    insert(scope, anchor)
-  }
-
-  const dom = scope === null || anchor === null ? null : rangeScope(anchor, scope)
-  let children: Array<Rendered> = []
-
-  try {
-    children = reconcileChildren(scheduler, parent, same ? previous.children : [], next, dom)
-
-    if (dom !== null) {
-      placeChildren(dom.parent, children, dom.before)
-    }
-
-    return { kind: "fragment", children, anchor }
-  } catch (error) {
-    for (const child of children) {
-      unmount(child)
-    }
-
-    remove(anchor)
-
-    throw error
-  }
-}
-
-function reconcileText(previous: Rendered, value: string, dom: DomScope | null): RenderedText {
-  const isSameText = previous?.kind === "text"
-  const text = isSameText ? previous.dom : (dom?.parent.ownerDocument.createTextNode(value) ?? null)
-
-  if (!isSameText) {
-    unmount(previous)
-
-    if (dom !== null && text !== null) {
-      insert(dom, text)
-    }
-  } else if (text !== null && text.data !== value) {
-    text.data = value
-  }
-
-  return { kind: "text", value, dom: text }
-}
-
-/**
- * Turns `next` into a rendered tree, reusing what `previous` rendered at the same position.
- */
-function reconcile(
-  scheduler: Scheduler,
-  parent: null | Instance,
+  parent: Instance | null,
   previous: Rendered,
   next: Child,
-  dom: DomScope | null = null,
-): Rendered {
+  context: RenderContext,
+  preparation: Preparation,
+): Plan {
   if (next == null || typeof next === "boolean") {
-    unmount(previous)
+    return () => {
+      unmount(previous)
 
-    return null
+      return null
+    }
   }
 
   if (typeof next === "string" || typeof next === "number") {
-    return reconcileText(previous, String(next), dom)
+    return (scope) => {
+      const same = previous?.kind === "text"
+
+      if (!same) {
+        unmount(previous)
+      }
+
+      const value = String(next)
+      const dom = same ? previous.dom : (scope?.parent.ownerDocument.createTextNode(value) ?? null)
+
+      if (dom !== null) {
+        if (dom.data !== value) {
+          dom.data = value
+        }
+
+        if (scope !== null) {
+          insert(scope, dom)
+        }
+      }
+
+      return { kind: "text", value, dom }
+    }
   }
 
   if (isChildArray(next)) {
-    return reconcileFragment(scheduler, parent, previous, next, dom)
+    return prepareFragment(scheduler, parent, previous, next, context, preparation)
   }
 
   return next.kind === "host"
-    ? reconcileHost(scheduler, parent, previous, next, dom)
-    : reconcileComponent(scheduler, parent, previous, next, dom)
+    ? prepareHost(scheduler, parent, previous, next, context, preparation)
+    : prepareComponent(scheduler, parent, previous, next, context, preparation)
 }
 
-export { reconcile }
+/**
+ * Evaluates the complete next tree before applying DOM or lifecycle changes.
+ */
+function reconcile(
+  scheduler: Scheduler,
+  parent: Instance | null,
+  previous: Rendered,
+  next: Child,
+  dom: DomScope | null,
+  context: RenderContext = ROOT_CONTEXT,
+): Rendered {
+  const preparation = new Preparation()
+
+  try {
+    return prepare(scheduler, parent, previous, next, context, preparation)(dom)
+  } catch (error) {
+    preparation.rollback(0)
+
+    if (error instanceof Suspension) {
+      throw new Error("A component suspended without a SuspenseBoundary.", { cause: error })
+    }
+
+    throw error
+  }
+}
+
+function renderInstance(instance: Instance): void {
+  reconcile(
+    instance.scheduler,
+    instance.parent,
+    { kind: "component", instance },
+    instance.node,
+    instance.scope,
+    instance.context,
+  )
+}
+
+export { prepare, reconcile, renderInstance }

@@ -31,7 +31,7 @@ Vite reads this configuration when compiling `.tsx` files.
 
 Import built-in hooks directly from `@owanturist/signal-dom`; named aliases and namespace imports work. The compiler supplies identities and scopes calls to custom helpers named `use*`, including imported helpers. Compile both helper definitions and their callers. Helper scopes don't key returned nodes; loops still need `keyed(itemId, fn)`.
 
-Hooks require the compiler; explicit identities are not supported. Development ids include the project-relative file and source location; production ids use a short module hash and call-site number. Compiler errors retain source locations in both modes. Vite selects the format automatically and accepts `include` and `exclude` filters; other tools can use `transformHooks` from `@owanturist/signal-dom/compiler` with `production: true` for compact ids. Optional helper calls and helper calls through `super` currently produce compiler errors.
+`useRef` and `useEffect` require the compiler; explicit identities are not supported. Development ids include the project-relative file and source location; production ids use a short module hash and call-site number. Compiler errors retain source locations in both modes. Vite selects the format automatically and accepts `include` and `exclude` filters; other tools can use `transformHooks` from `@owanturist/signal-dom/compiler` with `production: true` for compact ids. Optional helper calls and helper calls through `super` currently produce compiler errors.
 
 ## Current API
 
@@ -113,7 +113,7 @@ DOM attributes and properties also accept readable signals directly, such as `<i
 - **Refs retain values directly.** `useRef(initial)` returns the initial value, without an object wrapper. A function is a lazy initializer called once per lifetime with an untracked monitor. To retain a function, return it from an initializer. Use signals for values that should trigger rendering.
 - **Keys cover hooks and children.** `keyed(id, fn)` scopes hooks inside `fn` and keys the node it returns; the outermost key wins. Use item keys in loops. Unkeyed children are matched by their index among siblings of the same type. For repeated children of one type, retained values stay at their positions when items reorder.
 - **Each mount is independent.** Its renders and effect re-runs batch into a microtask. A synchronous `act(root, fn)` settles only that root, and unmounting cancels its pending work. Shared signals can schedule multiple roots without coupling their queues.
-- **Renders commit synchronously.** There are no interruptible or discarded renders. Children currently re-render with their parent; memoization is not implemented.
+- **Prepare before committing.** Component functions run synchronously. The renderer prepares their output before changing DOM or committed hooks; suspended attempts are discarded. Replacement ref initializers run during preparation, before the previous component's cleanup. Children currently re-render with their parent; memoization is not implemented.
 
 ### Reads and effects
 
@@ -125,14 +125,78 @@ DOM attributes and properties also accept readable signals directly, such as `<i
 
 Listeners receive no arguments; signals read with `read()` can also trigger re-runs, independently of the array. Each run replaces those subscriptions and uses the latest render's closure. Pending renders settle before effect re-runs, and cleanup runs before a re-run, when the hook becomes inactive, or on unmount.
 
+### Promises and boundaries
+
+`use(promise)` reads a promise during synchronous rendering. It returns fulfilled values, suspends on pending promises, and throws rejection reasons. It can appear in branches and loops and does not require the compiler. The caller owns promise creation, caching, invalidation, and retries; provide the same promise across render attempts. A cached `import()` promise works the same way and returns the module containing the component.
+
+Externally tracked promises can expose `status: "fulfilled"` with `value`, or `status: "rejected"` with `reason`, to be read immediately on their first render. Ordinary mutable promises receive `status: "pending"` when first read, followed by `"fulfilled"` with `value` or `"rejected"` with `reason` when they settle. Existing string statuses remain owned by their provider.
+
+```tsx
+import { ErrorBoundary, SuspenseBoundary, use } from "@owanturist/signal-dom"
+
+const UserName = ({ user }: { user: Promise<{ name: string }> }) => (
+  <h1>{use(user).name}</h1>
+)
+
+const UserPage = ({ user }: { user: Promise<{ name: string }> }) => (
+  <ErrorBoundary fallback={<p>Could not load the user.</p>}>
+    <SuspenseBoundary fallback={<p>Loading…</p>}>
+      <UserName user={user} />
+    </SuspenseBoundary>
+  </ErrorBoundary>
+)
+```
+
+`lazy(loader, exportName?)` defines a component loaded on its first render. Define it once, outside rendering; all its instances share the cached promise, including across roots and remounts. It selects the module's `default` export unless an export name is supplied. TypeScript checks the selected export is a component and infers its props; props and children are forwarded.
+
+```tsx
+import { ErrorBoundary, SuspenseBoundary, lazy } from "@owanturist/signal-dom"
+
+const SettingsPanel = lazy(() => import("./Settings"))
+// For a named export instead:
+const ProfilePanel = lazy(() => import("./Profile"), "Profile")
+
+const App = () => (
+  <ErrorBoundary fallback={<p>Could not load settings.</p>}>
+    <SuspenseBoundary fallback={<p>Loading settings…</p>}>
+      <SettingsPanel />
+    </SuspenseBoundary>
+  </ErrorBoundary>
+)
+```
+
+`SuspenseBoundary` (also exported as `Suspense`) displays its fallback until its content is ready. Siblings reveal together; nested boundaries reveal independently. Retries render from the beginning. An initial suspended attempt retains no hook values and runs no effects. Previously committed content is detached while the fallback is visible, retaining its DOM nodes, refs, and running effects with their committed callbacks. Conditional hook cleanup happens only when a successful retry commits, or on unmount. Signal changes and promise settlement retry the enclosing boundary tree.
+
+`ErrorBoundary` handles descendant render, DOM commit, and effect errors, including ref assignments and signal-bound property updates. Its fallback is a renderable child. Changed child props or children, and changes to signals read during a failed render, automatically retry the content. A successful retry replaces the fallback; a pending promise reaches `SuspenseBoundary`; another failure keeps the fallback visible. Updates used only by the fallback do not retry unchanged failed content. Errors and suspensions in a fallback go to enclosing boundaries. Event handlers and unrelated asynchronous work remain the caller's responsibility.
+
+Do not swallow `use()` suspension in `try/catch`; recover with a promise's `.catch()` before passing it to `use()`, or use an error boundary.
+
 The [tests](./tests) cover these contracts. DOM tests use Testing Library queries and `user-event` for interactions.
 
 ## Roadmap
 
+**Unified `use`.** Merge `read(signal)` into `use(signal)` and remove `read`. Infer the returned value from the signal or promise argument. Signal reads remain tracked during render and effects, and untracked outside those contexts. Promise reads remain restricted to render. Keep `untracked` for explicitly untracked reads, and extend `use` to context when providers are introduced.
+
 **Typed DOM props.** Add element-specific attribute and property definitions accepting `Bindable<T> = T | ReadableSignal<T>` so TypeScript checks signal value types.
+
+**Signals as children.** Extend `Child` to accept `ReadableSignal<Child>`, allowing `<div>{signal}</div>` for signals containing text, numbers, empty values, nodes, or arrays of children. Signal changes should reconcile only the affected region without re-rendering its hosting component. Choose the internal implementation based on measured rendering time and allocations.
+
+**Context.** Introduce typed context providers and `use(context)` to read the closest provider's value during rendering. Complete this before adding contextual error boundary access.
+
+**Error boundary context (after context).** Expose the closest boundary's `{ error, reset }` through `use(ErrorBoundary)`, including inside fallback descendants, and introduce fallback render functions without arguments. Add explicit `reset()` alongside automatic recovery when child inputs change. Errors in a fallback must still reach an enclosing boundary.
+
+## Test coverage roadmap
+
+**Render callback tracking.** Add coverage for rendering functions passed through props or children that read model-level signals or signals retained by a parent's `useRef`. Verify that the executing child subscribes, while a parent that only passes the function does not. Include forwarding through intermediate components, sharing a callback between children, and conditional calls or changing signal dependencies. Check that the same callback tracks an effect when called there, and reads untracked in ref initializers, cleanup, event handlers, timers, and after `await`.
+
+## Optimization roadmap
+
+After completing the feature and test coverage roadmaps, establish repeatable performance benchmarks and a baseline. Evaluate each optimization against that baseline for rendering time and allocations, retaining changes with measured benefits.
+
+**Lazy render monitors.** Defer creating and connecting a component's render monitor until its first tracked `read()`. Components without tracked reads should avoid this allocation, including those that only use lifecycle hooks. Preserve callback ownership, dependency cleanup, and suspended-render behavior. Benchmark static components and components with tracked reads.
 
 ## Open questions
 
 - Improve loop detection so large batches of independent updates do not hit a total-run cap.
-- Memoization, context, error boundaries, and interruptible renders.
+- Memoization and interruptible renders.
 - Effect re-run ordering and tracking implicit signal conversions such as `String(signal)`.

@@ -2,10 +2,11 @@ import { MonitorFactory } from "@owanturist/signal/monitor-factory"
 
 import { type DomScope, insert, rangeScope, remove } from "./dom"
 import type { EffectSlot } from "./effect-slot"
-import type { ComponentVNode } from "./node"
+import { captureError } from "./error-handler"
+import type { Child, ComponentVNode } from "./node"
 import { runAsOwner } from "./owner"
 import { runWithMonitor } from "./read"
-import { reconcile } from "./reconcile"
+import { renderInstance } from "./reconcile"
 import { type Rendered, unmount } from "./rendered"
 import type { Scheduler } from "./scheduler"
 
@@ -16,85 +17,234 @@ type Slot =
       readonly value: unknown
     }
 
+interface RenderContext {
+  readonly boundary: Instance | null
+  readonly errorBoundary: Instance | null
+}
+
+interface Attempt {
+  readonly node: ComponentVNode
+  readonly context: RenderContext
+  readonly factory: MonitorFactory
+  readonly disconnect: VoidFunction
+  readonly slots: Map<string, Slot>
+  readonly updates: Array<VoidFunction>
+  committed: boolean
+}
+
+interface BoundaryState {
+  content: Rendered
+  fallback: Rendered
+  showingFallback: boolean
+  error: { readonly value: unknown } | undefined
+  retryVersion: number
+  renderedVersion: number
+  readonly subscriptions: Set<VoidFunction>
+}
+
 /**
- * A mounted component. It re-renders when a signal it read changes,
- * and it keeps the refs and effects of its `use*` calls by their identities.
+ * A component's committed state. Hook changes and subscriptions are prepared
+ * separately so a suspended attempt cannot replace an active lifecycle.
  */
 class Instance {
   public readonly depth: number
-  public readonly anchor: Comment | null
+  public anchor: Comment | null = null
   public output: Rendered = null
   public isMounted = true
-
-  private readonly factory = new MonitorFactory()
-  private readonly disconnect: VoidFunction
-  private readonly slots = new Map<string, Slot>()
-  // identities used by the current render
-  private readonly marked = new Set<string>()
+  public context: RenderContext = { boundary: null, errorBoundary: null }
+  private boundaryState: BoundaryState | undefined
+  private readonly pendingCommits = new Set<VoidFunction>()
+  private disconnect: VoidFunction = () => undefined
+  private slots = new Map<string, Slot>()
+  private attempt: Attempt | null = null
+  private dom: DomScope | null = null
 
   public constructor(
     public node: ComponentVNode,
-    parent: null | Instance,
+    public readonly parent: Instance | null,
     public readonly scheduler: Scheduler,
-    private readonly dom: DomScope | null,
   ) {
     this.depth = parent === null ? 0 : parent.depth + 1
-    this.anchor = dom?.parent.ownerDocument.createComment("") ?? null
-
-    if (dom !== null && this.anchor !== null) {
-      insert(dom, this.anchor)
-    }
-    this.disconnect = this.factory.connect(() => {
-      this.scheduler.scheduleRender(this)
-    })
   }
 
-  public render(): void {
+  public requestRender = (): void => {
+    if (this.isMounted) {
+      this.scheduler.scheduleRender(this.context.boundary ?? this)
+    }
+  }
+
+  public render = (): void => {
+    renderInstance(this)
+  }
+
+  public requestRetry = (): void => {
+    if (this.isMounted) {
+      this.boundary.retryVersion += 1
+      this.requestRender()
+    }
+  }
+
+  public begin(node: ComponentVNode, context: RenderContext): Attempt {
+    const factory = new MonitorFactory()
+    const target = context.boundary ?? this
+    const attempt: Attempt = {
+      node,
+      context,
+      factory,
+      disconnect: factory.connect(() => {
+        if (attempt.committed) {
+          this.requestRender()
+        } else {
+          const boundary = context.errorBoundary
+
+          if (boundary?.isMounted) {
+            boundary.requestRetry()
+          } else {
+            target.requestRetry()
+          }
+        }
+      }),
+      slots: new Map(),
+      updates: [],
+      committed: false,
+    }
+
     this.scheduler.unscheduleRender(this)
-    this.marked.clear()
 
-    const next = runWithMonitor(
-      // a fresh monitor drops the previous render's dependencies
-      this.factory.create(),
-      () => runAsOwner({ instance: this, scope: [] }, this.node.render),
-    )
+    return attempt
+  }
 
-    this.output = reconcile(
-      this.scheduler,
-      this,
-      this.output,
-      next,
-      this.dom === null || this.anchor === null ? null : rangeScope(this.anchor, this.dom),
-    )
+  public evaluate(attempt: Attempt): Child {
+    this.attempt = attempt
+
+    try {
+      return runWithMonitor(attempt.factory.create(), () =>
+        runAsOwner({ instance: this, scope: [] }, attempt.node.render),
+      )
+    } finally {
+      this.attempt = null
+    }
+  }
+
+  public attach(dom: DomScope | null): DomScope | null {
+    this.dom = dom
+
+    if (dom === null) {
+      return null
+    }
+
+    this.anchor ??= dom.parent.ownerDocument.createComment("")
+    insert(dom, this.anchor)
+
+    return rangeScope(this.anchor, dom)
+  }
+
+  public get scope(): DomScope | null {
+    return this.dom === null || this.anchor === null ? null : rangeScope(this.anchor, this.dom)
+  }
+
+  public get boundary(): BoundaryState {
+    this.boundaryState ??= {
+      content: null,
+      fallback: null,
+      showingFallback: false,
+      error: undefined,
+      retryVersion: 0,
+      renderedVersion: 0,
+      subscriptions: new Set(),
+    }
+
+    return this.boundaryState
+  }
+
+  public commit(attempt: Attempt): void {
+    this.node = attempt.node
+    this.context = attempt.context
+    this.pendingCommits.add(attempt.disconnect)
+
     this.scheduler.scheduleCommit(() => {
-      if (this.isMounted) {
-        this.commit()
+      this.pendingCommits.delete(attempt.disconnect)
+
+      if (!this.isMounted) {
+        return
+      }
+
+      this.disconnect()
+      this.disconnect = attempt.disconnect
+      attempt.committed = true
+
+      for (const update of attempt.updates) {
+        update()
+      }
+
+      const previous = this.slots
+
+      this.slots = attempt.slots
+
+      for (const [identity, slot] of previous) {
+        if (!attempt.slots.has(identity) && slot.kind === "effect") {
+          slot.dispose()
+        }
+      }
+
+      for (const slot of attempt.slots.values()) {
+        if (!this.isMounted) {
+          return
+        }
+
+        if (slot.kind === "effect") {
+          slot.commit()
+        }
       }
     })
   }
 
-  public update(node: ComponentVNode): void {
-    this.node = node
-    this.render()
-  }
+  public claim(identity: string): Slot | undefined {
+    const { attempt } = this
 
-  /**
-   * Marks `identity` as used by the current render and returns its slot, if any.
-   */
-  public claim(identity: string): undefined | Slot {
-    if (this.marked.has(identity)) {
+    if (attempt === null) {
+      throw new Error("Hooks can only be called while a component renders")
+    }
+
+    if (attempt.slots.has(identity)) {
       throw new Error(
         `The identity ${identity} is used twice in one render. Give each call its own id, or wrap repeated calls in keyed().`,
       )
     }
 
-    this.marked.add(identity)
+    const slot = this.slots.get(identity)
 
-    return this.slots.get(identity)
+    // Reserve even a new identity before evaluating its initializer.
+    attempt.slots.set(identity, slot ?? { kind: "ref", value: undefined })
+
+    return slot
   }
 
   public store(identity: string, slot: Slot): void {
-    this.slots.set(identity, slot)
+    this.attempt?.slots.set(identity, slot)
+  }
+
+  public updateEffect(
+    slot: EffectSlot,
+    listener: EffectSlot["listener"],
+    dependencies: EffectSlot["dependencies"],
+  ): void {
+    this.attempt?.updates.push(() => {
+      slot.listener = listener
+      slot.dependencies = dependencies
+    })
+  }
+
+  public captureError = (error: unknown): boolean => captureError(this.context.errorBoundary, error)
+
+  public clearSubscriptions(): void {
+    if (this.boundaryState !== undefined) {
+      for (const disconnect of this.boundaryState.subscriptions) {
+        disconnect()
+      }
+
+      this.boundaryState.subscriptions.clear()
+    }
   }
 
   public unmount(): void {
@@ -105,7 +255,18 @@ class Instance {
     this.isMounted = false
     this.scheduler.unscheduleRender(this)
     this.disconnect()
+
+    for (const disconnect of this.pendingCommits) {
+      disconnect()
+    }
+
+    this.pendingCommits.clear()
+    this.clearSubscriptions()
     unmount(this.output)
+
+    if (this.boundaryState?.showingFallback) {
+      unmount(this.boundaryState.content)
+    }
 
     for (const slot of this.slots.values()) {
       if (slot.kind === "effect") {
@@ -116,28 +277,7 @@ class Instance {
     this.slots.clear()
     remove(this.anchor)
   }
-
-  /**
-   * Drops what the render didn't use, then commits the remaining effects.
-   */
-  private commit(): void {
-    for (const [identity, slot] of this.slots) {
-      if (!this.marked.has(identity)) {
-        if (slot.kind === "effect") {
-          slot.dispose()
-        }
-
-        this.slots.delete(identity)
-      }
-    }
-
-    for (const slot of this.slots.values()) {
-      if (slot.kind === "effect") {
-        slot.commit()
-      }
-    }
-  }
 }
 
-export type { Slot }
+export type { Attempt, RenderContext, Slot }
 export { Instance }

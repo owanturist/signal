@@ -91,6 +91,16 @@ class Scheduler {
     }
   }
 
+  public checkpoint(): VoidFunction {
+    const commits = this.pendingCommits.length
+    const refs = this.pendingRefs.length
+
+    return () => {
+      this.pendingCommits.length = commits
+      this.pendingRefs.length = refs
+    }
+  }
+
   /**
    * Components commit in child-before-parent order, after the whole render has
    * updated the DOM. Initial effects remain synchronous without flushing writes.
