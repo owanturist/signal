@@ -1,32 +1,35 @@
 // @vitest-environment happy-dom
 
 import { Signal } from "@owanturist/signal"
-import { keyed, mount, read, useEffect, useRef } from "@owanturist/signal-dom"
+import { keyed, read, snapshot, useEffect, useRef } from "@owanturist/signal-dom"
+import { screen } from "@testing-library/dom"
+import userEvent from "@testing-library/user-event"
+
+import { render } from "./helpers"
+
+const FRAGMENT_LABEL = /^(?:before\||\|after|[ab])$/u
 
 it("flattens nested child arrays in the DOM and snapshots", () => {
-  const container = document.createElement("main")
-
-  const root = mount(
+  const { container, root, unmount } = render(
     <div>{["a", [<span>b</span>, null, false, true, undefined, 2]]}</div>,
-    container,
   )
 
   expect(container.textContent).toBe("ab2")
-  expect(root.tree()).toStrictEqual({
+  expect(snapshot(root)).toStrictEqual({
     tag: "div",
     props: {},
     children: ["a", { tag: "span", props: {}, children: ["b"] }, "2"],
   })
 
-  root.unmount()
+  unmount()
 
   expect(container.childNodes).toHaveLength(0)
 })
 
-it("moves keyed fragments as groups and preserves their component state", () => {
+it("moves keyed fragments as groups and preserves their component state", async () => {
   const log: Array<string> = []
 
-  const container = document.createElement("main")
+  const user = userEvent.setup()
   const labels = Signal(["a", "b"])
 
   const Counter = ({ label }: { label: string }) => {
@@ -62,61 +65,63 @@ it("moves keyed fragments as groups and preserves their component state", () => 
     </>
   )
 
-  const root = mount(<App />, container)
+  const { act, container, unmount } = render(<App />)
 
   expect(container.textContent).toBe("before|a:0ab:0b|after")
-  expect(container.querySelectorAll("span")).toHaveLength(4)
+  expect(screen.getAllByText(FRAGMENT_LABEL)).toHaveLength(4)
   expect(log).toStrictEqual(["start:a", "start:b"])
 
-  const [, second] = container.querySelectorAll("button")
+  const second = screen.getByRole("button", { name: "b:0" })
 
-  second?.click()
-  labels.write(["b", "a"])
-  root.flush()
+  await user.click(second)
+  act(() => {
+    labels.write(["b", "a"])
+  })
 
-  const [first] = container.querySelectorAll("button")
+  const [first] = screen.getAllByRole("button")
   expect(first).toBe(second)
   expect(container.textContent).toBe("before|b:1ba:0a|after")
   expect(log).toStrictEqual(["start:a", "start:b"])
 
-  labels.write(["b"])
-  root.flush()
+  act(() => {
+    labels.write(["b"])
+  })
 
   expect(container.textContent).toBe("before|b:1b|after")
   expect(log).toStrictEqual(["start:a", "start:b", "stop:a"])
 
-  root.unmount()
+  unmount()
 
   expect(container.childNodes).toHaveLength(0)
   expect(log).toStrictEqual(["start:a", "start:b", "stop:a", "stop:b"])
 })
 
 it("preserves an empty fragment's position when it becomes visible", () => {
-  const container = document.createElement("main")
   const active = Signal(false)
 
   const Middle = () => <>{read(active) && <span>middle</span>}</>
 
-  const root = mount(
+  const { act, container, unmount } = render(
     <div>
       before
       <Middle />
       after
     </div>,
-    container,
   )
 
   expect(container.textContent).toBe("beforeafter")
 
-  active.write(true)
-  root.flush()
+  act(() => {
+    active.write(true)
+  })
 
   expect(container.textContent).toBe("beforemiddleafter")
 
-  active.write(false)
-  root.flush()
+  act(() => {
+    active.write(false)
+  })
 
   expect(container.textContent).toBe("beforeafter")
 
-  root.unmount()
+  unmount()
 })

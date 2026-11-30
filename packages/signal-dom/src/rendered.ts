@@ -1,7 +1,7 @@
 import { remove } from "./dom"
 import { disposeProps } from "./dom-props"
 import type { Instance } from "./instance"
-import type { HostVNode, Props } from "./node"
+import type { HostVNode } from "./node"
 
 interface RenderedHost {
   readonly kind: "host"
@@ -32,17 +32,6 @@ interface RenderedFragment {
  */
 type Rendered = null | RenderedComponent | RenderedFragment | RenderedHost | RenderedText
 
-interface HostSnapshot {
-  readonly tag: string
-  readonly props: Props
-  readonly children: ReadonlyArray<Snapshot>
-}
-
-/**
- * A plain copy of the rendered host nodes and text, with the components flattened away.
- */
-type Snapshot = HostSnapshot | string | ReadonlyArray<Snapshot>
-
 function unmount(rendered: Rendered): void {
   if (rendered === null) {
     return
@@ -69,37 +58,5 @@ function unmount(rendered: Rendered): void {
   }
 }
 
-function snapshot(rendered: Rendered): null | Snapshot {
-  if (rendered === null) {
-    return rendered
-  }
-
-  if (rendered.kind === "text") {
-    return rendered.value
-  }
-
-  if (rendered.kind === "component") {
-    return snapshot(rendered.instance.output)
-  }
-
-  if (rendered.kind === "fragment") {
-    return rendered.children.flatMap<Snapshot>((child) => snapshot(child) ?? [])
-  }
-
-  return {
-    tag: rendered.node.tag,
-    props: rendered.node.props,
-    children: rendered.children.flatMap<Snapshot>((child) => snapshot(child) ?? []),
-  }
-}
-
-export type {
-  HostSnapshot,
-  Rendered,
-  RenderedComponent,
-  RenderedFragment,
-  RenderedHost,
-  RenderedText,
-  Snapshot,
-}
-export { snapshot, unmount }
+export type { Rendered, RenderedComponent, RenderedFragment, RenderedHost, RenderedText }
+export { unmount }

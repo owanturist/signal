@@ -1,12 +1,15 @@
 // @vitest-environment happy-dom
 
 import { type ReadableSignal, Signal } from "@owanturist/signal"
-import { mount, read, useEffect } from "@owanturist/signal-dom"
+import { read, useEffect } from "@owanturist/signal-dom"
+import { screen, within } from "@testing-library/dom"
+import userEvent from "@testing-library/user-event"
+
+import { render } from "./helpers"
 
 it("updates signal attributes and reflected properties without rendering the component", () => {
   const log: Array<string> = []
 
-  const container = document.createElement("main")
   const label = Signal("first")
   const count = Signal(0)
   const disabled = Signal((monitor) => count.read(monitor) === 0)
@@ -29,34 +32,34 @@ it("updates signal attributes and reflected properties without rendering the com
     )
   }
 
-  const root = mount(<App />, container)
+  const { act, unmount } = render(<App />)
 
-  expect(container.querySelector("button")?.outerHTML).toBe(
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "click" }).outerHTML).toBe(
     '<button type="button" title="first" class="first" disabled="" aria-hidden="false" data-count="0">click</button>',
   )
   expect(log).toStrictEqual(["render"])
 
-  const element = container.querySelector("button")
+  const element = screen.getByRole<HTMLButtonElement>("button", { name: "click" })
 
-  label.write("second")
-  count.write(2)
-  hidden.write(true)
-  root.flush()
+  act(() => {
+    label.write("second")
+    count.write(2)
+    hidden.write(true)
+  })
 
-  expect(container.querySelector("button")).toBe(element)
+  expect(screen.getByRole<HTMLButtonElement>("button", { hidden: true })).toBe(element)
   expect(element?.outerHTML).toBe(
     '<button type="button" title="second" class="second" aria-hidden="true" data-count="2">click</button>',
   )
   expect(element?.disabled).toBe(false)
   expect(log).toStrictEqual(["render"])
 
-  root.unmount()
+  unmount()
 })
 
 it("batches custom readable bindings into the root's microtask", async () => {
   const log: Array<string> = []
 
-  const container = document.createElement("main")
   const source = Signal("first")
   const title: ReadableSignal<string> = {
     read(monitor) {
@@ -66,30 +69,29 @@ it("batches custom readable bindings into the root's microtask", async () => {
     },
   }
 
-  const root = mount(<div title={title} />, container)
+  const { unmount } = render(<section aria-label="Preview" title={title} />)
 
-  expect(container.querySelector("div")?.title).toBe("first")
+  expect(screen.getByRole("region", { name: "Preview" }).title).toBe("first")
   expect(log).toStrictEqual(["read"])
 
   source.write("second")
   source.write("third")
   source.write("fourth")
 
-  expect(container.querySelector("div")?.title).toBe("first")
+  expect(screen.getByRole("region", { name: "Preview" }).title).toBe("first")
   expect(log).toStrictEqual(["read"])
 
   await Promise.resolve()
 
-  expect(container.querySelector("div")?.title).toBe("fourth")
+  expect(screen.getByRole("region", { name: "Preview" }).title).toBe("fourth")
   expect(log).toStrictEqual(["read", "read"])
 
-  root.unmount()
+  unmount()
 })
 
 it("replaces bindings before processing pending writes from the previous signal", () => {
   const log: Array<string> = []
 
-  const container = document.createElement("main")
   const active = Signal(true)
   const first = Signal("first")
   const second = Signal("second")
@@ -108,40 +110,42 @@ it("replaces bindings before processing pending writes from the previous signal"
     },
   }
 
-  const App = () => <div title={read(active) ? firstTitle : secondTitle} />
+  const App = () => <section aria-label="Preview" title={read(active) ? firstTitle : secondTitle} />
 
-  const root = mount(<App />, container)
+  const { act, unmount } = render(<App />)
 
-  expect(container.querySelector("div")?.title).toBe("first")
+  expect(screen.getByRole("region", { name: "Preview" }).title).toBe("first")
   expect(log).toStrictEqual(["first"])
 
-  first.write("stale")
-  active.write(false)
-  second.write("updated")
-  root.flush()
+  act(() => {
+    first.write("stale")
+    active.write(false)
+    second.write("updated")
+  })
 
-  expect(container.querySelector("div")?.title).toBe("updated")
+  expect(screen.getByRole("region", { name: "Preview" }).title).toBe("updated")
   expect(log).toStrictEqual(["first", "second"])
 
-  first.write("ignored")
-  root.flush()
+  act(() => {
+    first.write("ignored")
+  })
 
-  expect(container.querySelector("div")?.title).toBe("updated")
+  expect(screen.getByRole("region", { name: "Preview" }).title).toBe("updated")
   expect(log).toStrictEqual(["first", "second"])
 
-  second.write("latest")
-  root.flush()
+  act(() => {
+    second.write("latest")
+  })
 
-  expect(container.querySelector("div")?.title).toBe("latest")
+  expect(screen.getByRole("region", { name: "Preview" }).title).toBe("latest")
   expect(log).toStrictEqual(["first", "second", "second"])
 
-  root.unmount()
+  unmount()
 })
 
 it("switches between signals, plain values, and removed props", () => {
   const log: Array<string> = []
 
-  const container = document.createElement("main")
   const mode = Signal<"signal" | "plain" | "removed">("signal")
   const title = Signal("bound")
 
@@ -151,53 +155,60 @@ it("switches between signals, plain values, and removed props", () => {
     log.push(current)
 
     return (
-      <div {...(current === "removed" ? {} : { title: current === "signal" ? title : "plain" })} />
+      <section
+        aria-label="Preview"
+        {...(current === "removed" ? {} : { title: current === "signal" ? title : "plain" })}
+      />
     )
   }
 
-  const root = mount(<App />, container)
+  const { act, unmount } = render(<App />)
 
-  expect(container.querySelector("div")?.title).toBe("bound")
+  expect(screen.getByRole("region", { name: "Preview" }).title).toBe("bound")
   expect(log).toStrictEqual(["signal"])
 
-  mode.write("plain")
-  root.flush()
+  act(() => {
+    mode.write("plain")
+  })
 
-  expect(container.querySelector("div")?.title).toBe("plain")
+  expect(screen.getByRole("region", { name: "Preview" }).title).toBe("plain")
   expect(log).toStrictEqual(["signal", "plain"])
 
-  title.write("updated")
-  root.flush()
+  act(() => {
+    title.write("updated")
+  })
 
-  expect(container.querySelector("div")?.title).toBe("plain")
+  expect(screen.getByRole("region", { name: "Preview" }).title).toBe("plain")
   expect(log).toStrictEqual(["signal", "plain"])
 
-  mode.write("signal")
-  root.flush()
+  act(() => {
+    mode.write("signal")
+  })
 
-  expect(container.querySelector("div")?.title).toBe("updated")
+  expect(screen.getByRole("region", { name: "Preview" }).title).toBe("updated")
   expect(log).toStrictEqual(["signal", "plain", "signal"])
 
-  title.write("pending")
-  mode.write("removed")
-  root.flush()
+  act(() => {
+    title.write("pending")
+    mode.write("removed")
+  })
 
-  expect(container.querySelector("div")?.hasAttribute("title")).toBe(false)
+  expect(screen.getByRole("region", { name: "Preview" }).hasAttribute("title")).toBe(false)
   expect(log).toStrictEqual(["signal", "plain", "signal", "removed"])
 
-  title.write("ignored")
-  root.flush()
+  act(() => {
+    title.write("ignored")
+  })
 
-  expect(container.querySelector("div")?.hasAttribute("title")).toBe(false)
+  expect(screen.getByRole("region", { name: "Preview" }).hasAttribute("title")).toBe(false)
   expect(log).toStrictEqual(["signal", "plain", "signal", "removed"])
 
-  root.unmount()
+  unmount()
 })
 
 it("settles bound properties before running effects", () => {
   const log: Array<string> = []
 
-  const container = document.createElement("main")
   const title = Signal("first")
 
   const App = () => {
@@ -205,30 +216,30 @@ it("settles bound properties before running effects", () => {
 
     useEffect(() => {
       read(title)
-      log.push(container.querySelector("div")?.title ?? "")
+      log.push(screen.getByRole("region", { name: "Preview" }).title ?? "")
     }, [])
 
-    return <div title={title} />
+    return <section aria-label="Preview" title={title} />
   }
 
-  const root = mount(<App />, container)
+  const { act, unmount } = render(<App />)
 
-  expect(container.querySelector("div")?.title).toBe("first")
+  expect(screen.getByRole("region", { name: "Preview" }).title).toBe("first")
   expect(log).toStrictEqual(["render", "first"])
 
-  title.write("second")
-  root.flush()
+  act(() => {
+    title.write("second")
+  })
 
-  expect(container.querySelector("div")?.title).toBe("second")
+  expect(screen.getByRole("region", { name: "Preview" }).title).toBe("second")
   expect(log).toStrictEqual(["render", "first", "second"])
 
-  root.unmount()
+  unmount()
 })
 
 it("disposes pending bindings when their element leaves a branch", () => {
   const log: Array<string> = []
 
-  const container = document.createElement("main")
   const active = Signal(true)
   const source = Signal("first")
   const title: ReadableSignal<string> = {
@@ -239,43 +250,45 @@ it("disposes pending bindings when their element leaves a branch", () => {
     },
   }
 
-  const App = () => (read(active) ? <div title={title} /> : null)
+  const App = () => (read(active) ? <section aria-label="Preview" title={title} /> : null)
 
-  const root = mount(<App />, container)
+  const { act, unmount } = render(<App />)
 
-  expect(container.querySelector("div")?.title).toBe("first")
+  expect(screen.getByRole("region", { name: "Preview" }).title).toBe("first")
   expect(log).toStrictEqual(["read"])
 
-  const element = container.querySelector("div")
+  const element = screen.getByRole("region", { name: "Preview" })
 
-  source.write("pending")
-  active.write(false)
-  root.flush()
+  act(() => {
+    source.write("pending")
+    active.write(false)
+  })
 
-  expect(container.querySelector("div")).toBeNull()
+  expect(screen.queryByRole("region", { name: "Preview" })).toBeNull()
   expect(element?.title).toBe("first")
   expect(log).toStrictEqual(["read"])
 
-  source.write("ignored")
-  root.flush()
+  act(() => {
+    source.write("ignored")
+  })
 
   expect(element?.title).toBe("first")
   expect(log).toStrictEqual(["read"])
 
-  active.write(true)
-  root.flush()
+  act(() => {
+    active.write(true)
+  })
 
-  expect(container.querySelector("div")?.title).toBe("ignored")
-  expect(container.querySelector("div")).not.toBe(element)
+  expect(screen.getByRole("region", { name: "Preview" }).title).toBe("ignored")
+  expect(screen.getByRole("region", { name: "Preview" })).not.toBe(element)
   expect(log).toStrictEqual(["read", "read"])
 
-  root.unmount()
+  unmount()
 })
 
 it("disconnects pending bindings on unmount", async () => {
   const log: Array<string> = []
 
-  const container = document.createElement("main")
   const source = Signal("first")
   const title: ReadableSignal<string> = {
     read(monitor) {
@@ -285,17 +298,18 @@ it("disconnects pending bindings on unmount", async () => {
     },
   }
 
-  const root = mount(<div title={title} />, container)
+  const { act, container, unmount } = render(<section aria-label="Preview" title={title} />)
 
-  expect(container.querySelector("div")?.title).toBe("first")
+  expect(screen.getByRole("region", { name: "Preview" }).title).toBe("first")
   expect(log).toStrictEqual(["read"])
 
-  const element = container.querySelector("div")
+  const element = screen.getByRole("region", { name: "Preview" })
 
-  source.write("pending")
-  root.unmount()
-  source.write("ignored")
-  root.flush()
+  act(() => {
+    source.write("pending")
+    unmount()
+    source.write("ignored")
+  })
   await Promise.resolve()
 
   expect(container.childNodes).toHaveLength(0)
@@ -304,82 +318,87 @@ it("disconnects pending bindings on unmount", async () => {
 })
 
 it("flushes signal bindings independently in separate roots", () => {
-  const firstContainer = document.createElement("main")
-  const secondContainer = document.createElement("main")
   const title = Signal("first")
 
-  const first = mount(<div title={title} />, firstContainer)
-  const second = mount(<div title={title} />, secondContainer)
+  const first = render(<section aria-label="Preview" title={title} />)
 
-  expect(firstContainer.querySelector("div")?.title).toBe("first")
-  expect(secondContainer.querySelector("div")?.title).toBe("first")
+  expect(within(first.container).getByRole("region", { name: "Preview" }).title).toBe("first")
 
-  title.write("second")
-  first.flush()
+  const second = render(<section aria-label="Preview" title={title} />)
 
-  expect(firstContainer.querySelector("div")?.title).toBe("second")
-  expect(secondContainer.querySelector("div")?.title).toBe("first")
+  expect(within(second.container).getByRole("region", { name: "Preview" }).title).toBe("first")
 
-  second.flush()
+  first.act(() => {
+    title.write("second")
+  })
 
-  expect(firstContainer.querySelector("div")?.title).toBe("second")
-  expect(secondContainer.querySelector("div")?.title).toBe("second")
+  expect(within(first.container).getByRole("region", { name: "Preview" }).title).toBe("second")
+  expect(within(second.container).getByRole("region", { name: "Preview" }).title).toBe("first")
 
-  first.unmount()
-  title.write("third")
-  second.flush()
+  second.act(() => undefined)
 
-  expect(firstContainer.childNodes).toHaveLength(0)
-  expect(secondContainer.querySelector("div")?.title).toBe("third")
+  expect(within(first.container).getByRole("region", { name: "Preview" }).title).toBe("second")
+  expect(within(second.container).getByRole("region", { name: "Preview" }).title).toBe("second")
+
+  second.act(() => {
+    first.unmount()
+    title.write("third")
+  })
+
+  expect(first.container.childNodes).toHaveLength(0)
+  expect(within(second.container).getByRole("region", { name: "Preview" }).title).toBe("third")
 
   second.unmount()
 })
 
 it("patches bound styles using their previously resolved values", () => {
-  const container = document.createElement("main")
   const bound = Signal(true)
   const style = Signal<string | Record<string, number | string> | null>({
     color: "red",
     width: 10,
   })
 
-  const App = () => <div style={read(bound) ? style : { height: 5 }} />
+  const App = () => <section aria-label="Preview" style={read(bound) ? style : { height: 5 }} />
 
-  const root = mount(<App />, container)
+  const { act, unmount } = render(<App />)
 
-  expect(container.querySelector("div")?.style.color).toBe("red")
-  expect(container.querySelector("div")?.style.width).toBe("10px")
+  expect(screen.getByRole("region", { name: "Preview" }).style.color).toBe("red")
+  expect(screen.getByRole("region", { name: "Preview" }).style.width).toBe("10px")
 
-  style.write({ color: "blue" })
-  root.flush()
+  act(() => {
+    style.write({ color: "blue" })
+  })
 
-  expect(container.querySelector("div")?.style.color).toBe("blue")
-  expect(container.querySelector("div")?.style.width).toBe("")
+  expect(screen.getByRole("region", { name: "Preview" }).style.color).toBe("blue")
+  expect(screen.getByRole("region", { name: "Preview" }).style.width).toBe("")
 
-  style.write("opacity: 0.5")
-  root.flush()
+  act(() => {
+    style.write("opacity: 0.5")
+  })
 
-  expect(container.querySelector("div")?.style.color).toBe("")
-  expect(container.querySelector("div")?.style.opacity).toBe("0.5")
+  expect(screen.getByRole("region", { name: "Preview" }).style.color).toBe("")
+  expect(screen.getByRole("region", { name: "Preview" }).style.opacity).toBe("0.5")
 
-  bound.write(false)
-  root.flush()
+  act(() => {
+    bound.write(false)
+  })
 
-  expect(container.querySelector("div")?.style.opacity).toBe("")
-  expect(container.querySelector("div")?.style.height).toBe("5px")
+  expect(screen.getByRole("region", { name: "Preview" }).style.opacity).toBe("")
+  expect(screen.getByRole("region", { name: "Preview" }).style.height).toBe("5px")
 
-  style.write(null)
-  root.flush()
+  act(() => {
+    style.write(null)
+  })
 
-  expect(container.querySelector("div")?.style.height).toBe("5px")
+  expect(screen.getByRole("region", { name: "Preview" }).style.height).toBe("5px")
 
-  root.unmount()
+  unmount()
 })
 
-it("binds form controls one way and restores their values on render", ({ monitor }) => {
+it("binds form controls one way and restores their values on render", async ({ monitor }) => {
   const log: Array<string> = []
 
-  const container = document.createElement("main")
+  const user = userEvent.setup()
   const value = Signal("hello")
   const checked = Signal(true)
   const tick = Signal(0)
@@ -390,141 +409,146 @@ it("binds form controls one way and restores their values on render", ({ monitor
     log.push("render")
 
     return (
-      <div>
-        <input value={value} ref={ref} />
-        <input type="checkbox" checked={checked} />
-      </div>
+      <section aria-label="Preview">
+        <input aria-label="Message" value={value} ref={ref} />
+        <input aria-label="Enabled" type="checkbox" checked={checked} />
+      </section>
     )
   }
 
-  const root = mount(<App />, container)
-  const [input, checkbox] = Array.from(container.querySelectorAll("input")) as [
-    HTMLInputElement,
-    HTMLInputElement,
-  ]
+  const { act, unmount } = render(<App />)
+  const input = screen.getByRole<HTMLInputElement>("textbox", { name: "Message" })
+  const checkbox = screen.getByRole<HTMLInputElement>("checkbox", {
+    name: "Enabled",
+    checked: true,
+  })
 
   expect(input.value).toBe("hello")
   expect(checkbox.checked).toBe(true)
   expect(value.read(monitor)).toBe("hello")
   expect(checked.read(monitor)).toBe(true)
-  expect(ref.read(monitor)).toBe(container.querySelector("input"))
+  expect(ref.read(monitor)).toBe(screen.getByRole<HTMLInputElement>("textbox", { name: "Message" }))
   expect(log).toStrictEqual(["render"])
 
-  input.value = "edited"
-  checkbox.checked = false
-  input.dispatchEvent(new Event("input", { bubbles: true }))
-  checkbox.dispatchEvent(new Event("change", { bubbles: true }))
+  await user.clear(input)
+  await user.type(input, "edited")
+  await user.click(checkbox)
+
+  expect(input).toHaveValue("edited")
+  expect(checkbox).not.toBeChecked()
 
   expect(value.read(monitor)).toBe("hello")
   expect(checked.read(monitor)).toBe(true)
 
-  tick.write(1)
-  root.flush()
+  act(() => {
+    tick.write(1)
+  })
 
   expect(input.value).toBe("hello")
   expect(checkbox.checked).toBe(true)
   expect(log).toStrictEqual(["render", "render"])
 
-  value.write("updated")
-  checked.write(false)
-  root.flush()
+  act(() => {
+    value.write("updated")
+    checked.write(false)
+  })
 
   expect(input.value).toBe("updated")
   expect(checkbox.checked).toBe(false)
   expect(log).toStrictEqual(["render", "render"])
 
-  root.unmount()
+  unmount()
 
   expect(ref.read(monitor)).toBeNull()
 })
 
 it("applies bound select values after pending option updates", () => {
-  const container = document.createElement("main")
   const value = Signal("a")
   const option = Signal("a")
 
-  const root = mount(
-    <select value={value}>
+  const { act, unmount } = render(
+    <select aria-label="Choice" value={value}>
       <option value={option}>choice</option>
       <option value="other">other</option>
     </select>,
-    container,
   )
 
-  expect(container.querySelector("select")?.value).toBe("a")
-  expect(container.querySelector("option")?.value).toBe("a")
+  expect(screen.getByRole<HTMLSelectElement>("combobox", { name: "Choice" }).value).toBe("a")
+  expect(screen.getByRole<HTMLOptionElement>("option", { name: "choice" }).value).toBe("a")
 
-  value.write("b")
-  option.write("b")
-  root.flush()
+  act(() => {
+    value.write("b")
+    option.write("b")
+  })
 
-  expect(container.querySelector("select")?.value).toBe("b")
-  expect(container.querySelector("option")?.value).toBe("b")
+  expect(screen.getByRole<HTMLSelectElement>("combobox", { name: "Choice" }).value).toBe("b")
+  expect(screen.getByRole<HTMLOptionElement>("option", { name: "choice" }).value).toBe("b")
 
-  root.unmount()
+  unmount()
 })
 
 it("passes signals through component props unchanged", () => {
   const log: Array<string> = []
 
-  const container = document.createElement("main")
   const value = Signal("first")
 
   const Input = ({ source }: { source: ReadableSignal<string> }) => {
     expect(source).toBe(value)
     log.push("render")
 
-    return <input value={source} />
+    return <input aria-label="Message" value={source} />
   }
 
-  const root = mount(<Input source={value} />, container)
+  const { act, unmount } = render(<Input source={value} />)
 
-  expect(container.querySelector("input")?.value).toBe("first")
+  expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Message" }).value).toBe("first")
   expect(log).toStrictEqual(["render"])
 
-  value.write("second")
-  root.flush()
+  act(() => {
+    value.write("second")
+  })
 
-  expect(container.querySelector("input")?.value).toBe("second")
+  expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Message" }).value).toBe("second")
   expect(log).toStrictEqual(["render"])
 
-  root.unmount()
+  unmount()
 })
 
 it("binds SVG attributes using their namespaces", () => {
-  const container = document.createElement("main")
   const color = Signal("red")
   const href = Signal("#first")
 
-  const root = mount(
+  const { act, unmount } = render(
     <svg>
-      <circle fill={color} />
-      <use {...{ "xlink:href": href }} />
+      <circle aria-label="Circle" fill={color} />
+      <use aria-label="Reference" {...{ "xlink:href": href }} />
     </svg>,
-    container,
   )
 
-  expect(container.querySelector("circle")?.getAttribute("fill")).toBe("red")
+  expect(screen.getByLabelText("Circle").getAttribute("fill")).toBe("red")
   expect(
-    container.querySelector("use")?.getAttributeNS("http://www.w3.org/1999/xlink", "href"),
+    screen.getByLabelText("Reference").getAttributeNS("http://www.w3.org/1999/xlink", "href"),
   ).toBe("#first")
 
-  color.write("blue")
-  href.write("#second")
-  root.flush()
+  act(() => {
+    color.write("blue")
+    href.write("#second")
+  })
 
-  expect(container.querySelector("circle")?.getAttribute("fill")).toBe("blue")
+  expect(screen.getByLabelText("Circle").getAttribute("fill")).toBe("blue")
   expect(
-    container.querySelector("use")?.getAttributeNS("http://www.w3.org/1999/xlink", "href"),
+    screen.getByLabelText("Reference").getAttributeNS("http://www.w3.org/1999/xlink", "href"),
   ).toBe("#second")
 
-  root.unmount()
+  unmount()
 })
 
-it("writes input edits back to a bound signal without rendering the component", ({ monitor }) => {
+it("writes input edits back to a bound signal without rendering the component", async ({
+  monitor,
+}) => {
   const log: Array<string> = []
 
-  const container = document.createElement("main")
+  const user = userEvent.setup()
   const value = Signal("first")
 
   const App = () => {
@@ -532,35 +556,36 @@ it("writes input edits back to a bound signal without rendering the component", 
 
     return (
       <input
+        aria-label="Message"
         value={value}
         onInput={(event: Event) => value.write((event.currentTarget as HTMLInputElement).value)}
       />
     )
   }
 
-  const root = mount(<App />, container)
+  const { act, container, unmount } = render(<App />)
 
-  expect(container.querySelector("input")?.value).toBe("first")
+  expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Message" }).value).toBe("first")
   expect(value.read(monitor)).toBe("first")
   expect(log).toStrictEqual(["render"])
 
-  const input = container.querySelector("input")!
+  const input = screen.getByRole<HTMLInputElement>("textbox", { name: "Message" })
 
-  input.value = "edited"
-  input.dispatchEvent(new Event("input", { bubbles: true }))
-  root.flush()
+  await user.clear(input)
+  await user.type(input, "edited")
 
   expect(value.read(monitor)).toBe("edited")
   expect(input.value).toBe("edited")
   expect(log).toStrictEqual(["render"])
 
-  value.write("second")
-  root.flush()
+  act(() => {
+    value.write("second")
+  })
 
   expect(input.value).toBe("second")
   expect(log).toStrictEqual(["render"])
 
-  root.unmount()
+  unmount()
 
   expect(container.childNodes).toHaveLength(0)
 })

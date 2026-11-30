@@ -1,4 +1,43 @@
-import type { HostSnapshot, Root, Snapshot } from "../src"
+import { onTestFinished } from "vitest"
+
+import { type Child, type Root, type Snapshot, act, mount, snapshot } from "../src"
+
+function render(node: Child, options: { container?: HTMLElement } = {}) {
+  const container = options.container ?? document.createElement("main")
+  let root: Root
+
+  if (container.parentNode === null) {
+    document.body.append(container)
+  }
+
+  try {
+    root = mount(node, container)
+  } catch (error) {
+    container.remove()
+    throw error
+  }
+
+  onTestFinished(() => {
+    try {
+      root.unmount()
+    } finally {
+      container.remove()
+    }
+  })
+
+  function scopedAct(action: () => PromiseLike<unknown>): Promise<void>
+  function scopedAct(action: VoidFunction): void
+  function scopedAct(action: VoidFunction | (() => PromiseLike<unknown>)): void | Promise<void> {
+    return act(root, action)
+  }
+
+  return {
+    act: scopedAct,
+    container,
+    root,
+    unmount: root.unmount,
+  }
+}
 
 function textOf(snapshot: null | Snapshot): string {
   if (snapshot === null) {
@@ -20,48 +59,7 @@ function textOf(snapshot: null | Snapshot): string {
  * The text of everything rendered, like the DOM's `textContent`.
  */
 function text(root: Root): string {
-  return textOf(root.tree())
+  return textOf(snapshot(root))
 }
 
-function findByText(snapshot: null | Snapshot, label: string): undefined | HostSnapshot {
-  if (snapshot === null || typeof snapshot === "string") {
-    return undefined
-  }
-
-  if (!("children" in snapshot)) {
-    for (const child of snapshot) {
-      const found = findByText(child, label)
-
-      if (found !== undefined) {
-        return found
-      }
-    }
-
-    return undefined
-  }
-
-  for (const child of snapshot.children) {
-    const found = findByText(child, label)
-
-    if (found !== undefined) {
-      return found
-    }
-  }
-
-  return textOf(snapshot) === label ? snapshot : undefined
-}
-
-/**
- * Calls the `onClick` of the innermost node whose text is `label`.
- */
-function click(root: Root, label: string): void {
-  const onClick = findByText(root.tree(), label)?.props.onClick
-
-  if (typeof onClick !== "function") {
-    throw new Error(`No clickable node with the text "${label}"`)
-  }
-
-  onClick()
-}
-
-export { click, text }
+export { render, text }

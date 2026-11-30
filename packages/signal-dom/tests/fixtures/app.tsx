@@ -23,4 +23,7 @@ function createKeyPropApp() {
   return mount(<KeyProp key={{ value: "ordinary prop" }} />)
 }
 
+// biome-ignore lint/performance/noBarrelFile: exercise optional helpers in the compiled bundle
+export { act, snapshot } from "@owanturist/signal-dom"
+
 export { createApp, createKeyPropApp }

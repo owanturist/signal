@@ -1,7 +1,11 @@
-import { type Monitor, Signal } from "@owanturist/signal"
-import { mount, read } from "@owanturist/signal-dom"
+// @vitest-environment happy-dom
 
-import { click, text } from "./helpers"
+import { type Monitor, Signal } from "@owanturist/signal"
+import { act, mount, read } from "@owanturist/signal-dom"
+import { screen } from "@testing-library/dom"
+import userEvent from "@testing-library/user-event"
+
+import { render, text } from "./helpers"
 
 it("reads current signal values outside reactive work", () => {
   const source = Signal(1)
@@ -55,14 +59,16 @@ it("tracks custom readers and multiple signals during render", ({ monitor }) => 
   expect(text(root)).toBe("3")
   expect(log).toStrictEqual([3])
 
-  first.write(3)
-  root.flush()
+  act(root, () => {
+    first.write(3)
+  })
 
   expect(text(root)).toBe("5")
   expect(log).toStrictEqual([3, 5])
 
-  second.write(4)
-  root.flush()
+  act(root, () => {
+    second.write(4)
+  })
 
   expect(text(root)).toBe("7")
   expect(log).toStrictEqual([3, 5, 7])
@@ -70,9 +76,10 @@ it("tracks custom readers and multiple signals during render", ({ monitor }) => 
   root.unmount()
 })
 
-it("reads in event handlers without subscribing the component", ({ monitor }) => {
+it("reads in event handlers without subscribing the component", async ({ monitor }) => {
   const log: Array<string> = []
 
+  const user = userEvent.setup()
   const source = Signal(1)
 
   const App = () => {
@@ -91,25 +98,26 @@ it("reads in event handlers without subscribing the component", ({ monitor }) =>
     )
   }
 
-  const root = mount(<App />)
+  const { act, root, unmount } = render(<App />)
 
   expect(text(root)).toBe("read")
   expect(log).toStrictEqual(["render"])
 
-  click(root, "read")
+  await user.click(screen.getByRole("button", { name: "read" }))
 
   expect(log).toStrictEqual(["render", "click:1"])
 
-  source.write(2)
-  root.flush()
+  act(() => {
+    source.write(2)
+  })
 
   expect(log).toStrictEqual(["render", "click:1"])
 
-  click(root, "read")
+  await user.click(screen.getByRole("button", { name: "read" }))
 
   expect(log).toStrictEqual(["render", "click:1", "click:2"])
 
-  root.unmount()
+  unmount()
 })
 
 it("leaves reads in promises created during render untracked", async ({ monitor }) => {
@@ -136,13 +144,15 @@ it("leaves reads in promises created during render untracked", async ({ monitor 
 
   expect(log).toStrictEqual(["render:0", "promise:1"])
 
-  source.write(2)
-  root.flush()
+  act(root, () => {
+    source.write(2)
+  })
 
   expect(log).toStrictEqual(["render:0", "promise:1"])
 
-  tick.write(1)
-  root.flush()
+  act(root, () => {
+    tick.write(1)
+  })
   await Promise.resolve()
 
   expect(log).toStrictEqual(["render:0", "promise:1", "render:1", "promise:2"])
@@ -175,8 +185,9 @@ it("leaves reads in timers created during render untracked", ({ monitor }) => {
 
   expect(log).toStrictEqual(["render", "timer:1"])
 
-  source.write(2)
-  root.flush()
+  act(root, () => {
+    source.write(2)
+  })
 
   expect(log).toStrictEqual(["render", "timer:1"])
 

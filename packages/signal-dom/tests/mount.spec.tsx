@@ -1,5 +1,5 @@
 import { Signal } from "@owanturist/signal"
-import { mount, read, useEffect } from "@owanturist/signal-dom"
+import { act, mount, read, snapshot, useEffect } from "@owanturist/signal-dom"
 
 import { text } from "./helpers"
 
@@ -54,15 +54,16 @@ it("flushes only its own renders and effects when roots share signals", () => {
   ])
 
   log.length = 0
-  count.write(1)
-  source.write(1)
-  first.flush()
+  act(first, () => {
+    count.write(1)
+    source.write(1)
+  })
 
   expect(text(first)).toBe("first:1")
   expect(text(second)).toBe("second:0")
   expect(log).toStrictEqual(["render:first:1", "stop:first:0:0", "start:first:1:1"])
 
-  second.flush()
+  act(second, () => undefined)
 
   expect(text(second)).toBe("second:1")
   expect(log).toStrictEqual([
@@ -75,12 +76,13 @@ it("flushes only its own renders and effects when roots share signals", () => {
   ])
 
   log.length = 0
-  source.write(2)
-  second.flush()
+  act(second, () => {
+    source.write(2)
+  })
 
   expect(log).toStrictEqual(["stop:second:1:1", "start:second:1:2"])
 
-  first.flush()
+  act(first, () => undefined)
 
   expect(log).toStrictEqual([
     "stop:second:1:1",
@@ -172,16 +174,17 @@ it("unmounts pending renders and effects without affecting another root", async 
   ])
 
   log.length = 0
-  count.write(1)
-  source.write(1)
-  first.unmount()
-  first.flush()
+  act(first, () => {
+    count.write(1)
+    source.write(1)
+    first.unmount()
+  })
 
-  expect(first.tree()).toBeNull()
+  expect(snapshot(first)).toBeNull()
   expect(text(second)).toBe("0")
   expect(log).toStrictEqual(["stop:first:0"])
 
-  second.flush()
+  act(second, () => undefined)
 
   expect(text(second)).toBe("1")
   expect(log).toStrictEqual(["stop:first:0", "render:second:1", "stop:second:0", "start:second:1"])
@@ -189,7 +192,7 @@ it("unmounts pending renders and effects without affecting another root", async 
   // already queued microtasks must not revive an unmounted root or repeat flushed work
   await Promise.resolve()
 
-  expect(first.tree()).toBeNull()
+  expect(snapshot(first)).toBeNull()
   expect(text(second)).toBe("1")
   expect(log).toStrictEqual(["stop:first:0", "render:second:1", "stop:second:0", "start:second:1"])
 
@@ -230,14 +233,16 @@ it("keeps another root's pending work when one root exceeds the update limit", (
   expect(text(healthy)).toBe("0")
   expect(log).toStrictEqual([0])
 
-  runaway.write(1)
-  count.write(1)
-
-  expect(() => broken.flush()).toThrow("Too many renders")
+  expect(() =>
+    act(broken, () => {
+      runaway.write(1)
+      count.write(1)
+    }),
+  ).toThrow("Too many renders")
   expect(text(healthy)).toBe("0")
   expect(log).toStrictEqual([0])
 
-  healthy.flush()
+  act(healthy, () => undefined)
 
   expect(text(healthy)).toBe("1")
   expect(log).toStrictEqual([0, 1])

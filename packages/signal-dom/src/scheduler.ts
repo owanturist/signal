@@ -25,6 +25,7 @@ class Scheduler {
   private readonly pendingEffects = new Set<Runnable>()
   private readonly pendingCommits: Array<VoidFunction> = []
   private readonly pendingRefs: Array<VoidFunction> = []
+  private errorListeners: Set<(error: unknown) => void> | undefined
   private isScheduled = false
   private isFlushing = false
   private isDisposed = false
@@ -144,6 +145,18 @@ class Scheduler {
     }
   }
 
+  public onError(listener: (error: unknown) => void): VoidFunction {
+    this.errorListeners ??= new Set()
+
+    const listeners = this.errorListeners
+
+    listeners.add(listener)
+
+    return () => {
+      listeners.delete(listener)
+    }
+  }
+
   public dispose(): void {
     this.isDisposed = true
     this.pendingRenders.clear()
@@ -159,7 +172,18 @@ class Scheduler {
 
       queueMicrotask(() => {
         this.isScheduled = false
-        this.flush()
+
+        try {
+          this.flush()
+        } catch (error) {
+          if (!this.errorListeners?.size) {
+            throw error
+          }
+
+          for (const listener of this.errorListeners) {
+            listener(error)
+          }
+        }
       })
     }
   }

@@ -1,7 +1,11 @@
+// @vitest-environment happy-dom
+
 import { Signal } from "@owanturist/signal"
 import { keyed, mount, read, useRef } from "@owanturist/signal-dom"
+import { screen } from "@testing-library/dom"
+import userEvent from "@testing-library/user-event"
 
-import { click, text } from "./helpers"
+import { render, text } from "./helpers"
 
 function useCounter() {
   const count = useRef(() => Signal(0))
@@ -12,7 +16,8 @@ function useCounter() {
   }
 }
 
-it("keeps per-item state when the list reorders", () => {
+it("keeps per-item state when the list reorders", async () => {
+  const user = userEvent.setup()
   const items = Signal([
     { id: 1, name: "a" },
     { id: 2, name: "b" },
@@ -34,31 +39,37 @@ it("keeps per-item state when the list reorders", () => {
     </div>
   )
 
-  const root = mount(<App />)
+  const { act, root, unmount } = render(<App />)
 
   expect(text(root)).toBe("a:0b:0")
 
-  click(root, "b:0")
-  root.flush()
+  await user.click(screen.getByRole("button", { name: "b:0" }))
+
   expect(text(root)).toBe("a:0b:1")
 
-  items.write((current) => [...current].reverse())
-  root.flush()
+  act(() => {
+    items.write((current) => [...current].reverse())
+  })
   expect(text(root)).toBe("b:1a:0")
 
-  click(root, "a:0")
-  root.flush()
+  await user.click(screen.getByRole("button", { name: "a:0" }))
+
   expect(text(root)).toBe("b:1a:1")
 
   // an item that leaves loses its state
-  items.write((current) => current.filter((item) => item.id !== 2))
-  root.flush()
-  items.write((current) => [...current, { id: 2, name: "b" }])
-  root.flush()
+  act(() => {
+    items.write((current) => current.filter((item) => item.id !== 2))
+  })
+  act(() => {
+    items.write((current) => [...current, { id: 2, name: "b" }])
+  })
   expect(text(root)).toBe("a:1b:0")
+
+  unmount()
 })
 
-it("keeps separate state for two calls of the same helper", () => {
+it("keeps separate state for two calls of the same helper", async () => {
+  const user = userEvent.setup()
   const App = () => {
     const menu = keyed("menu", () => useCounter())
     const dialog = keyed("dialog", () => useCounter())
@@ -75,17 +86,19 @@ it("keeps separate state for two calls of the same helper", () => {
     )
   }
 
-  const root = mount(<App />)
+  const { root, unmount } = render(<App />)
 
   expect(text(root)).toBe("menu:0dialog:0")
 
-  click(root, "menu:0")
-  root.flush()
+  await user.click(screen.getByRole("button", { name: "menu:0" }))
 
   expect(text(root)).toBe("menu:1dialog:0")
+
+  unmount()
 })
 
-it("lets helpers call helpers", () => {
+it("lets helpers call helpers", async () => {
+  const user = userEvent.setup()
   function usePair() {
     return [keyed("first", () => useCounter()), keyed("second", () => useCounter())] as const
   }
@@ -109,21 +122,21 @@ it("lets helpers call helpers", () => {
     )
   }
 
-  const root = mount(<App />)
+  const { root, unmount } = render(<App />)
 
   expect(text(root)).toBe("left:0right:0other:0")
 
-  click(root, "right:0")
-  root.flush()
-  click(root, "other:0")
-  root.flush()
-  click(root, "other:1")
-  root.flush()
+  await user.click(screen.getByRole("button", { name: "right:0" }))
+  await user.click(screen.getByRole("button", { name: "other:0" }))
+  await user.click(screen.getByRole("button", { name: "other:1" }))
 
   expect(text(root)).toBe("left:0right:1other:2")
+
+  unmount()
 })
 
-it("re-keys a node that a helper already keyed", () => {
+it("re-keys a node that a helper already keyed", async () => {
+  const user = userEvent.setup()
   const labels = Signal(["a", "b"])
 
   const Row = ({ label }: { label: string }) => {
@@ -142,17 +155,19 @@ it("re-keys a node that a helper already keyed", () => {
 
   const App = () => <div>{read(labels).map((label) => keyed(label, () => useRow(label)))}</div>
 
-  const root = mount(<App />)
+  const { act, root, unmount } = render(<App />)
 
   expect(text(root)).toBe("a:0b:0")
 
-  click(root, "b:0")
-  root.flush()
-  labels.write(["b", "a"])
-  root.flush()
+  await user.click(screen.getByRole("button", { name: "b:0" }))
+  act(() => {
+    labels.write(["b", "a"])
+  })
 
   // every row would share the helper's key "row" if the loop's key didn't win
   expect(text(root)).toBe("b:1a:0")
+
+  unmount()
 })
 
 it("throws when a helper repeats at one call site without item keys", () => {

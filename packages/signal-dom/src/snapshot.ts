@@ -1,0 +1,42 @@
+import type { Props } from "./node"
+import type { Rendered } from "./rendered"
+import { ROOT_STATE, type Root } from "./root"
+
+interface HostSnapshot {
+  readonly tag: string
+  readonly props: Props
+  readonly children: ReadonlyArray<Snapshot>
+}
+
+type Snapshot = HostSnapshot | string | ReadonlyArray<Snapshot>
+
+/**
+ * Returns a plain copy of this root's current output, without exposing DOM nodes.
+ */
+function snapshot(root: Root): null | Snapshot {
+  return snapshotRendered(root[ROOT_STATE].rendered)
+}
+
+function snapshotRendered(rendered: Rendered): null | Snapshot {
+  if (rendered === null) {
+    return null
+  }
+
+  switch (rendered.kind) {
+    case "text":
+      return rendered.value
+    case "component":
+      return snapshotRendered(rendered.instance.output)
+    case "fragment":
+      return rendered.children.flatMap((child) => snapshotRendered(child) ?? [])
+    case "host":
+      return {
+        tag: rendered.node.tag,
+        props: rendered.node.props,
+        children: rendered.children.flatMap((child) => snapshotRendered(child) ?? []),
+      }
+  }
+}
+
+export type { HostSnapshot, Snapshot }
+export { snapshot }

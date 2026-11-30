@@ -1,7 +1,11 @@
-import { Signal } from "@owanturist/signal"
-import { keyed, mount, read, useEffect, useRef } from "@owanturist/signal-dom"
+// @vitest-environment happy-dom
 
-import { click } from "./helpers"
+import { Signal } from "@owanturist/signal"
+import { act, keyed, mount, read, useEffect, useRef } from "@owanturist/signal-dom"
+import { screen } from "@testing-library/dom"
+import userEvent from "@testing-library/user-event"
+
+import { render } from "./helpers"
 import { Effect, Ref } from "./fixtures/uncompiled"
 
 it("requires the compiler for refs", () => {
@@ -36,23 +40,34 @@ it("throws when one effect identity is used twice in a render", () => {
   expect(() => mount(<App />)).toThrow('","effect"] is used twice in one render.')
 })
 
-it("throws when a creator is called in an event handler", () => {
+it("throws when a creator is called in an event handler", async () => {
+  const log: Array<unknown> = []
+
+  const user = userEvent.setup()
   const App = () => (
     <button
       type="button"
       onClick={() => {
-        useRef(1)
+        try {
+          useRef(1)
+        } catch (error) {
+          log.push(error)
+        }
       }}
     >
       click me
     </button>
   )
 
-  const root = mount(<App />)
+  const { unmount } = render(<App />)
 
-  expect(() => click(root, "click me")).toThrow(
-    "useRef can only be called while a component renders",
-  )
+  expect(log).toStrictEqual([])
+
+  await user.click(screen.getByRole("button", { name: "click me" }))
+
+  expect(log).toStrictEqual([new Error("useRef can only be called while a component renders")])
+
+  unmount()
 })
 
 it("throws when a creator is called in an effect", () => {
@@ -95,7 +110,7 @@ it("throws when renders keep writing to a signal they read", () => {
 
   const root = mount(<App />)
 
-  expect(() => root.flush()).toThrow("Too many renders")
+  expect(() => act(root, () => undefined)).toThrow("Too many renders")
 
   root.unmount()
 })

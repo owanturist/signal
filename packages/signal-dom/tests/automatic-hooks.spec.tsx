@@ -1,16 +1,21 @@
+// @vitest-environment happy-dom
+
 import { Signal } from "@owanturist/signal"
 // biome-ignore lint/performance/noNamespaceImport: verifies compiled namespace imports
 import * as dom from "@owanturist/signal-dom"
-import { mount, read, useEffect, useRef } from "@owanturist/signal-dom"
+import { act, mount, read, useEffect, useRef } from "@owanturist/signal-dom"
+import { screen } from "@testing-library/dom"
+import userEvent from "@testing-library/user-event"
 
-import { click, text } from "./helpers"
+import { render, text } from "./helpers"
 // biome-ignore lint/performance/noNamespaceImport: verifies imported helper namespaces
 import * as hooks from "./fixtures/hooks"
 import { useCounter as counter, usePair } from "./fixtures/hooks"
 
-it("preserves refs and effect dependencies supplied through spread arguments", () => {
+it("preserves refs and effect dependencies supplied through spread arguments", async () => {
   const log: Array<number> = []
 
+  const user = userEvent.setup()
   const tick = Signal(0)
   const initial = [() => Signal(1)] as const
 
@@ -33,27 +38,28 @@ it("preserves refs and effect dependencies supplied through spread arguments", (
     )
   }
 
-  const root = mount(<App />)
+  const { act, root, unmount } = render(<App />)
 
   expect(text(root)).toBe("1")
   expect(log).toStrictEqual([0])
 
-  click(root, "1")
-  root.flush()
+  await user.click(screen.getByRole("button", { name: "1" }))
 
   expect(text(root)).toBe("2")
   expect(log).toStrictEqual([0])
 
-  tick.write(1)
-  root.flush()
+  act(() => {
+    tick.write(1)
+  })
 
   expect(text(root)).toBe("2")
   expect(log).toStrictEqual([0, 1])
 
-  root.unmount()
+  unmount()
 })
 
-it("gives separate scopes to imported aliases and nested custom helpers", () => {
+it("gives separate scopes to imported aliases and nested custom helpers", async () => {
+  const user = userEvent.setup()
   const App = () => {
     const left = counter()
     const [middle, right] = usePair()
@@ -73,20 +79,17 @@ it("gives separate scopes to imported aliases and nested custom helpers", () => 
     )
   }
 
-  const root = mount(<App />)
+  const { root, unmount } = render(<App />)
 
   expect(text(root)).toBe("left:0middle:0right:0")
 
-  click(root, "middle:0")
-  root.flush()
-  click(root, "right:0")
-  root.flush()
-  click(root, "right:1")
-  root.flush()
+  await user.click(screen.getByRole("button", { name: "middle:0" }))
+  await user.click(screen.getByRole("button", { name: "right:0" }))
+  await user.click(screen.getByRole("button", { name: "right:1" }))
 
   expect(text(root)).toBe("left:0middle:1right:2")
 
-  root.unmount()
+  unmount()
 })
 
 it("supports namespace imports of hooks and custom helpers", () => {
@@ -112,17 +115,19 @@ it("supports namespace imports of hooks and custom helpers", () => {
 
   expect(text(root)).toBe("count:1:2")
 
-  tick.write(1)
-  root.flush()
+  act(root, () => {
+    tick.write(1)
+  })
 
   expect(text(root)).toBe("count:1:2")
 
   root.unmount()
 })
 
-it("scopes helper hooks without keying their returned nodes", () => {
+it("scopes helper hooks without keying their returned nodes", async () => {
   const log: Array<number | string | undefined> = []
 
+  const user = userEvent.setup()
   const Row = ({ label }: { label: string }) => {
     const count = useRef(() => Signal(0))
 
@@ -147,17 +152,16 @@ it("scopes helper hooks without keying their returned nodes", () => {
     return <div>{rows}</div>
   }
 
-  const root = mount(<App />)
+  const { root, unmount } = render(<App />)
 
   expect(text(root)).toBe("a:0b:0")
   expect(log).toStrictEqual([undefined, undefined])
 
-  click(root, "b:0")
-  root.flush()
+  await user.click(screen.getByRole("button", { name: "b:0" }))
 
   expect(text(root)).toBe("a:0b:1")
 
-  root.unmount()
+  unmount()
 })
 
 it("keeps nested built-in and helper arguments independent", () => {
@@ -182,8 +186,9 @@ it("keeps nested built-in and helper arguments independent", () => {
 
   expect(text(root)).toBe("1:1:1")
 
-  input.write(2)
-  root.flush()
+  act(root, () => {
+    input.write(2)
+  })
 
   expect(text(root)).toBe("1:1:2")
 
@@ -226,8 +231,9 @@ it("preserves method receivers and evaluates the callee before arguments exactly
   expect(text(root)).toBe("4")
   expect(log).toStrictEqual(["receiver", "method", "argument", "hook"])
 
-  input.write(2)
-  root.flush()
+  act(root, () => {
+    input.write(2)
+  })
 
   expect(text(root)).toBe("4")
   expect(log).toStrictEqual([
@@ -273,13 +279,15 @@ it("gives helper effects independent lifetimes", () => {
 
   expect(log).toStrictEqual(["start:a", "start:b"])
 
-  active.write(false)
-  root.flush()
+  act(root, () => {
+    active.write(false)
+  })
 
   expect(log).toStrictEqual(["start:a", "start:b", "stop:b"])
 
-  active.write(true)
-  root.flush()
+  act(root, () => {
+    active.write(true)
+  })
 
   expect(log).toStrictEqual(["start:a", "start:b", "stop:b", "start:b"])
 
@@ -320,8 +328,9 @@ it("restores helper scopes after a caught error", () => {
   expect(text(root)).toBe("1")
   expect(log).toStrictEqual(["caught", "init"])
 
-  active.write(false)
-  root.flush()
+  act(root, () => {
+    active.write(false)
+  })
 
   expect(text(root)).toBe("1")
   expect(log).toStrictEqual(["caught", "init"])

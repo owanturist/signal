@@ -86,8 +86,6 @@ const App = () => {
 
 const root = mount(<App />, document.body)
 
-root.tree() // current output as a plain snapshot
-root.flush() // settle this root's pending renders, bindings, and effects
 root.unmount()
 ```
 
@@ -98,6 +96,8 @@ Define components once as ordinary functions receiving props. JSX or `h(Counter,
 Children are passed through `props.children`. Fragments (`<>...</>`) and nested arrays group children without adding an HTML element. Use `keyed(id, fn)` to identify sibling nodes and scope hooks called inside its callback. A prop named `key` is an ordinary prop and does not assign node identity.
 
 `mount(node, container)` owns the container's children, replacing existing content and unmounting any previous root there. Elements, shadow roots, and document fragments are supported. Omitting the container renders snapshots without accessing the DOM. `root.unmount()` removes rendered nodes, listeners, and refs.
+
+For tests, `act(root, () => count.write(1))` runs an action and settles that root's pending renders, bindings, and effects before returning. Await `act(root, async () => { ... })` for asynchronous actions; only work awaited by the callback is included. Awaited `user-event` interactions do not need an extra `act` wrapper. Import `snapshot(root)` to copy the current output. Both helpers are tree-shaken when unused; mounted roots expose only `unmount()`. Production updates flush automatically in a microtask.
 
 Props use DOM properties and attributes, including `class`/`className`, `for`/`htmlFor`, and `data-*`/`aria-*`. `onClick`, `onInput`, and other `on*` handlers receive native events; a `Capture` suffix enables capture. Updating a handler keeps its DOM listener attached and replaces only the callback. Controlled `value`, `checked`, and `selected` are restored on each render.
 
@@ -112,7 +112,7 @@ DOM attributes and properties also accept readable signals directly, such as `<i
 - **Hook lifetimes follow committed renders.** Skipping a hook drops its retained value or cleans up its effect. Calling it again starts a fresh lifetime. Declare a hook before a branch or early return when its value should survive that branch becoming inactive.
 - **Refs retain values directly.** `useRef(initial)` returns the initial value, without an object wrapper. A function is a lazy initializer called once per lifetime with an untracked monitor. To retain a function, return it from an initializer. Use signals for values that should trigger rendering.
 - **Keys cover hooks and children.** `keyed(id, fn)` scopes hooks inside `fn` and keys the node it returns; the outermost key wins. Use item keys in loops. Unkeyed children are matched by their index among siblings of the same type. For repeated children of one type, retained values stay at their positions when items reorder.
-- **Each mount is independent.** Its renders and effect re-runs batch into a microtask. `root.flush()` settles only that root, and unmounting cancels its pending work. Shared signals can schedule multiple roots without coupling their queues.
+- **Each mount is independent.** Its renders and effect re-runs batch into a microtask. A synchronous `act(root, fn)` settles only that root, and unmounting cancels its pending work. Shared signals can schedule multiple roots without coupling their queues.
 - **Renders commit synchronously.** There are no interruptible or discarded renders. Children currently re-render with their parent; memoization is not implemented.
 
 ### Reads and effects
@@ -125,13 +125,11 @@ DOM attributes and properties also accept readable signals directly, such as `<i
 
 Listeners receive no arguments; signals read with `read()` can also trigger re-runs, independently of the array. Each run replaces those subscriptions and uses the latest render's closure. Pending renders settle before effect re-runs, and cleanup runs before a re-run, when the hook becomes inactive, or on unmount.
 
-The [tests](./tests) cover these contracts.
+The [tests](./tests) cover these contracts. DOM tests use Testing Library queries and `user-event` for interactions.
 
 ## Roadmap
 
 **Typed DOM props.** Add element-specific attribute and property definitions accepting `Bindable<T> = T | ReadableSignal<T>` so TypeScript checks signal value types.
-
-**Testing Library.** Convert DOM queries and user interactions in tests to `@testing-library/dom` and `@testing-library/user-event`, using the existing `mount()` API without a separate signal-dom testing package. Keep direct DOM assertions for renderer behavior such as node identity and listener registration.
 
 ## Open questions
 

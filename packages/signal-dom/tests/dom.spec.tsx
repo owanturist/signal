@@ -1,12 +1,16 @@
 // @vitest-environment happy-dom
 
 import { Signal } from "@owanturist/signal"
-import { h, keyed, mount, read, useEffect, useRef } from "@owanturist/signal-dom"
+import { act, h, keyed, mount, read, snapshot, useEffect, useRef } from "@owanturist/signal-dom"
+import { fireEvent, screen } from "@testing-library/dom"
+import userEvent from "@testing-library/user-event"
+
+import { render } from "./helpers"
+
+const ROW_LABEL = /^[ab]$/u
 
 it("renders elements and escaped text while retaining snapshots", () => {
-  const container = document.createElement("main")
-
-  const root = mount(
+  const { container, root, unmount } = render(
     <div id="app">
       {"<hello>"}
       <span>world</span>
@@ -16,58 +20,55 @@ it("renders elements and escaped text while retaining snapshots", () => {
       {undefined}
       {1}
     </div>,
-    container,
   )
 
   expect(container.innerHTML).toBe('<div id="app">&lt;hello&gt;<span>world</span>1</div>')
-  expect(root.tree()).toStrictEqual({
+  expect(snapshot(root)).toStrictEqual({
     tag: "div",
     props: { id: "app" },
     children: ["<hello>", { tag: "span", props: {}, children: ["world"] }, "1"],
   })
 
-  root.unmount()
+  unmount()
 
   expect(container.childNodes).toHaveLength(0)
-  expect(root.tree()).toBeNull()
+  expect(snapshot(root)).toBeNull()
 })
 
 it("retains elements and text nodes across batched reactive updates", () => {
-  const container = document.createElement("main")
   const count = Signal(0)
 
   const App = () => <div title={String(read(count))}>count:{read(count)}</div>
 
-  const root = mount(<App />, container)
+  const { act, container, unmount } = render(<App />)
 
   expect(container.textContent).toBe("count:0")
-  expect(container.querySelector("div")?.title).toBe("0")
+  expect(screen.getByText("count:0").title).toBe("0")
 
-  const element = container.querySelector("div")
+  const element = screen.getByText("count:0")
   const label = element?.firstChild
   const value = element?.lastChild
 
-  count.write(1)
-  count.write(2)
+  act(() => {
+    count.write(1)
+    count.write(2)
 
-  expect(container.textContent).toBe("count:0")
-
-  root.flush()
+    expect(container.textContent).toBe("count:0")
+  })
 
   expect(container.textContent).toBe("count:2")
-  expect(container.querySelector("div")).toBe(element)
+  expect(screen.getByText("count:2")).toBe(element)
   expect(element?.firstChild).toBe(label)
   expect(element?.lastChild).toBe(value)
   expect(element?.title).toBe("2")
 
-  root.unmount()
+  unmount()
 })
 
-it.each([
+it.for([
   { name: "no key", key: undefined },
   { name: "the same key", key: "shared" },
 ])("reuses an element across branches that return the same tag with $name", ({ key }) => {
-  const container = document.createElement("main")
   const active = Signal(true)
 
   const App = () => {
@@ -78,31 +79,32 @@ it.each([
     return key === undefined ? <div>inactive</div> : keyed(key, () => <div>inactive</div>)
   }
 
-  const root = mount(<App />, container)
+  const { act, container, unmount } = render(<App />)
 
   expect(container.textContent).toBe("active")
 
-  const element = container.querySelector("div")
+  const element = screen.getByText("active")
 
   expect(element).not.toBeNull()
 
-  active.write(false)
-  root.flush()
+  act(() => {
+    active.write(false)
+  })
 
   expect(container.textContent).toBe("inactive")
-  expect(container.querySelector("div")).toBe(element)
+  expect(screen.getByText("inactive")).toBe(element)
 
-  active.write(true)
-  root.flush()
+  act(() => {
+    active.write(true)
+  })
 
   expect(container.textContent).toBe("active")
-  expect(container.querySelector("div")).toBe(element)
+  expect(screen.getByText("active")).toBe(element)
 
-  root.unmount()
+  unmount()
 })
 
 it("replaces an element across branches that return the same tag with different keys", () => {
-  const container = document.createElement("main")
   const active = Signal(true)
 
   const App = () => {
@@ -113,43 +115,44 @@ it("replaces an element across branches that return the same tag with different 
     return keyed("inactive", () => <div>inactive</div>)
   }
 
-  const root = mount(<App />, container)
+  const { act, container, unmount } = render(<App />)
 
   expect(container.textContent).toBe("active")
 
-  const first = container.querySelector("div")
+  const first = screen.getByText("active")
 
   expect(first).not.toBeNull()
 
-  active.write(false)
-  root.flush()
+  act(() => {
+    active.write(false)
+  })
 
   expect(container.textContent).toBe("inactive")
 
-  const second = container.querySelector("div")
+  const second = screen.getByText("inactive")
 
   expect(second).not.toBeNull()
   expect(second).not.toBe(first)
   expect(first?.parentNode).toBeNull()
 
-  active.write(true)
-  root.flush()
+  act(() => {
+    active.write(true)
+  })
 
   expect(container.textContent).toBe("active")
-  expect(container.querySelector("div")).not.toBe(first)
-  expect(container.querySelector("div")).not.toBe(second)
+  expect(screen.getByText("active")).not.toBe(first)
+  expect(screen.getByText("active")).not.toBe(second)
   expect(second?.parentNode).toBeNull()
 
-  root.unmount()
+  unmount()
 })
 
 it("updates the DOM automatically in a microtask", async () => {
-  const container = document.createElement("main")
   const count = Signal(0)
 
   const App = () => read(count)
 
-  const root = mount(<App />, container)
+  const { container, unmount } = render(<App />)
 
   expect(container.textContent).toBe("0")
 
@@ -161,11 +164,11 @@ it("updates the DOM automatically in a microtask", async () => {
 
   expect(container.textContent).toBe("1")
 
-  root.unmount()
+  unmount()
 })
 
-it("moves keyed elements while preserving their state and native listeners", () => {
-  const container = document.createElement("main")
+it("moves keyed elements while preserving their state and native listeners", async () => {
+  const user = userEvent.setup()
   const items = Signal(["a", "b"])
 
   const App = () => (
@@ -184,47 +187,48 @@ it("moves keyed elements while preserving their state and native listeners", () 
     </div>
   )
 
-  const root = mount(<App />, container)
+  const { act, container, unmount } = render(<App />)
 
   expect(container.textContent).toBe("a:0b:0")
 
-  const [first, second] = container.querySelectorAll("button")
+  const first = screen.getByRole("button", { name: "a:0" })
+  const second = screen.getByRole("button", { name: "b:0" })
 
-  second?.click()
-  root.flush()
+  await user.click(second)
 
   expect(container.textContent).toBe("a:0b:1")
 
-  items.write(["b", "c", "a"])
-  root.flush()
+  act(() => {
+    items.write(["b", "c", "a"])
+  })
 
   expect(container.textContent).toBe("b:1c:0a:0")
-  expect(container.querySelectorAll("button")[0]).toBe(second)
-  expect(container.querySelectorAll("button")[2]).toBe(first)
+  expect(screen.getAllByRole("button")[0]).toBe(second)
+  expect(screen.getAllByRole("button")[2]).toBe(first)
 
-  first?.click()
-  root.flush()
+  await user.click(first)
 
   expect(container.textContent).toBe("b:1c:0a:1")
 
-  items.write(["a"])
-  root.flush()
+  act(() => {
+    items.write(["a"])
+  })
 
   expect(container.textContent).toBe("a:1")
   expect(second?.parentNode).toBeNull()
 
-  second?.click()
-  root.flush()
+  act(() => {
+    fireEvent.click(second)
+  })
 
   expect(container.textContent).toBe("a:1")
 
-  root.unmount()
+  unmount()
 })
 
 it("moves keyed component ranges and cleans up only removed components", () => {
   const log: Array<string> = []
 
-  const container = document.createElement("main")
   const items = Signal(["a", "b"])
 
   const Content = ({ label }: { label: string }) => {
@@ -243,35 +247,38 @@ it("moves keyed component ranges and cleans up only removed components", () => {
 
   const App = () => <div>{read(items).map((item) => keyed(item, () => <Row label={item} />))}</div>
 
-  const root = mount(<App />, container)
+  const { act, container, unmount } = render(<App />)
 
   expect(container.textContent).toBe("ab")
   expect(log).toStrictEqual(["start:a", "start:b"])
 
-  const [first, second] = container.querySelectorAll("span")
+  const first = screen.getByText("a")
+  const second = screen.getByText("b")
 
-  items.write(["b", "a"])
-  root.flush()
+  act(() => {
+    items.write(["b", "a"])
+  })
 
   expect(container.textContent).toBe("ba")
-  expect(container.querySelectorAll("span")[0]).toBe(second)
-  expect(container.querySelectorAll("span")[1]).toBe(first)
+  expect(screen.getAllByText(ROW_LABEL)[0]).toBe(second)
+  expect(screen.getAllByText(ROW_LABEL)[1]).toBe(first)
   expect(log).toStrictEqual(["start:a", "start:b"])
 
-  items.write(["b"])
-  root.flush()
+  act(() => {
+    items.write(["b"])
+  })
 
   expect(container.textContent).toBe("b")
   expect(log).toStrictEqual(["start:a", "start:b", "stop:a"])
 
-  root.unmount()
+  unmount()
 
   expect(container.childNodes).toHaveLength(0)
   expect(log).toStrictEqual(["start:a", "start:b", "stop:a", "stop:b"])
 })
 
-it("keeps unkeyed component state and DOM nodes at their positions", () => {
-  const container = document.createElement("main")
+it("keeps unkeyed component state and DOM nodes at their positions", async () => {
+  const user = userEvent.setup()
   const items = Signal(["a", "b"])
 
   const Row = ({ label }: { label: string }) => {
@@ -292,31 +299,31 @@ it("keeps unkeyed component state and DOM nodes at their positions", () => {
     </div>
   )
 
-  const root = mount(<App />, container)
+  const { act, container, unmount } = render(<App />)
 
   expect(container.textContent).toBe("a:0b:0")
 
-  const [first, second] = container.querySelectorAll("button")
+  const first = screen.getByRole("button", { name: "a:0" })
+  const second = screen.getByRole("button", { name: "b:0" })
 
-  first?.click()
-  root.flush()
+  await user.click(first)
 
   expect(container.textContent).toBe("a:1b:0")
 
-  items.write(["b", "a"])
-  root.flush()
+  act(() => {
+    items.write(["b", "a"])
+  })
 
   expect(container.textContent).toBe("b:1a:0")
-  expect(container.querySelectorAll("button")[0]).toBe(first)
-  expect(container.querySelectorAll("button")[1]).toBe(second)
+  expect(screen.getAllByRole("button")[0]).toBe(first)
+  expect(screen.getAllByRole("button")[1]).toBe(second)
 
-  root.unmount()
+  unmount()
 })
 
 it("keeps an empty component's position when it appears without a parent render", () => {
   const log: Array<string> = []
 
-  const container = document.createElement("main")
   const mode = Signal(0)
 
   const Middle = () => {
@@ -337,36 +344,38 @@ it("keeps an empty component's position when it appears without a parent render"
     )
   }
 
-  const root = mount(<App />, container)
+  const { act, container, unmount } = render(<App />)
 
   expect(container.textContent).toBe("beforeafter")
   expect(log).toStrictEqual(["parent"])
 
-  mode.write(1)
-  root.flush()
+  act(() => {
+    mode.write(1)
+  })
 
   expect(container.textContent).toBe("beforemiddleafter")
-  expect(container.querySelector("span")).toBeNull()
+  expect(screen.queryByText("middle")).toBeNull()
   expect(log).toStrictEqual(["parent"])
 
-  mode.write(2)
-  root.flush()
+  act(() => {
+    mode.write(2)
+  })
 
   expect(container.textContent).toBe("beforemiddleafter")
-  expect(container.querySelector("span")?.textContent).toBe("middle")
+  expect(screen.getByText("middle").textContent).toBe("middle")
 
-  mode.write(0)
-  root.flush()
+  act(() => {
+    mode.write(0)
+  })
 
   expect(container.textContent).toBe("beforeafter")
-  expect(container.querySelector("span")).toBeNull()
+  expect(screen.queryByText("middle")).toBeNull()
   expect(log).toStrictEqual(["parent"])
 
-  root.unmount()
+  unmount()
 })
 
 it("moves empty keyed components before they become visible", () => {
-  const container = document.createElement("main")
   const items = Signal(["a", "b"])
   const active = Signal(false)
 
@@ -374,57 +383,61 @@ it("moves empty keyed components before they become visible", () => {
 
   const App = () => <div>{read(items).map((item) => keyed(item, () => <Row label={item} />))}</div>
 
-  const root = mount(<App />, container)
+  const { act, container, unmount } = render(<App />)
 
   expect(container.textContent).toBe("")
 
-  items.write(["b", "a"])
-  root.flush()
+  act(() => {
+    items.write(["b", "a"])
+  })
 
   expect(container.textContent).toBe("")
 
-  active.write(true)
-  root.flush()
+  act(() => {
+    active.write(true)
+  })
 
   expect(container.textContent).toBe("ba")
 
-  root.unmount()
+  unmount()
 })
 
 it("replaces an element when its tag or key changes", () => {
-  const container = document.createElement("main")
   const tag = Signal("div")
   const identity = Signal("first")
 
   const App = () => keyed(read(identity), () => h(read(tag), {}, ["content"]))
 
-  const root = mount(<App />, container)
+  const { act, unmount } = render(<App />)
 
-  expect(container.querySelector("div")?.textContent).toBe("content")
+  expect(screen.getByText("content").textContent).toBe("content")
 
-  const first = container.querySelector("div")
+  const first = screen.getByText("content")
 
-  tag.write("span")
-  root.flush()
+  expect(first.tagName).toBe("DIV")
 
-  expect(container.querySelector("div")).toBeNull()
-  expect(container.querySelector("span")?.textContent).toBe("content")
+  act(() => {
+    tag.write("span")
+  })
+
+  expect(screen.getByText("content").tagName).toBe("SPAN")
+  expect(screen.getByText("content").textContent).toBe("content")
   expect(first?.parentNode).toBeNull()
 
-  const second = container.querySelector("span")
+  const second = screen.getByText("content")
 
-  identity.write("second")
-  root.flush()
+  act(() => {
+    identity.write("second")
+  })
 
-  expect(container.querySelector("span")?.textContent).toBe("content")
-  expect(container.querySelector("span")).not.toBe(second)
+  expect(screen.getByText("content").textContent).toBe("content")
+  expect(screen.getByText("content")).not.toBe(second)
   expect(second?.parentNode).toBeNull()
 
-  root.unmount()
+  unmount()
 })
 
 it("updates and removes attributes and reflected properties", () => {
-  const container = document.createElement("main")
   const active = Signal(true)
 
   const App = () => (
@@ -445,53 +458,66 @@ it("updates and removes attributes and reflected properties", () => {
     </button>
   )
 
-  const root = mount(<App />, container)
+  const { act, unmount } = render(<App />)
 
-  expect(container.querySelector("button")?.outerHTML).toBe(
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "send" }).outerHTML).toBe(
     '<button type="button" id="send" class="primary" title="send" disabled="" aria-hidden="false" data-ready="true">send</button>',
   )
-  expect(container.querySelector("button")?.disabled).toBe(true)
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "send" }).disabled).toBe(true)
 
-  const element = container.querySelector("button")
+  const element = screen.getByRole<HTMLButtonElement>("button", { name: "send" })
 
-  active.write(false)
-  root.flush()
+  act(() => {
+    active.write(false)
+  })
 
-  expect(container.querySelector("button")).toBe(element)
-  expect(container.querySelector("button")?.className).toBe("secondary")
-  expect(container.querySelector("button")?.hasAttribute("id")).toBe(false)
-  expect(container.querySelector("button")?.hasAttribute("title")).toBe(false)
-  expect(container.querySelector("button")?.getAttribute("aria-hidden")).toBe("true")
-  expect(container.querySelector("button")?.getAttribute("data-ready")).toBe("false")
-  expect(container.querySelector("button")?.disabled).toBe(false)
+  expect(screen.getByRole<HTMLButtonElement>("button", { hidden: true })).toBe(element)
+  expect(screen.getByRole<HTMLButtonElement>("button", { hidden: true }).className).toBe(
+    "secondary",
+  )
+  expect(screen.getByRole<HTMLButtonElement>("button", { hidden: true }).hasAttribute("id")).toBe(
+    false,
+  )
+  expect(
+    screen.getByRole<HTMLButtonElement>("button", { hidden: true }).hasAttribute("title"),
+  ).toBe(false)
+  expect(
+    screen.getByRole<HTMLButtonElement>("button", { hidden: true }).getAttribute("aria-hidden"),
+  ).toBe("true")
+  expect(
+    screen.getByRole<HTMLButtonElement>("button", { hidden: true }).getAttribute("data-ready"),
+  ).toBe("false")
+  expect(screen.getByRole<HTMLButtonElement>("button", { hidden: true }).disabled).toBe(false)
 
-  root.unmount()
+  unmount()
 })
 
 it("supports for and htmlFor while keeping custom attributes on custom elements", () => {
-  const container = document.createElement("main")
-
-  const root = mount(
+  const { unmount } = render(
     <div>
       <label htmlFor="name">name</label>
+      <input id="name" />
       <label for="native">native</label>
-      <my-field data-value={0} ready={true} />
+      <input id="native" />
+      <my-field role="group" aria-label="Custom field" data-value={0} ready={true} />
     </div>,
-    container,
   )
 
-  expect(container.querySelector("label")?.htmlFor).toBe("name")
-  expect(container.querySelectorAll("label")[1]?.htmlFor).toBe("native")
-  expect(container.querySelector("my-field")?.getAttribute("data-value")).toBe("0")
-  expect(container.querySelector("my-field")?.hasAttribute("ready")).toBe(true)
+  expect(screen.getByText<HTMLLabelElement>("name").htmlFor).toBe("name")
+  expect(screen.getByText<HTMLLabelElement>("native").htmlFor).toBe("native")
+  expect(screen.getByRole("group", { name: "Custom field" }).getAttribute("data-value")).toBe("0")
+  expect(screen.getByRole("group", { name: "Custom field" }).hasAttribute("ready")).toBe(true)
 
-  root.unmount()
+  expect(screen.getByLabelText("name")).toHaveAttribute("id", "name")
+  expect(screen.getByLabelText("native")).toHaveAttribute("id", "native")
+
+  unmount()
 })
 
-it("updates event callbacks without replacing native listeners", () => {
+it("updates event callbacks without replacing native listeners", async () => {
   const log: Array<string> = []
 
-  const container = document.createElement("main")
+  const user = userEvent.setup()
   const label = Signal<string | null>("first")
   const tick = Signal(0)
 
@@ -507,56 +533,60 @@ it("updates event callbacks without replacing native listeners", () => {
     )
   }
 
-  const root = mount(<App />, container)
+  const { act, container, unmount } = render(<App />)
 
   expect(container.textContent).toBe("click")
   expect(log).toStrictEqual([])
 
-  const element = container.querySelector("button")!
+  const element = screen.getByRole("button", { name: "click" })
   const addListener = vi.spyOn(element, "addEventListener")
   const removeListener = vi.spyOn(element, "removeEventListener")
 
-  element.click()
+  await user.click(element)
 
   expect(log).toStrictEqual(["first"])
   expect(addListener).not.toHaveBeenCalled()
   expect(removeListener).not.toHaveBeenCalled()
 
-  label.write("second")
-  tick.write(1)
-  root.flush()
-  element.click()
+  act(() => {
+    label.write("second")
+    tick.write(1)
+  })
+  await user.click(element)
 
   expect(log).toStrictEqual(["first", "second"])
   expect(addListener).not.toHaveBeenCalled()
   expect(removeListener).not.toHaveBeenCalled()
 
-  tick.write(2)
-  root.flush()
-  element.click()
+  act(() => {
+    tick.write(2)
+  })
+  await user.click(element)
 
   expect(log).toStrictEqual(["first", "second", "second"])
   expect(addListener).not.toHaveBeenCalled()
   expect(removeListener).not.toHaveBeenCalled()
 
-  label.write(null)
-  root.flush()
-  element.click()
+  act(() => {
+    label.write(null)
+  })
+  await user.click(element)
 
   expect(log).toStrictEqual(["first", "second", "second"])
   expect(addListener).not.toHaveBeenCalled()
   expect(removeListener).toHaveBeenCalledExactlyOnceWith("click", expect.any(Function), false)
 
-  label.write("third")
-  root.flush()
-  element.click()
+  act(() => {
+    label.write("third")
+  })
+  await user.click(element)
 
   expect(log).toStrictEqual(["first", "second", "second", "third"])
   expect(addListener).toHaveBeenCalledExactlyOnceWith("click", expect.any(Function), false)
   expect(removeListener).toHaveBeenCalledOnce()
 
-  root.unmount()
-  element.click()
+  unmount()
+  fireEvent.click(element)
 
   expect(log).toStrictEqual(["first", "second", "second", "third"])
   expect(addListener).toHaveBeenCalledOnce()
@@ -564,29 +594,30 @@ it("updates event callbacks without replacing native listeners", () => {
   expect(removeListener).toHaveBeenLastCalledWith("click", addListener.mock.calls[0]?.[1], false)
 })
 
-it("updates capture and bubbling callbacks while preserving native event order and targets", () => {
+it("updates capture and bubbling callbacks while preserving native event order and targets", async () => {
   const log: Array<string> = []
 
-  const container = document.createElement("main")
+  const user = userEvent.setup()
   const label = Signal("first")
 
   const App = () => {
     const current = read(label)
 
     return (
-      // biome-ignore lint/a11y/noNoninteractiveElementInteractions lint/a11y/useKeyWithClickEvents lint/a11y/noStaticElementInteractions: verifies native event propagation through a parent element.
-      <div
-        onClickCapture={function (this: HTMLDivElement, event: Event) {
+      // biome-ignore lint/a11y/noNoninteractiveElementInteractions lint/a11y/useKeyWithClickEvents: verifies native event propagation through a parent element.
+      <fieldset
+        aria-label="Event boundary"
+        onClickCapture={function (this: HTMLFieldSetElement, event: Event) {
           expect(event.currentTarget).toBe(this)
-          expect(this).toBe(container.querySelector("div"))
-          expect(event.target).toBe(container.querySelector("button"))
-          log.push("capture", current)
+          expect(this).toBe(screen.getByRole("group", { name: "Event boundary" }))
+          expect(event.target).toBe(screen.getByRole("button", { name: "click" }))
+          log.push(`capture:${current}`)
         }}
-        onClick={function (this: HTMLDivElement, event: Event) {
+        onClick={function (this: HTMLFieldSetElement, event: Event) {
           expect(event.currentTarget).toBe(this)
-          expect(this).toBe(container.querySelector("div"))
-          expect(event.target).toBe(container.querySelector("button"))
-          log.push("bubble", current)
+          expect(this).toBe(screen.getByRole("group", { name: "Event boundary" }))
+          expect(event.target).toBe(screen.getByRole("button", { name: "click" }))
+          log.push(`bubble:${current}`)
         }}
       >
         <button
@@ -596,48 +627,62 @@ it("updates capture and bubbling callbacks while preserving native event order a
         >
           click
         </button>
-      </div>
+      </fieldset>
     )
   }
 
-  const root = mount(<App />, container)
+  const { act, container, unmount } = render(<App />)
 
   expect(container.textContent).toBe("click")
   expect(log).toStrictEqual([])
 
-  const element = container.querySelector("div")!
+  const element = screen.getByRole("group", { name: "Event boundary" })
   const addListener = vi.spyOn(element, "addEventListener")
   const removeListener = vi.spyOn(element, "removeEventListener")
 
-  container.querySelector("button")?.click()
+  await user.click(screen.getByRole("button", { name: "click" }))
 
-  expect(log).toStrictEqual(["capture", "first", "target", "bubble", "first"])
+  expect(log).toStrictEqual(["capture:first", "target", "bubble:first"])
 
-  container.querySelector("button")?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }))
-
-  expect(log).toStrictEqual(["capture", "first", "target", "bubble", "first", "double"])
-
-  label.write("second")
-  root.flush()
-  container.querySelector("button")?.click()
+  await user.dblClick(screen.getByRole("button", { name: "click" }))
 
   expect(log).toStrictEqual([
-    "capture",
-    "first",
+    "capture:first",
     "target",
-    "bubble",
-    "first",
+    "bubble:first",
+    "capture:first",
+    "target",
+    "bubble:first",
+    "capture:first",
+    "target",
+    "bubble:first",
     "double",
-    "capture",
-    "second",
+  ])
+
+  act(() => {
+    label.write("second")
+  })
+  await user.click(screen.getByRole("button", { name: "click" }))
+
+  expect(log).toStrictEqual([
+    "capture:first",
     "target",
-    "bubble",
-    "second",
+    "bubble:first",
+    "capture:first",
+    "target",
+    "bubble:first",
+    "capture:first",
+    "target",
+    "bubble:first",
+    "double",
+    "capture:second",
+    "target",
+    "bubble:second",
   ])
   expect(addListener).not.toHaveBeenCalled()
   expect(removeListener).not.toHaveBeenCalled()
 
-  root.unmount()
+  unmount()
 
   expect(removeListener).toHaveBeenCalledTimes(2)
   expect(removeListener).toHaveBeenCalledWith("click", expect.any(Function), true)
@@ -647,13 +692,12 @@ it("updates capture and bubbling callbacks while preserving native event order a
 it("keeps event reads untracked even when an effect dispatches the event", ({ monitor }) => {
   const log: Array<number> = []
 
-  const container = document.createElement("main")
   const source = Signal(0)
   const ref = Signal<HTMLButtonElement | null>(null)
 
   const App = () => {
     useEffect(() => {
-      ref.read(monitor)?.click()
+      fireEvent.click(ref.read(monitor)!)
     }, [])
 
     return (
@@ -670,25 +714,25 @@ it("keeps event reads untracked even when an effect dispatches the event", ({ mo
     )
   }
 
-  const root = mount(<App />, container)
+  const { act, container, unmount } = render(<App />)
 
   expect(container.textContent).toBe("click")
   expect(log).toStrictEqual([0])
 
-  source.write(1)
-  root.flush()
+  act(() => {
+    source.write(1)
+  })
 
   expect(log).toStrictEqual([0])
 
-  ref.read(monitor)?.click()
+  fireEvent.click(ref.read(monitor)!)
 
   expect(log).toStrictEqual([0, 1])
 
-  root.unmount()
+  unmount()
 })
 
 it("updates style objects, CSS text, custom properties, and removed styles", () => {
-  const container = document.createElement("main")
   const style = Signal<unknown>({
     width: 20,
     opacity: 0.5,
@@ -696,45 +740,53 @@ it("updates style objects, CSS text, custom properties, and removed styles", () 
     "--color": "blue",
   })
 
-  const App = () => <div style={read(style)} />
+  const App = () => <section aria-label="Preview" style={read(style)} />
 
-  const root = mount(<App />, container)
+  const { act, unmount } = render(<App />)
 
-  expect(container.querySelector("div")?.style.width).toBe("20px")
-  expect(container.querySelector("div")?.style.opacity).toBe("0.5")
-  expect(container.querySelector("div")?.style.backgroundColor).toBe("red")
-  expect(container.querySelector("div")?.style.getPropertyValue("--color")).toBe("blue")
+  expect(screen.getByRole("region", { name: "Preview" }).style.width).toBe("20px")
+  expect(screen.getByRole("region", { name: "Preview" }).style.opacity).toBe("0.5")
+  expect(screen.getByRole("region", { name: "Preview" }).style.backgroundColor).toBe("red")
+  expect(screen.getByRole("region", { name: "Preview" }).style.getPropertyValue("--color")).toBe(
+    "blue",
+  )
 
-  style.write({ width: 0, "--color": "green" })
-  root.flush()
+  act(() => {
+    style.write({ width: 0, "--color": "green" })
+  })
 
-  expect(container.querySelector("div")?.style.width).toBe("0px")
-  expect(container.querySelector("div")?.style.opacity).toBe("")
-  expect(container.querySelector("div")?.style.backgroundColor).toBe("")
-  expect(container.querySelector("div")?.style.getPropertyValue("--color")).toBe("green")
+  expect(screen.getByRole("region", { name: "Preview" }).style.width).toBe("0px")
+  expect(screen.getByRole("region", { name: "Preview" }).style.opacity).toBe("")
+  expect(screen.getByRole("region", { name: "Preview" }).style.backgroundColor).toBe("")
+  expect(screen.getByRole("region", { name: "Preview" }).style.getPropertyValue("--color")).toBe(
+    "green",
+  )
 
-  style.write("color: purple;")
-  root.flush()
+  act(() => {
+    style.write("color: purple;")
+  })
 
-  expect(container.querySelector("div")?.style.color).toBe("purple")
-  expect(container.querySelector("div")?.style.width).toBe("")
+  expect(screen.getByRole("region", { name: "Preview" }).style.color).toBe("purple")
+  expect(screen.getByRole("region", { name: "Preview" }).style.width).toBe("")
 
-  style.write({ height: 10 })
-  root.flush()
+  act(() => {
+    style.write({ height: 10 })
+  })
 
-  expect(container.querySelector("div")?.style.height).toBe("10px")
-  expect(container.querySelector("div")?.style.color).toBe("")
+  expect(screen.getByRole("region", { name: "Preview" }).style.height).toBe("10px")
+  expect(screen.getByRole("region", { name: "Preview" }).style.color).toBe("")
 
-  style.write(null)
-  root.flush()
+  act(() => {
+    style.write(null)
+  })
 
-  expect(container.querySelector("div")?.style.cssText).toBe("")
+  expect(screen.getByRole("region", { name: "Preview" }).style.cssText).toBe("")
 
-  root.unmount()
+  unmount()
 })
 
-it("restores controlled values and checked state even when the props did not change", () => {
-  const container = document.createElement("main")
+it("restores controlled values and checked state even when the props did not change", async () => {
+  const user = userEvent.setup()
   const tick = Signal(0)
 
   const App = () => {
@@ -742,65 +794,75 @@ it("restores controlled values and checked state even when the props did not cha
 
     return (
       <div>
-        <input value="hello" />
-        <input type="checkbox" checked={true} />
+        <input aria-label="Message" value="hello" />
+        <input type="checkbox" aria-label="Enabled" checked={true} />
       </div>
     )
   }
 
-  const root = mount(<App />, container)
+  const { act, unmount } = render(<App />)
 
-  expect(container.querySelectorAll("input")[0]?.value).toBe("hello")
-  expect(container.querySelectorAll("input")[1]?.checked).toBe(true)
+  expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Message" }).value).toBe("hello")
+  expect(screen.getByRole<HTMLInputElement>("checkbox", { name: "Enabled" }).checked).toBe(true)
 
-  const text = container.querySelectorAll("input")[0]!
-  const checkbox = container.querySelectorAll("input")[1]!
+  const text = screen.getByRole<HTMLInputElement>("textbox", { name: "Message" })
+  const checkbox = screen.getByRole<HTMLInputElement>("checkbox", {
+    name: "Enabled",
+    checked: true,
+  })
 
   expect(text).toBeInstanceOf(HTMLInputElement)
   expect(checkbox).toBeInstanceOf(HTMLInputElement)
 
-  text.value = "edited"
-  checkbox.checked = false
-  tick.write(1)
-  root.flush()
+  await user.clear(text)
+  await user.type(text, "edited")
+  await user.click(checkbox)
+
+  expect(text).toHaveValue("edited")
+  expect(checkbox).not.toBeChecked()
+
+  act(() => {
+    tick.write(1)
+  })
 
   expect(text.value).toBe("hello")
   expect(checkbox.checked).toBe(true)
 
-  root.unmount()
+  unmount()
 })
 
 it("applies select values after creating and updating option children", () => {
-  const container = document.createElement("main")
   const value = Signal("b")
 
   const App = () => (
-    <select value={read(value)}>
+    <select aria-label="Choice" value={read(value)}>
       <option value="a">A</option>
       <option value="b">B</option>
     </select>
   )
 
-  const root = mount(<App />, container)
+  const { act, unmount } = render(<App />)
 
-  expect(container.querySelector("select")?.value).toBe("b")
-  expect(container.querySelectorAll("option")[0]?.selected).toBe(false)
-  expect(container.querySelectorAll("option")[1]?.selected).toBe(true)
+  expect(screen.getByRole("combobox", { name: "Choice" })).toHaveValue("b")
+  expect(screen.getByRole("option", { selected: true })).toBe(
+    screen.getByRole("option", { name: "B" }),
+  )
 
-  value.write("a")
-  root.flush()
+  act(() => {
+    value.write("a")
+  })
 
-  expect(container.querySelector("select")?.value).toBe("a")
-  expect(container.querySelectorAll("option")[0]?.selected).toBe(true)
-  expect(container.querySelectorAll("option")[1]?.selected).toBe(false)
+  expect(screen.getByRole("combobox", { name: "Choice" })).toHaveValue("a")
+  expect(screen.getByRole("option", { selected: true })).toBe(
+    screen.getByRole("option", { name: "A" }),
+  )
 
-  root.unmount()
+  unmount()
 })
 
 it("publishes signal refs before effects and clears replaced and unmounted refs", ({ monitor }) => {
   const log: Array<string> = []
 
-  const container = document.createElement("main")
   const first = Signal<HTMLDivElement | null>(null)
   const second = Signal<HTMLDivElement | null>(null)
   const selected = Signal(true)
@@ -815,22 +877,23 @@ it("publishes signal refs before effects and clears replaced and unmounted refs"
     return <div ref={ref}>ready</div>
   }
 
-  const root = mount(<App />, container)
+  const { act, container, unmount } = render(<App />)
   const element = first.read(monitor)
 
   expect(container.textContent).toBe("ready")
-  expect(element).toBe(container.querySelector("div"))
+  expect(element).toBe(screen.getByText("ready"))
   expect(second.read(monitor)).toBeNull()
   expect(log).toStrictEqual(["ready"])
 
-  selected.write(false)
-  root.flush()
+  act(() => {
+    selected.write(false)
+  })
 
   expect(first.read(monitor)).toBeNull()
   expect(second.read(monitor)).toBe(element)
   expect(log).toStrictEqual(["ready", "ready"])
 
-  root.unmount()
+  unmount()
 
   expect(second.read(monitor)).toBeNull()
   expect(container.childNodes).toHaveLength(0)
@@ -867,12 +930,12 @@ it("runs child and parent effects after the entire DOM is connected", ({ monitor
 
   document.body.append(container)
 
-  const root = mount(<App />, container)
+  const { unmount } = render(<App />, { container })
 
   expect(container.textContent).toBe("childsibling")
   expect(log).toStrictEqual(["true:childsibling", "childsibling"])
 
-  root.unmount()
+  unmount()
   container.remove()
 })
 
@@ -896,54 +959,55 @@ it("runs effect re-runs after DOM updates and cancels work on unmount", () => {
     return <div>{value}</div>
   }
 
-  const root = mount(<App />, container)
+  const { act, unmount } = render(<App />, { container })
 
   expect(container.textContent).toBe("0")
   expect(log).toStrictEqual(["start:0:0"])
 
-  count.write(1)
-  root.flush()
+  act(() => {
+    count.write(1)
+  })
 
   expect(container.textContent).toBe("1")
   expect(log).toStrictEqual(["start:0:0", "stop:0", "start:1:1"])
 
-  count.write(2)
-  root.unmount()
-  root.flush()
+  act(() => {
+    count.write(2)
+    unmount()
+  })
 
   expect(container.childNodes).toHaveLength(0)
   expect(log).toStrictEqual(["start:0:0", "stop:0", "start:1:1", "stop:1"])
 })
 
 it("keeps DOM roots and their flush queues independent", () => {
-  const firstContainer = document.createElement("main")
-  const secondContainer = document.createElement("main")
   const count = Signal(0)
 
   const App = () => <div>{read(count)}</div>
 
-  const first = mount(<App />, firstContainer)
+  const first = render(<App />)
 
-  expect(firstContainer.textContent).toBe("0")
+  expect(first.container.textContent).toBe("0")
 
-  const second = mount(<App />, secondContainer)
+  const second = render(<App />)
 
-  expect(secondContainer.textContent).toBe("0")
+  expect(second.container.textContent).toBe("0")
 
-  count.write(1)
-  first.flush()
+  first.act(() => {
+    count.write(1)
+  })
 
-  expect(firstContainer.textContent).toBe("1")
-  expect(secondContainer.textContent).toBe("0")
+  expect(first.container.textContent).toBe("1")
+  expect(second.container.textContent).toBe("0")
 
-  second.flush()
+  second.act(() => undefined)
 
-  expect(secondContainer.textContent).toBe("1")
+  expect(second.container.textContent).toBe("1")
 
   first.unmount()
 
-  expect(firstContainer.childNodes).toHaveLength(0)
-  expect(secondContainer.textContent).toBe("1")
+  expect(first.container.childNodes).toHaveLength(0)
+  expect(second.container.textContent).toBe("1")
 
   second.unmount()
 })
@@ -985,92 +1049,94 @@ it("replaces existing container children and supports empty root output", () => 
 
   container.append(document.createElement("aside"))
 
-  const root = mount(<App />, container)
+  const { act, unmount } = render(<App />, { container })
 
-  expect(container.querySelector("aside")).toBeNull()
+  expect(screen.queryByRole("complementary")).toBeNull()
   expect(container.textContent).toBe("")
 
-  mode.write(1)
-  root.flush()
+  act(() => {
+    mode.write(1)
+  })
 
   expect(container.textContent).toBe("hello")
-  expect(container.querySelector("div")).toBeNull()
+  expect(screen.getByText("hello")).toBe(container)
 
-  mode.write(2)
-  root.flush()
+  act(() => {
+    mode.write(2)
+  })
 
-  expect(container.querySelector("div")?.textContent).toBe("hello")
+  expect(screen.getByText("hello").textContent).toBe("hello")
 
-  mode.write(0)
-  root.flush()
+  act(() => {
+    mode.write(0)
+  })
 
   expect(container.textContent).toBe("")
-  expect(container.querySelector("div")).toBeNull()
+  expect(screen.queryByText("hello")).toBeNull()
 
-  root.unmount()
+  unmount()
 
   expect(container.childNodes).toHaveLength(0)
 })
 
 it("creates SVG descendants and HTML inside foreignObject", () => {
-  const container = document.createElement("main")
   const color = Signal("red")
 
   const App = () => (
-    <svg viewBox="0 0 10 10">
-      <circle cx={5} cy={5} r={4} fill={read(color)} />
-      <use {...{ "xlink:href": "#shape" }} />
+    <svg role="img" aria-label="Shapes" viewBox="0 0 10 10">
+      <circle aria-label="Circle" cx={5} cy={5} r={4} fill={read(color)} />
+      <use aria-label="Reference" {...{ "xlink:href": "#shape" }} />
       <foreignObject>
         <div>html</div>
       </foreignObject>
     </svg>
   )
 
-  const root = mount(<App />, container)
+  const { act, unmount } = render(<App />)
 
-  expect(container.querySelector("svg")?.namespaceURI).toBe("http://www.w3.org/2000/svg")
-  expect(container.querySelector("svg")?.getAttribute("viewBox")).toBe("0 0 10 10")
-  expect(container.querySelector("circle")?.namespaceURI).toBe("http://www.w3.org/2000/svg")
-  expect(container.querySelector("circle")?.getAttribute("fill")).toBe("red")
-  expect(
-    container.querySelector("use")?.getAttributeNS("http://www.w3.org/1999/xlink", "href"),
-  ).toBe("#shape")
-  expect(container.querySelector("foreignObject div")?.namespaceURI).toBe(
-    "http://www.w3.org/1999/xhtml",
+  expect(screen.getByRole("img", { name: "Shapes" }).namespaceURI).toBe(
+    "http://www.w3.org/2000/svg",
   )
+  expect(screen.getByRole("img", { name: "Shapes" }).getAttribute("viewBox")).toBe("0 0 10 10")
+  expect(screen.getByLabelText("Circle").namespaceURI).toBe("http://www.w3.org/2000/svg")
+  expect(screen.getByLabelText("Circle").getAttribute("fill")).toBe("red")
+  expect(
+    screen.getByLabelText("Reference").getAttributeNS("http://www.w3.org/1999/xlink", "href"),
+  ).toBe("#shape")
+  expect(screen.getByText("html").namespaceURI).toBe("http://www.w3.org/1999/xhtml")
 
-  color.write("blue")
-  root.flush()
+  act(() => {
+    color.write("blue")
+  })
 
-  expect(container.querySelector("circle")?.getAttribute("fill")).toBe("blue")
+  expect(screen.getByLabelText("Circle").getAttribute("fill")).toBe("blue")
 
-  root.unmount()
+  unmount()
 })
 
-it("disconnects native listeners and clears refs on unmount", ({ monitor }) => {
+it("disconnects native listeners and clears refs on unmount", async ({ monitor }) => {
   const log: Array<string> = []
 
-  const container = document.createElement("main")
+  const user = userEvent.setup()
   const ref = Signal<HTMLButtonElement | null>(null)
 
-  const root = mount(
+  const { container, unmount } = render(
     <button type="button" ref={ref} onClick={() => log.push("click")}>
       click
     </button>,
-    container,
   )
   const element = ref.read(monitor)
 
   expect(container.textContent).toBe("click")
-  expect(element).toBe(container.querySelector("button"))
+  expect(element).toBe(screen.getByRole("button", { name: "click" }))
   expect(log).toStrictEqual([])
 
-  element?.click()
+  await user.click(element!)
 
   expect(log).toStrictEqual(["click"])
 
-  root.unmount()
-  element?.click()
+  unmount()
+  fireEvent.click(element!)
 
   expect(container.childNodes).toHaveLength(0)
   expect(ref.read(monitor)).toBeNull()
@@ -1080,8 +1146,6 @@ it("disconnects native listeners and clears refs on unmount", ({ monitor }) => {
 
 it("does nothing when unmounted twice", () => {
   const log: Array<string> = []
-
-  const container = document.createElement("main")
 
   const App = () => {
     useEffect(() => {
@@ -1095,17 +1159,17 @@ it("does nothing when unmounted twice", () => {
     return <div>hello</div>
   }
 
-  const root = mount(<App />, container)
+  const { container, unmount } = render(<App />)
 
   expect(container.textContent).toBe("hello")
   expect(log).toStrictEqual(["start"])
 
-  root.unmount()
+  unmount()
 
   expect(container.childNodes).toHaveLength(0)
   expect(log).toStrictEqual(["start", "stop"])
 
-  root.unmount()
+  unmount()
 
   expect(container.childNodes).toHaveLength(0)
   expect(log).toStrictEqual(["start", "stop"])
@@ -1114,7 +1178,6 @@ it("does nothing when unmounted twice", () => {
 it("unmounts an existing root before mounting another in the same container", () => {
   const log: Array<string> = []
 
-  const container = document.createElement("main")
   const count = Signal(0)
 
   const App = ({ label }: { label: string }) => {
@@ -1133,23 +1196,26 @@ it("unmounts an existing root before mounting another in the same container", ()
     )
   }
 
-  const first = mount(<App label="first" />, container)
+  const first = render(<App label="first" />)
+  const { container } = first
 
   expect(container.textContent).toBe("first:0")
   expect(log).toStrictEqual(["start:first"])
 
   count.write(1)
 
-  const second = mount(<App label="second" />, container)
+  const second = render(<App label="second" />, { container })
 
   expect(container.textContent).toBe("second:1")
-  expect(first.tree()).toBeNull()
+  expect(snapshot(first.root)).toBeNull()
   expect(log).toStrictEqual(["start:first", "stop:first", "start:second"])
 
-  first.flush()
-  first.unmount()
-  count.write(2)
-  second.flush()
+  first.act(() => {
+    first.unmount()
+  })
+  second.act(() => {
+    count.write(2)
+  })
 
   expect(container.textContent).toBe("second:2")
   expect(log).toStrictEqual(["start:first", "stop:first", "start:second"])
@@ -1199,11 +1265,11 @@ it("cleans up partial mounts when a later sibling fails to render", async ({ mon
   expect(container.childNodes).toHaveLength(0)
   expect(log).toStrictEqual(["render"])
 
-  const healthy = mount(<div>healthy</div>, container)
+  const { unmount } = render(<div>healthy</div>, { container })
 
   expect(container.textContent).toBe("healthy")
 
-  healthy.unmount()
+  unmount()
 })
 
 it("cleans up the mounted DOM if an initial effect throws", async ({ monitor }) => {
@@ -1246,15 +1312,17 @@ it("keeps a mounted fragment reactive after it is inserted into an element", () 
 
   expect(fragment.textContent).toBe("")
 
-  container.append(fragment)
-  active.write(true)
-  root.flush()
+  act(root, () => {
+    container.append(fragment)
+    active.write(true)
+  })
 
   expect(container.textContent).toBe("visible")
   expect(fragment.childNodes).toHaveLength(0)
 
-  active.write(false)
-  root.flush()
+  act(root, () => {
+    active.write(false)
+  })
 
   expect(container.textContent).toBe("")
 
@@ -1263,10 +1331,12 @@ it("keeps a mounted fragment reactive after it is inserted into an element", () 
   expect(container.childNodes).toHaveLength(0)
 })
 
-it("passes native input events and keeps uncontrolled values through renders", ({ monitor }) => {
+it("passes native input events and keeps uncontrolled values through renders", async ({
+  monitor,
+}) => {
   const log: Array<string> = []
 
-  const container = document.createElement("main")
+  const user = userEvent.setup()
   const tick = Signal(0)
   const value = Signal("")
 
@@ -1275,39 +1345,38 @@ it("passes native input events and keeps uncontrolled values through renders", (
 
     return (
       <input
+        aria-label="Message"
         onInput={function (this: HTMLInputElement, event: Event) {
           expect(event.currentTarget).toBe(this)
 
-          const input = container.querySelector("input")
-
-          log.push(input?.value ?? "")
-          value.write(input?.value ?? "")
+          log.push(this.value)
+          value.write(this.value)
         }}
       />
     )
   }
 
-  const root = mount(<App />, container)
+  const { act, unmount } = render(<App />)
 
-  expect(container.querySelector("input")?.value).toBe("")
+  expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Message" }).value).toBe("")
   expect(value.read(monitor)).toBe("")
   expect(log).toStrictEqual([])
 
-  const input = container.querySelector("input")!
+  const input = screen.getByRole<HTMLInputElement>("textbox", { name: "Message" })
 
   expect(input).toBeInstanceOf(HTMLInputElement)
 
-  input.value = "hello"
-  input.dispatchEvent(new Event("input", { bubbles: true }))
-  tick.write(1)
-  root.flush()
+  await user.type(input, "hello")
+  act(() => {
+    tick.write(1)
+  })
 
-  expect(container.querySelector("input")).toBe(input)
+  expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Message" })).toBe(input)
   expect(input.value).toBe("hello")
   expect(value.read(monitor)).toBe("hello")
-  expect(log).toStrictEqual(["hello"])
+  expect(log).toStrictEqual(["h", "he", "hel", "hell", "hello"])
 
-  root.unmount()
+  unmount()
 })
 
 it("waits for pending sibling renders before starting a newly active effect", () => {
@@ -1336,19 +1405,20 @@ it("waits for pending sibling renders before starting a newly active effect", ()
     </div>
   )
 
-  const root = mount(<App />, container)
+  const { act, unmount } = render(<App />, { container })
 
   expect(container.textContent).toBe("closedold")
   expect(log).toStrictEqual([])
 
-  active.write(true)
-  label.write("new")
-  root.flush()
+  act(() => {
+    active.write(true)
+    label.write("new")
+  })
 
   expect(container.textContent).toBe("opennew")
   expect(log).toStrictEqual(["opennew"])
 
-  root.unmount()
+  unmount()
 })
 
 it("connects custom elements with their properties and children already populated", ({
@@ -1368,11 +1438,11 @@ it("connects custom elements with their properties and children already populate
   customElements.define("signal-dom-probe", Probe)
   document.body.append(container)
 
-  const root = mount(
+  const { unmount } = render(
     <signal-dom-probe ref={ref} data-ready="yes">
       child
     </signal-dom-probe>,
-    container,
+    { container },
   )
 
   expect(container.textContent).toBe("child")
@@ -1380,7 +1450,7 @@ it("connects custom elements with their properties and children already populate
   expect(ref.read(monitor)?.isConnected).toBe(true)
   expect(log).toStrictEqual(["yes:child"])
 
-  root.unmount()
+  unmount()
   container.remove()
 
   expect(ref.read(monitor)).toBeNull()
@@ -1389,26 +1459,24 @@ it("connects custom elements with their properties and children already populate
 it("uses pointer capture event names without confusing them with the capture phase", () => {
   const log: Array<string> = []
 
-  const container = document.createElement("main")
-
-  const root = mount(
-    <div
+  const { container, unmount } = render(
+    <section
+      aria-label="Pointer target"
       onGotPointerCapture={() => log.push("got")}
       onLostPointerCapture={() => log.push("lost")}
       onGotPointerCaptureCapture={() => log.push("capture")}
     />,
-    container,
   )
 
   expect(container.textContent).toBe("")
   expect(log).toStrictEqual([])
 
-  const element = container.querySelector("div")
+  const element = screen.getByRole("region", { name: "Pointer target" })
 
-  element?.dispatchEvent(new Event("gotpointercapture"))
-  element?.dispatchEvent(new Event("lostpointercapture"))
+  fireEvent.gotPointerCapture(element)
+  fireEvent.lostPointerCapture(element)
 
   expect(log).toStrictEqual(["capture", "got", "lost"])
 
-  root.unmount()
+  unmount()
 })

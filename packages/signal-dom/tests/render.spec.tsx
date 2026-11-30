@@ -1,5 +1,5 @@
 import { Signal, untracked } from "@owanturist/signal"
-import { mount, read } from "@owanturist/signal-dom"
+import { act, mount, read, snapshot } from "@owanturist/signal-dom"
 
 import { text } from "./helpers"
 
@@ -16,7 +16,7 @@ it("renders host nodes and text, skipping null and booleans", () => {
 
   const root = mount(<App />)
 
-  expect(root.tree()).toStrictEqual({
+  expect(snapshot(root)).toStrictEqual({
     tag: "div",
     props: { id: "app" },
     children: ["hello ", { tag: "span", props: {}, children: ["world"] }, "1"],
@@ -38,11 +38,12 @@ it("re-renders when a signal it reads changes", () => {
   expect(text(root)).toBe("0")
   expect(onRender).toHaveBeenCalledOnce()
 
-  count.write(1)
-  // the render waits for a microtask, or for an explicit flush
-  expect(text(root)).toBe("0")
+  act(root, () => {
+    count.write(1)
+    // Rendering waits until the action finishes.
+    expect(text(root)).toBe("0")
+  })
 
-  root.flush()
   expect(text(root)).toBe("1")
   expect(onRender).toHaveBeenCalledTimes(2)
 })
@@ -83,10 +84,11 @@ it("renders once for several writes", () => {
   expect(text(root)).toBe("00")
   expect(onRender).toHaveBeenCalledOnce()
 
-  first.write(1)
-  second.write(2)
-  first.write(3)
-  root.flush()
+  act(root, () => {
+    first.write(1)
+    second.write(2)
+    first.write(3)
+  })
 
   expect(text(root)).toBe("32")
   expect(onRender).toHaveBeenCalledTimes(2)
@@ -107,8 +109,9 @@ it("does not re-render for a signal it did not read", () => {
 
   expect(onRender).toHaveBeenCalledOnce()
 
-  unrelated.write(1)
-  root.flush()
+  act(root, () => {
+    unrelated.write(1)
+  })
 
   expect(onRender).toHaveBeenCalledOnce()
 })
@@ -135,14 +138,16 @@ it("does not re-render for an untracked signal read during render", () => {
   expect(text(root)).toBe("00")
   expect(log).toStrictEqual(["render"])
 
-  unrelated.write(1)
-  root.flush()
+  act(root, () => {
+    unrelated.write(1)
+  })
 
   expect(text(root)).toBe("00")
   expect(log).toStrictEqual(["render"])
 
-  tracked.write(1)
-  root.flush()
+  act(root, () => {
+    tracked.write(1)
+  })
 
   expect(text(root)).toBe("11")
   expect(log).toStrictEqual(["render", "render"])
@@ -167,22 +172,26 @@ it("tracks only the signals of the branch it rendered", () => {
   expect(text(root)).toBe("first")
   expect(onRender).toHaveBeenCalledOnce()
 
-  second.write("SECOND")
-  root.flush()
+  act(root, () => {
+    second.write("SECOND")
+  })
   expect(onRender).toHaveBeenCalledOnce()
 
-  isFirst.write(false)
-  root.flush()
+  act(root, () => {
+    isFirst.write(false)
+  })
   expect(text(root)).toBe("SECOND")
   expect(onRender).toHaveBeenCalledTimes(2)
 
   // the first branch is no longer rendered, so its signal no longer matters
-  first.write("FIRST")
-  root.flush()
+  act(root, () => {
+    first.write("FIRST")
+  })
   expect(onRender).toHaveBeenCalledTimes(2)
 
-  second.write("again")
-  root.flush()
+  act(root, () => {
+    second.write("again")
+  })
   expect(text(root)).toBe("again")
   expect(onRender).toHaveBeenCalledTimes(3)
 })
@@ -204,7 +213,7 @@ it("settles writes made during a render after the render", () => {
 
   expect(text(root)).toBe("0")
 
-  root.flush()
+  act(root, () => undefined)
   expect(text(root)).toBe("3")
 })
 
@@ -223,10 +232,11 @@ it("stops re-rendering after unmount", () => {
   expect(text(root)).toBe("0")
   expect(onRender).toHaveBeenCalledOnce()
 
-  root.unmount()
-  count.write(1)
-  root.flush()
+  act(root, () => {
+    root.unmount()
+    count.write(1)
+  })
 
-  expect(root.tree()).toBeNull()
+  expect(snapshot(root)).toBeNull()
   expect(onRender).toHaveBeenCalledOnce()
 })

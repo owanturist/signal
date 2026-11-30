@@ -1,20 +1,9 @@
 import type { Container } from "./dom"
 import type { Child } from "./node"
 import { reconcile } from "./reconcile"
-import { type Rendered, type Snapshot, snapshot, unmount } from "./rendered"
+import { unmount } from "./rendered"
+import { ROOT_STATE, type Root } from "./root"
 import { Scheduler } from "./scheduler"
-
-interface Root {
-  /**
-   * A plain copy of what is rendered right now.
-   */
-  readonly tree: () => null | Snapshot
-  /**
-   * Settles only this root's pending renders and effect re-runs synchronously.
-   */
-  readonly flush: VoidFunction
-  readonly unmount: VoidFunction
-}
 
 const roots = new WeakMap<Container, Root>()
 
@@ -25,10 +14,8 @@ const roots = new WeakMap<Container, Root>()
  */
 function mount(node: Child, container?: Container): Root {
   const scheduler = new Scheduler()
-  let rendered: Rendered = null
   const root: Root = {
-    tree: () => snapshot(rendered),
-    flush: () => scheduler.flush(),
+    [ROOT_STATE]: { scheduler, rendered: null },
     unmount: () => {
       scheduler.dispose()
 
@@ -36,8 +23,8 @@ function mount(node: Child, container?: Container): Root {
         roots.delete(container)
       }
 
-      unmount(rendered)
-      rendered = null
+      unmount(root[ROOT_STATE].rendered)
+      root[ROOT_STATE].rendered = null
     },
   }
 
@@ -48,7 +35,7 @@ function mount(node: Child, container?: Container): Root {
   }
 
   try {
-    rendered = reconcile(
+    root[ROOT_STATE].rendered = reconcile(
       scheduler,
       null,
       null,
@@ -65,5 +52,4 @@ function mount(node: Child, container?: Container): Root {
   return root
 }
 
-export type { Root }
 export { mount }

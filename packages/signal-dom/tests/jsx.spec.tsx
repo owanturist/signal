@@ -1,5 +1,5 @@
 import { Signal } from "@owanturist/signal"
-import { Fragment, keyed, mount, read, useRef } from "@owanturist/signal-dom"
+import { Fragment, act, keyed, mount, read, snapshot, useRef } from "@owanturist/signal-dom"
 import { jsxDEV } from "@owanturist/signal-dom/jsx-dev-runtime"
 import { jsx, jsxs } from "@owanturist/signal-dom/jsx-runtime"
 
@@ -42,7 +42,7 @@ it.each(["explicit", "spread", "before spread", "after spread"] as const)(
 
     const root = mount(<App />)
 
-    expect(root.tree()).toStrictEqual({
+    expect(snapshot(root)).toStrictEqual({
       tag: "div",
       props: {},
       children: ["first", ":", "first"],
@@ -50,10 +50,11 @@ it.each(["explicit", "spread", "before spread", "after spread"] as const)(
     expect(log).toStrictEqual([first])
     expect(log[0]).toBe(first)
 
-    value.write(second)
-    root.flush()
+    act(root, () => {
+      value.write(second)
+    })
 
-    expect(root.tree()).toStrictEqual({
+    expect(snapshot(root)).toStrictEqual({
       tag: "div",
       props: {},
       children: ["second", ":", "first"],
@@ -81,7 +82,7 @@ it("keys JSX nodes without passing identity through component or host props", ()
 
   const root = mount(node)
 
-  expect(root.tree()).toStrictEqual({ tag: "span", props: {}, children: ["item"] })
+  expect(snapshot(root)).toStrictEqual({ tag: "span", props: {}, children: ["item"] })
   expect(log).toStrictEqual([{ label: "item" }])
 
   root.unmount()
@@ -119,7 +120,7 @@ it("supports the production and development JSX runtime entry points", () => {
     }),
   )
 
-  expect(root.tree()).toStrictEqual([
+  expect(snapshot(root)).toStrictEqual([
     { tag: "span", props: {}, children: ["one"] },
     { tag: "span", props: {}, children: ["two"] },
   ])
@@ -134,7 +135,7 @@ it("checks component props while allowing primitive and array component outputs"
 
   const root = mount(<Pair />)
 
-  expect(root.tree()).toStrictEqual(["1", "2"])
+  expect(snapshot(root)).toStrictEqual(["1", "2"])
 
   // @ts-expect-error component props remain checked
   const wrong = <Numeric value="one" />

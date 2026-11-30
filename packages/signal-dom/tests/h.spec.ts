@@ -1,5 +1,5 @@
 import { Signal } from "@owanturist/signal"
-import { h, keyed, mount, read, useRef } from "@owanturist/signal-dom"
+import { act, h, keyed, mount, read, snapshot, useRef } from "@owanturist/signal-dom"
 
 it("creates component nodes from functions without calling them", () => {
   const log: Array<string> = []
@@ -22,17 +22,18 @@ it("creates component nodes from functions without calling them", () => {
 
   const root = mount(node)
 
-  expect(root.tree()).toStrictEqual({
+  expect(snapshot(root)).toStrictEqual({
     tag: "span",
     props: {},
     children: ["hello ", "first", "!"],
   })
   expect(log).toStrictEqual(["render"])
 
-  label.write("second")
-  root.flush()
+  act(root, () => {
+    label.write("second")
+  })
 
-  expect(root.tree()).toStrictEqual({
+  expect(snapshot(root)).toStrictEqual({
     tag: "span",
     props: {},
     children: ["hello ", "second", "!"],
@@ -53,7 +54,7 @@ it("passes explicit children through component props", () => {
 
   const root = mount(h(App, { children: "previous" }, "next"))
 
-  expect(root.tree()).toBe("next")
+  expect(snapshot(root)).toBe("next")
   expect(log).toStrictEqual(["next"])
 
   root.unmount()
@@ -64,7 +65,7 @@ it("extracts host children from props when the node is keyed", () => {
 
   const root = mount(node)
 
-  expect(root.tree()).toStrictEqual({
+  expect(snapshot(root)).toStrictEqual({
     tag: "label",
     props: { for: "name" },
     children: ["Name"],
