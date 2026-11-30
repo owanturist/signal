@@ -9,6 +9,10 @@ function textOf(snapshot: null | Snapshot): string {
     return snapshot
   }
 
+  if (!("children" in snapshot)) {
+    return snapshot.map(textOf).join("")
+  }
+
   return snapshot.children.map(textOf).join("")
 }
 
@@ -21,6 +25,18 @@ function text(root: Root): string {
 
 function findByText(snapshot: null | Snapshot, label: string): undefined | HostSnapshot {
   if (snapshot === null || typeof snapshot === "string") {
+    return undefined
+  }
+
+  if (!("children" in snapshot)) {
+    for (const child of snapshot) {
+      const found = findByText(child, label)
+
+      if (found !== undefined) {
+        return found
+      }
+    }
+
     return undefined
   }
 

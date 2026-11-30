@@ -2,11 +2,11 @@
 
 A private DOM rendering runtime built on [`@owanturist/signal`](../signal). Components re-render when their signals change, and hooks can be called in branches, after early returns, and in loops.
 
-The prototype renders browser DOM or plain snapshots. A build transform supplies hook identities; JSX is planned.
+The prototype renders browser DOM or plain snapshots. JSX creates virtual nodes, and a build transform supplies hook identities.
 
-## Hook identities
+## Setup
 
-Enable automatic identities in Vite (and Vitest):
+Enable automatic hook identities in Vite (and Vitest):
 
 ```ts
 import { signalDomHooks } from "@owanturist/signal-dom/vite"
@@ -16,18 +16,28 @@ export default {
 }
 ```
 
+Configure TypeScript's automatic JSX runtime:
+
+```json
+{
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "jsxImportSource": "@owanturist/signal-dom"
+  }
+}
+```
+
+Vite reads this configuration when compiling `.tsx` files.
+
 Import built-in hooks directly from `@owanturist/signal-dom`; named aliases and namespace imports work. The compiler supplies identities and scopes calls to custom helpers named `use*`, including imported helpers. Compile both helper definitions and their callers. Helper scopes don't key returned nodes; loops still need `keyed(itemId, fn)`.
 
 Hooks require the compiler; explicit identities are not supported. Development ids include the project-relative file and source location; production ids use a short module hash and call-site number. Compiler errors retain source locations in both modes. Vite selects the format automatically and accepts `include` and `exclude` filters; other tools can use `transformHooks` from `@owanturist/signal-dom/compiler` with `production: true` for compact ids. Optional helper calls and helper calls through `super` currently produce compiler errors.
 
 ## Current API
 
-```ts
+```tsx
 import { Signal } from "@owanturist/signal"
 import {
-  button,
-  component,
-  div,
   keyed,
   mount,
   read,
@@ -35,7 +45,7 @@ import {
   useRef,
 } from "@owanturist/signal-dom"
 
-const Counter = component((label: string) => {
+const Counter = ({ label }: { label: string }) => {
   const count = useRef(() => Signal(0))
   const running = useRef(() => Signal(false))
 
@@ -47,43 +57,51 @@ const Counter = component((label: string) => {
     }, [])
   }
 
-  return button(
-    {
-      onClick: () => running.write((value) => !value),
-      "aria-pressed": running,
-    },
-    [label, ": ", read(count)],
+  return (
+    <button
+      type="button"
+      onClick={() => running.write((value) => !value)}
+      aria-pressed={running}
+    >
+      {label}: {read(count)}
+    </button>
   )
-})
+}
 
-const App = component(() => {
+const App = () => {
   const labels = useRef(() => Signal(["first", "second"]))
 
-  return div({}, [
-    button(
-      { onClick: () => labels.write((values) => [...values].reverse()) },
-      ["reverse"],
-    ),
-    ...read(labels).map((label) => keyed(label, () => Counter(label))),
-  ])
-})
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={() => labels.write((values) => [...values].reverse())}
+      >
+        reverse
+      </button>
+      {read(labels).map((label) => keyed(label, () => <Counter label={label} />))}
+    </div>
+  )
+}
 
-const root = mount(App(), document.body)
+const root = mount(<App />, document.body)
 
 root.tree() // current output as a plain snapshot
-root.flush() // settle this root's pending renders and effects
+root.flush() // settle this root's pending renders, bindings, and effects
 root.unmount()
 ```
 
 Click a counter to start or pause it. The conditional effect starts its timer and cleans it up when paused or unmounted. `keyed` preserves each counter's state and active effect when the list reverses.
 
-Define components once. Calling the resulting function creates a node; its render function runs only when that node is included in the rendered output. Creating a new component definition during render changes its identity and causes remounts.
+Define components once as ordinary functions receiving props. JSX or `h(Counter, { label: "count" })` creates a node; the renderer calls the function only when that node is included in the output. Creating a new component definition during render changes its identity and causes remounts.
+
+Children are passed through `props.children`. Fragments (`<>...</>`) and nested arrays group children without adding an HTML element. Use `keyed(id, fn)` to identify sibling nodes and scope hooks called inside its callback. A prop named `key` is an ordinary prop and does not assign node identity.
 
 `mount(node, container)` owns the container's children, replacing existing content and unmounting any previous root there. Elements, shadow roots, and document fragments are supported. Omitting the container renders snapshots without accessing the DOM. `root.unmount()` removes rendered nodes, listeners, and refs.
 
 Props use DOM properties and attributes, including `class`/`className`, `for`/`htmlFor`, and `data-*`/`aria-*`. `onClick`, `onInput`, and other `on*` handlers receive native events; a `Capture` suffix enables capture. Updating a handler keeps its DOM listener attached and replaces only the callback. Controlled `value`, `checked`, and `selected` are restored on each render.
 
-DOM attributes and properties also accept readable signals directly, such as `{ value: name }` or `"aria-pressed": running` above. Signal changes update only the bound DOM prop, without re-rendering the component, through the owning root's queue before effects run. Replacing or removing a binding, or unmounting its element, disconnects its subscription. Bindings are one-way; use event handlers to write user edits back. Component props receive signals unchanged, and `ref` and event handlers keep their own meaning.
+DOM attributes and properties also accept readable signals directly, such as `<input value={name} />` or `aria-pressed={running}` above. Signal changes update only the bound DOM prop, without re-rendering the component, through the owning root's queue before effects run. Replacing or removing a binding, or unmounting its element, disconnects its subscription. Bindings are one-way; use event handlers to write user edits back. Component props receive signals unchanged, and `ref` and event handlers keep their own meaning.
 
 `style` accepts CSS text or an object. Numeric lengths use `px`; unitless properties and CSS custom properties retain raw numbers. `ref` accepts a writable signal, which receives the element before effects run and `null` when detached. SVG elements and HTML inside `foreignObject` use their respective namespaces.
 
@@ -111,12 +129,12 @@ The [tests](./tests) cover these contracts.
 
 ## Roadmap
 
-**JSX as the primary authoring API.** Keep the current function API for the prototype. Later, lead examples and documentation with JSX. Its runtime will create component nodes from plain render functions receiving props, so `component(render)` is no longer required. Node creation must remain separate from rendering, with the same hook lifetimes and root isolation.
-
 **Typed DOM props.** Add element-specific attribute and property definitions accepting `Bindable<T> = T | ReadableSignal<T>` so TypeScript checks signal value types.
+
+**Testing Library.** Convert DOM queries and user interactions in tests to `@testing-library/dom` and `@testing-library/user-event`, using the existing `mount()` API without a separate signal-dom testing package. Keep direct DOM assertions for renderer behavior such as node identity and listener registration.
 
 ## Open questions
 
 - Improve loop detection so large batches of independent updates do not hit a total-run cap.
-- Memoization, fragments, context, error boundaries, and interruptible renders.
+- Memoization, context, error boundaries, and interruptible renders.
 - Effect re-run ordering and tracking implicit signal conversions such as `String(signal)`.

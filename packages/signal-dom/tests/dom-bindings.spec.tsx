@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 
 import { type ReadableSignal, Signal } from "@owanturist/signal"
-import { button, component, div, h, mount, read, useEffect } from "@owanturist/signal-dom"
+import { mount, read, useEffect } from "@owanturist/signal-dom"
 
 it("updates signal attributes and reflected properties without rendering the component", () => {
   const log: Array<string> = []
@@ -12,19 +12,27 @@ it("updates signal attributes and reflected properties without rendering the com
   const disabled = Signal((monitor) => count.read(monitor) === 0)
   const hidden = Signal(false)
 
-  const App = component(() => {
+  const App = () => {
     log.push("render")
 
-    return button(
-      { title: label, class: label, disabled, "aria-hidden": hidden, "data-count": count },
-      ["click"],
+    return (
+      <button
+        type="button"
+        title={label}
+        class={label}
+        disabled={disabled}
+        aria-hidden={hidden}
+        data-count={count}
+      >
+        click
+      </button>
     )
-  })
+  }
 
-  const root = mount(App(), container)
+  const root = mount(<App />, container)
 
   expect(container.querySelector("button")?.outerHTML).toBe(
-    '<button title="first" class="first" disabled="" aria-hidden="false" data-count="0">click</button>',
+    '<button type="button" title="first" class="first" disabled="" aria-hidden="false" data-count="0">click</button>',
   )
   expect(log).toStrictEqual(["render"])
 
@@ -37,7 +45,7 @@ it("updates signal attributes and reflected properties without rendering the com
 
   expect(container.querySelector("button")).toBe(element)
   expect(element?.outerHTML).toBe(
-    '<button title="second" class="second" aria-hidden="true" data-count="2">click</button>',
+    '<button type="button" title="second" class="second" aria-hidden="true" data-count="2">click</button>',
   )
   expect(element?.disabled).toBe(false)
   expect(log).toStrictEqual(["render"])
@@ -58,7 +66,7 @@ it("batches custom readable bindings into the root's microtask", async () => {
     },
   }
 
-  const root = mount(div({ title }, []), container)
+  const root = mount(<div title={title} />, container)
 
   expect(container.querySelector("div")?.title).toBe("first")
   expect(log).toStrictEqual(["read"])
@@ -100,9 +108,9 @@ it("replaces bindings before processing pending writes from the previous signal"
     },
   }
 
-  const App = component(() => div({ title: read(active) ? firstTitle : secondTitle }, []))
+  const App = () => <div title={read(active) ? firstTitle : secondTitle} />
 
-  const root = mount(App(), container)
+  const root = mount(<App />, container)
 
   expect(container.querySelector("div")?.title).toBe("first")
   expect(log).toStrictEqual(["first"])
@@ -137,15 +145,17 @@ it("switches between signals, plain values, and removed props", () => {
   const mode = Signal<"signal" | "plain" | "removed">("signal")
   const title = Signal("bound")
 
-  const App = component(() => {
+  const App = () => {
     const current = read(mode)
 
     log.push(current)
 
-    return div(current === "removed" ? {} : { title: current === "signal" ? title : "plain" }, [])
-  })
+    return (
+      <div {...(current === "removed" ? {} : { title: current === "signal" ? title : "plain" })} />
+    )
+  }
 
-  const root = mount(App(), container)
+  const root = mount(<App />, container)
 
   expect(container.querySelector("div")?.title).toBe("bound")
   expect(log).toStrictEqual(["signal"])
@@ -190,7 +200,7 @@ it("settles bound properties before running effects", () => {
   const container = document.createElement("main")
   const title = Signal("first")
 
-  const App = component(() => {
+  const App = () => {
     log.push("render")
 
     useEffect(() => {
@@ -198,10 +208,10 @@ it("settles bound properties before running effects", () => {
       log.push(container.querySelector("div")?.title ?? "")
     }, [])
 
-    return div({ title }, [])
-  })
+    return <div title={title} />
+  }
 
-  const root = mount(App(), container)
+  const root = mount(<App />, container)
 
   expect(container.querySelector("div")?.title).toBe("first")
   expect(log).toStrictEqual(["render", "first"])
@@ -229,9 +239,9 @@ it("disposes pending bindings when their element leaves a branch", () => {
     },
   }
 
-  const App = component(() => (read(active) ? div({ title }, []) : null))
+  const App = () => (read(active) ? <div title={title} /> : null)
 
-  const root = mount(App(), container)
+  const root = mount(<App />, container)
 
   expect(container.querySelector("div")?.title).toBe("first")
   expect(log).toStrictEqual(["read"])
@@ -275,7 +285,7 @@ it("disconnects pending bindings on unmount", async () => {
     },
   }
 
-  const root = mount(div({ title }, []), container)
+  const root = mount(<div title={title} />, container)
 
   expect(container.querySelector("div")?.title).toBe("first")
   expect(log).toStrictEqual(["read"])
@@ -298,8 +308,8 @@ it("flushes signal bindings independently in separate roots", () => {
   const secondContainer = document.createElement("main")
   const title = Signal("first")
 
-  const first = mount(div({ title }, []), firstContainer)
-  const second = mount(div({ title }, []), secondContainer)
+  const first = mount(<div title={title} />, firstContainer)
+  const second = mount(<div title={title} />, secondContainer)
 
   expect(firstContainer.querySelector("div")?.title).toBe("first")
   expect(secondContainer.querySelector("div")?.title).toBe("first")
@@ -333,9 +343,9 @@ it("patches bound styles using their previously resolved values", () => {
     width: 10,
   })
 
-  const App = component(() => div({ style: read(bound) ? style : { height: 5 } }, []))
+  const App = () => <div style={read(bound) ? style : { height: 5 }} />
 
-  const root = mount(App(), container)
+  const root = mount(<App />, container)
 
   expect(container.querySelector("div")?.style.color).toBe("red")
   expect(container.querySelector("div")?.style.width).toBe("10px")
@@ -375,14 +385,19 @@ it("binds form controls one way and restores their values on render", ({ monitor
   const tick = Signal(0)
   const ref = Signal<HTMLInputElement | null>(null)
 
-  const App = component(() => {
+  const App = () => {
     read(tick)
     log.push("render")
 
-    return div({}, [h("input", { value, ref }), h("input", { type: "checkbox", checked })])
-  })
+    return (
+      <div>
+        <input value={value} ref={ref} />
+        <input type="checkbox" checked={checked} />
+      </div>
+    )
+  }
 
-  const root = mount(App(), container)
+  const root = mount(<App />, container)
   const [input, checkbox] = Array.from(container.querySelectorAll("input")) as [
     HTMLInputElement,
     HTMLInputElement,
@@ -429,10 +444,10 @@ it("applies bound select values after pending option updates", () => {
   const option = Signal("a")
 
   const root = mount(
-    h("select", { value }, [
-      h("option", { value: option }, ["choice"]),
-      h("option", { value: "other" }, ["other"]),
-    ]),
+    <select value={value}>
+      <option value={option}>choice</option>
+      <option value="other">other</option>
+    </select>,
     container,
   )
 
@@ -455,14 +470,14 @@ it("passes signals through component props unchanged", () => {
   const container = document.createElement("main")
   const value = Signal("first")
 
-  const Input = component((source: ReadableSignal<string>) => {
+  const Input = ({ source }: { source: ReadableSignal<string> }) => {
     expect(source).toBe(value)
     log.push("render")
 
-    return h("input", { value: source })
-  })
+    return <input value={source} />
+  }
 
-  const root = mount(Input(value), container)
+  const root = mount(<Input source={value} />, container)
 
   expect(container.querySelector("input")?.value).toBe("first")
   expect(log).toStrictEqual(["render"])
@@ -482,7 +497,10 @@ it("binds SVG attributes using their namespaces", () => {
   const href = Signal("#first")
 
   const root = mount(
-    h("svg", {}, [h("circle", { fill: color }), h("use", { "xlink:href": href })]),
+    <svg>
+      <circle fill={color} />
+      <use {...{ "xlink:href": href }} />
+    </svg>,
     container,
   )
 
@@ -501,4 +519,48 @@ it("binds SVG attributes using their namespaces", () => {
   ).toBe("#second")
 
   root.unmount()
+})
+
+it("writes input edits back to a bound signal without rendering the component", ({ monitor }) => {
+  const log: Array<string> = []
+
+  const container = document.createElement("main")
+  const value = Signal("first")
+
+  const App = () => {
+    log.push("render")
+
+    return (
+      <input
+        value={value}
+        onInput={(event: Event) => value.write((event.currentTarget as HTMLInputElement).value)}
+      />
+    )
+  }
+
+  const root = mount(<App />, container)
+
+  expect(container.querySelector("input")?.value).toBe("first")
+  expect(value.read(monitor)).toBe("first")
+  expect(log).toStrictEqual(["render"])
+
+  const input = container.querySelector("input")!
+
+  input.value = "edited"
+  input.dispatchEvent(new Event("input", { bubbles: true }))
+  root.flush()
+
+  expect(value.read(monitor)).toBe("edited")
+  expect(input.value).toBe("edited")
+  expect(log).toStrictEqual(["render"])
+
+  value.write("second")
+  root.flush()
+
+  expect(input.value).toBe("second")
+  expect(log).toStrictEqual(["render"])
+
+  root.unmount()
+
+  expect(container.childNodes).toHaveLength(0)
 })

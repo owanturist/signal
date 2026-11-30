@@ -1,7 +1,8 @@
 {
   "extends": "../../tsconfig.json",
   "compilerOptions": {
-    "allowImportingTsExtensions": true
+    "allowImportingTsExtensions": true,
+    "jsxImportSource": "@owanturist/signal-dom"
   },
   "include": ["compiler", "src", "tests", "./*.ts"]
 }

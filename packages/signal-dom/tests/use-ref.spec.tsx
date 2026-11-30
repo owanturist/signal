@@ -1,5 +1,5 @@
 import { type Monitor, Signal } from "@owanturist/signal"
-import { button, component, div, mount, read, useEffect, useRef } from "@owanturist/signal-dom"
+import { mount, read, useEffect, useRef } from "@owanturist/signal-dom"
 
 import { click, text } from "./helpers"
 
@@ -7,22 +7,21 @@ it("keeps a lazily initialized value across re-renders", () => {
   const tick = Signal(0)
   const init = vi.fn(() => Signal(0))
 
-  const App = component(() => {
+  const App = () => {
     read(tick)
 
     const count = useRef(init)
 
     expectTypeOf(count).toEqualTypeOf<Signal<number>>()
 
-    return button(
-      {
-        onClick: () => count.write((value) => value + 1),
-      },
-      ["count:", read(count)],
+    return (
+      <button type="button" onClick={() => count.write((value) => value + 1)}>
+        count:{read(count)}
+      </button>
     )
-  })
+  }
 
-  const root = mount(App())
+  const root = mount(<App />)
 
   expect(text(root)).toBe("count:0")
   expect(init).toHaveBeenCalledOnce()
@@ -47,7 +46,7 @@ it("passes one untracked monitor to the initializer without subscribing the rend
   const onRender = vi.fn()
   const init = vi.fn((monitor: Monitor) => source.read(monitor))
 
-  const App = component(() => {
+  const App = () => {
     read(tick)
     onRender()
 
@@ -55,10 +54,10 @@ it("passes one untracked monitor to the initializer without subscribing the rend
 
     expectTypeOf(value).toEqualTypeOf<number>()
 
-    return div({}, [value])
-  })
+    return <div>{value}</div>
+  }
 
-  const root = mount(App())
+  const root = mount(<App />)
 
   expect(text(root)).toBe("1")
   expect(source.read(monitor)).toBe(1)
@@ -86,7 +85,7 @@ it("keeps initializer reads untracked and restores render tracking afterwards", 
   const source = Signal(1)
   const tick = Signal(0)
 
-  const App = component(() => {
+  const App = () => {
     const value = useRef(() => {
       expect(read((current) => current)).toBe(monitor)
       log.push(`init:${read(source)}`)
@@ -96,10 +95,10 @@ it("keeps initializer reads untracked and restores render tracking afterwards", 
 
     log.push(`render:${read(tick)}`)
 
-    return div({}, [value])
-  })
+    return <div>{value}</div>
+  }
 
-  const root = mount(App())
+  const root = mount(<App />)
 
   expect(text(root)).toBe("1")
   expect(log).toStrictEqual(["init:1", "render:0"])
@@ -119,42 +118,68 @@ it("keeps initializer reads untracked and restores render tracking afterwards", 
   root.unmount()
 })
 
-it("lives while its branch renders, even after an early return", () => {
-  const isOpen = Signal(false)
-  const init = vi.fn(() => Signal("draft"))
+it("retains refs before an early return and reinitializes refs after it", () => {
+  const log: Array<string> = []
 
-  const App = component(() => {
-    if (!read(isOpen)) {
-      return div({}, ["closed"])
+  const active = Signal(false)
+  const input = Signal("first")
+  const tick = Signal(0)
+
+  const App = () => {
+    read(tick)
+
+    const retained = useRef(() => {
+      log.push("retained")
+
+      return read(input)
+    })
+
+    if (!read(active)) {
+      return <div>{retained}</div>
     }
 
-    const draft = useRef(init)
+    const conditional = useRef(() => {
+      log.push("conditional")
 
-    return button({ onClick: () => draft.write("edited") }, [read(draft)])
-  })
+      return read(input)
+    })
 
-  const root = mount(App())
+    return (
+      <div>
+        {retained}:{conditional}
+      </div>
+    )
+  }
 
-  expect(text(root)).toBe("closed")
-  expect(init).not.toHaveBeenCalled()
+  const root = mount(<App />)
 
-  isOpen.write(true)
+  expect(text(root)).toBe("first")
+  expect(log).toStrictEqual(["retained"])
+
+  active.write(true)
   root.flush()
-  expect(text(root)).toBe("draft")
 
-  click(root, "draft")
-  root.flush()
-  expect(text(root)).toBe("edited")
+  expect(text(root)).toBe("first:first")
+  expect(log).toStrictEqual(["retained", "conditional"])
 
-  isOpen.write(false)
+  input.write("second")
+  tick.write(1)
   root.flush()
-  expect(text(root)).toBe("closed")
 
-  // entering the branch again starts fresh
-  isOpen.write(true)
+  expect(text(root)).toBe("first:first")
+  expect(log).toStrictEqual(["retained", "conditional"])
+
+  active.write(false)
   root.flush()
-  expect(text(root)).toBe("draft")
-  expect(init).toHaveBeenCalledTimes(2)
+
+  expect(text(root)).toBe("first")
+  expect(log).toStrictEqual(["retained", "conditional"])
+
+  active.write(true)
+  root.flush()
+
+  expect(text(root)).toBe("first:second")
+  expect(log).toStrictEqual(["retained", "conditional", "conditional"])
 
   root.unmount()
 })
@@ -163,7 +188,7 @@ it("keeps an explicitly mutable object across re-renders", () => {
   const tick = Signal(0)
   const refs: Array<{ current: number }> = []
 
-  const App = component(() => {
+  const App = () => {
     read(tick)
 
     const ref = useRef({ current: 0 })
@@ -172,10 +197,10 @@ it("keeps an explicitly mutable object across re-renders", () => {
     ref.current += 1
     refs.push(ref)
 
-    return div({}, [ref.current])
-  })
+    return <div>{ref.current}</div>
+  }
 
-  const root = mount(App())
+  const root = mount(<App />)
 
   expect(text(root)).toBe("1")
   expect(refs).toHaveLength(1)
@@ -197,13 +222,13 @@ it.each([0, false, "", null, undefined, 42])(
     const input = Signal<unknown>(initial)
     const values: Array<unknown> = []
 
-    const App = component(() => {
+    const App = () => {
       values.push(useRef(read(input)))
 
       return null
-    })
+    }
 
-    const root = mount(App())
+    const root = mount(<App />)
 
     expect(values).toStrictEqual([initial])
 
@@ -219,14 +244,14 @@ it("does not call an initializer again when its saved value is undefined", () =>
   const tick = Signal(0)
   const init = vi.fn(() => undefined)
 
-  const App = component(() => {
+  const App = () => {
     read(tick)
     expect(useRef(init)).toBeUndefined()
 
     return null
-  })
+  }
 
-  const root = mount(App())
+  const root = mount(<App />)
 
   expect(init).toHaveBeenCalledOnce()
 
@@ -244,7 +269,7 @@ it("retains a function returned by an initializer without calling the saved func
   const callback = vi.fn((value: number) => value + 1)
   const init = vi.fn(() => callback)
 
-  const App = component(() => {
+  const App = () => {
     read(tick)
 
     const saved = useRef(init)
@@ -253,9 +278,9 @@ it("retains a function returned by an initializer without calling the saved func
     log.push(saved)
 
     return null
-  })
+  }
 
-  const root = mount(App())
+  const root = mount(<App />)
 
   expect(log).toStrictEqual([callback])
   expect(init).toHaveBeenCalledOnce()
@@ -276,7 +301,7 @@ it("starts fresh when a branch switches between refs and effects", () => {
   const isEffect = Signal(false)
   const input = Signal("first")
 
-  const App = component(() => {
+  const App = () => {
     if (read(isEffect)) {
       useEffect(() => {
         log.push("start")
@@ -286,7 +311,7 @@ it("starts fresh when a branch switches between refs and effects", () => {
         }
       }, [])
 
-      return div({}, ["effect"])
+      return <div>effect</div>
     }
 
     const current = read(input)
@@ -296,10 +321,10 @@ it("starts fresh when a branch switches between refs and effects", () => {
       return current
     })
 
-    return div({}, [value])
-  })
+    return <div>{value}</div>
+  }
 
-  const root = mount(App())
+  const root = mount(<App />)
 
   expect(text(root)).toBe("first")
   expect(log).toStrictEqual(["init:first"])

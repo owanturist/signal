@@ -1,5 +1,5 @@
 import { type Monitor, Signal } from "@owanturist/signal"
-import { button, component, div, mount, read } from "@owanturist/signal-dom"
+import { mount, read } from "@owanturist/signal-dom"
 
 import { click, text } from "./helpers"
 
@@ -38,7 +38,7 @@ it("tracks custom readers and multiple signals during render", ({ monitor }) => 
     read: (monitor: Monitor) => first.read(monitor) + second.read(monitor),
   }
 
-  const App = component(() => {
+  const App = () => {
     const value = read((current) => {
       expect(current).not.toBe(monitor)
 
@@ -47,10 +47,10 @@ it("tracks custom readers and multiple signals during render", ({ monitor }) => 
 
     log.push(value)
 
-    return div({}, [value])
-  })
+    return <div>{value}</div>
+  }
 
-  const root = mount(App())
+  const root = mount(<App />)
 
   expect(text(root)).toBe("3")
   expect(log).toStrictEqual([3])
@@ -75,21 +75,23 @@ it("reads in event handlers without subscribing the component", ({ monitor }) =>
 
   const source = Signal(1)
 
-  const App = component(() => {
+  const App = () => {
     log.push("render")
 
-    return button(
-      {
-        onClick: () => {
+    return (
+      <button
+        type="button"
+        onClick={() => {
           expect(read((current) => current)).toBe(monitor)
           log.push(`click:${read(source)}`)
-        },
-      },
-      ["read"],
+        }}
+      >
+        read
+      </button>
     )
-  })
+  }
 
-  const root = mount(App())
+  const root = mount(<App />)
 
   expect(text(root)).toBe("read")
   expect(log).toStrictEqual(["render"])
@@ -116,7 +118,7 @@ it("leaves reads in promises created during render untracked", async ({ monitor 
   const source = Signal(1)
   const tick = Signal(0)
 
-  const App = component(() => {
+  const App = () => {
     log.push(`render:${read(tick)}`)
     Promise.resolve().then(() => {
       expect(read((current) => current)).toBe(monitor)
@@ -124,9 +126,9 @@ it("leaves reads in promises created during render untracked", async ({ monitor 
     })
 
     return null
-  })
+  }
 
-  const root = mount(App())
+  const root = mount(<App />)
 
   expect(log).toStrictEqual(["render:0"])
 
@@ -155,7 +157,7 @@ it("leaves reads in timers created during render untracked", ({ monitor }) => {
 
   const source = Signal(1)
 
-  const App = component(() => {
+  const App = () => {
     log.push("render")
     setTimeout(() => {
       expect(read((current) => current)).toBe(monitor)
@@ -163,9 +165,9 @@ it("leaves reads in timers created during render untracked", ({ monitor }) => {
     }, 0)
 
     return null
-  })
+  }
 
-  const root = mount(App())
+  const root = mount(<App />)
 
   expect(log).toStrictEqual(["render"])
 
@@ -185,12 +187,12 @@ it("leaves reads in timers created during render untracked", ({ monitor }) => {
 it("restores the untracked monitor when a render throws", ({ monitor }) => {
   const source = Signal(1)
 
-  const App = component(() => {
+  const App = () => {
     read(source)
     throw new Error("render failed")
-  })
+  }
 
-  expect(() => mount(App())).toThrow("render failed")
+  expect(() => mount(<App />)).toThrow("render failed")
   expect(read((current) => current)).toBe(monitor)
   expect(read(source)).toBe(1)
 })

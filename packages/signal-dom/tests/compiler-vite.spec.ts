@@ -1,7 +1,7 @@
 // biome-ignore lint/correctness/noNodejsModules: tests the Node.js build plugin against real source files
 import { fileURLToPath } from "node:url"
 import { Window } from "happy-dom"
-import { build, createServer, defaultClientConditions } from "vite"
+import { type Rolldown, build, createServer, defaultClientConditions } from "vite"
 
 import { signalDomHooks } from "../compiler/vite"
 
@@ -25,11 +25,33 @@ it("keeps readable identities in development", async ({ onTestFinished }) => {
   })
   onTestFinished(() => server.close())
 
-  const app = await server.transformRequest("/tests/fixtures/app.ts")
+  const app = await server.transformRequest("/tests/fixtures/app.tsx")
   const hooks = await server.transformRequest("/tests/fixtures/hooks.ts")
 
-  expect(app?.code).toContain("tests/fixtures/app.ts:")
+  expect(app?.code).toContain("tests/fixtures/app.tsx:")
+  expect(app?.code).toContain("/jsx-dev-runtime")
   expect(hooks?.code).toContain("tests/fixtures/hooks.ts:")
+
+  const compiled = await server.ssrLoadModule("/tests/fixtures/app.tsx")
+  const root = compiled.createApp()
+
+  expect(root.tree()).toStrictEqual({
+    tag: "button",
+    props: { type: "button", onClick: expect.any(Function), title: expect.any(Object) },
+    children: ["0", ":", "0"],
+  })
+
+  root.unmount()
+
+  const keyPropRoot = compiled.createKeyPropApp()
+
+  expect(keyPropRoot.tree()).toStrictEqual({
+    tag: "span",
+    props: {},
+    children: ["ordinary prop"],
+  })
+
+  keyPropRoot.unmount()
 })
 
 it("compiles a production bundle with compact identities and its runtime helpers", async ({
@@ -52,46 +74,61 @@ it("compiles a production bundle with compact identities and its runtime helpers
       write: false,
       minify: false,
       lib: {
-        entry: fileURLToPath(new URL("./fixtures/app.ts", import.meta.url)),
+        entry: fileURLToPath(new URL("./fixtures/app.tsx", import.meta.url)),
         formats: ["es"],
       },
     },
   })
 
-  const bundle = Array.isArray(result) ? result[0] : result
+  const bundle = (Array.isArray(result) ? result[0] : result) as Rolldown.RolldownOutput
 
-  if (!(bundle && "output" in bundle)) {
-    throw new Error("Expected one production bundle.")
-  }
+  expect(bundle).toHaveProperty("output")
 
   const chunk = bundle.output.find((output) => output.type === "chunk" && output.isEntry)
 
-  if (chunk?.type !== "chunk") {
-    throw new Error("Expected an entry chunk.")
-  }
+  expect(chunk).toMatchObject({ type: "chunk", isEntry: true })
 
-  expect(chunk.code).not.toContain("tests/fixtures/app.ts:")
-  expect(chunk.code).not.toContain("tests/fixtures/hooks.ts:")
-  expect(chunk.code).toMatch(COMPACT_ID)
-  expect(chunk.code).not.toContain("oxc-walker")
-  expect(chunk.code).not.toContain("magic-string")
+  const { code } = chunk as Rolldown.OutputChunk
 
-  const compiled = await import(`data:text/javascript,${encodeURIComponent(chunk.code)}`)
+  expect(code).not.toContain("tests/fixtures/app.tsx:")
+  expect(code).not.toContain("tests/fixtures/hooks.ts:")
+  expect(code).toMatch(COMPACT_ID)
+  expect(code).not.toContain("oxc-walker")
+  expect(code).not.toContain("magic-string")
+
+  const compiled = await import(`data:text/javascript,${encodeURIComponent(code)}`)
   const root = compiled.createApp()
 
   expect(root.tree()).toStrictEqual({
-    tag: "div",
-    props: {},
+    tag: "button",
+    props: { type: "button", onClick: expect.any(Function), title: expect.any(Object) },
     children: ["0", ":", "0"],
   })
 
   root.unmount()
+
+  const keyPropRoot = compiled.createKeyPropApp()
+
+  expect(keyPropRoot.tree()).toStrictEqual({
+    tag: "span",
+    props: {},
+    children: ["ordinary prop"],
+  })
+
+  keyPropRoot.unmount()
 
   const window = new Window()
   const container = window.document.createElement("main")
   const domRoot = compiled.createApp(container)
 
   expect(container.textContent).toBe("0:0")
+  expect(container.querySelector("button")?.title).toBe("0")
+
+  container.querySelector("button")?.click()
+  domRoot.flush()
+
+  expect(container.textContent).toBe("1:0")
+  expect(container.querySelector("button")?.title).toBe("1")
 
   domRoot.unmount()
 

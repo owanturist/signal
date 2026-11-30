@@ -1,24 +1,21 @@
 // @vitest-environment happy-dom
 
 import { Signal } from "@owanturist/signal"
-import {
-  button,
-  component,
-  div,
-  h,
-  keyed,
-  mount,
-  read,
-  span,
-  useEffect,
-  useRef,
-} from "@owanturist/signal-dom"
+import { h, keyed, mount, read, useEffect, useRef } from "@owanturist/signal-dom"
 
 it("renders elements and escaped text while retaining snapshots", () => {
   const container = document.createElement("main")
 
   const root = mount(
-    div({ id: "app" }, ["<hello>", span({}, ["world"]), null, false, true, undefined, 1]),
+    <div id="app">
+      {"<hello>"}
+      <span>world</span>
+      {null}
+      {false}
+      {true}
+      {undefined}
+      {1}
+    </div>,
     container,
   )
 
@@ -39,9 +36,9 @@ it("retains elements and text nodes across batched reactive updates", () => {
   const container = document.createElement("main")
   const count = Signal(0)
 
-  const App = component(() => div({ title: String(read(count)) }, ["count:", read(count)]))
+  const App = () => <div title={String(read(count))}>count:{read(count)}</div>
 
-  const root = mount(App(), container)
+  const root = mount(<App />, container)
 
   expect(container.textContent).toBe("count:0")
   expect(container.querySelector("div")?.title).toBe("0")
@@ -66,13 +63,93 @@ it("retains elements and text nodes across batched reactive updates", () => {
   root.unmount()
 })
 
+it.each([
+  { name: "no key", key: undefined },
+  { name: "the same key", key: "shared" },
+])("reuses an element across branches that return the same tag with $name", ({ key }) => {
+  const container = document.createElement("main")
+  const active = Signal(true)
+
+  const App = () => {
+    if (read(active)) {
+      return key === undefined ? <div>active</div> : keyed(key, () => <div>active</div>)
+    }
+
+    return key === undefined ? <div>inactive</div> : keyed(key, () => <div>inactive</div>)
+  }
+
+  const root = mount(<App />, container)
+
+  expect(container.textContent).toBe("active")
+
+  const element = container.querySelector("div")
+
+  expect(element).not.toBeNull()
+
+  active.write(false)
+  root.flush()
+
+  expect(container.textContent).toBe("inactive")
+  expect(container.querySelector("div")).toBe(element)
+
+  active.write(true)
+  root.flush()
+
+  expect(container.textContent).toBe("active")
+  expect(container.querySelector("div")).toBe(element)
+
+  root.unmount()
+})
+
+it("replaces an element across branches that return the same tag with different keys", () => {
+  const container = document.createElement("main")
+  const active = Signal(true)
+
+  const App = () => {
+    if (read(active)) {
+      return keyed("active", () => <div>active</div>)
+    }
+
+    return keyed("inactive", () => <div>inactive</div>)
+  }
+
+  const root = mount(<App />, container)
+
+  expect(container.textContent).toBe("active")
+
+  const first = container.querySelector("div")
+
+  expect(first).not.toBeNull()
+
+  active.write(false)
+  root.flush()
+
+  expect(container.textContent).toBe("inactive")
+
+  const second = container.querySelector("div")
+
+  expect(second).not.toBeNull()
+  expect(second).not.toBe(first)
+  expect(first?.parentNode).toBeNull()
+
+  active.write(true)
+  root.flush()
+
+  expect(container.textContent).toBe("active")
+  expect(container.querySelector("div")).not.toBe(first)
+  expect(container.querySelector("div")).not.toBe(second)
+  expect(second?.parentNode).toBeNull()
+
+  root.unmount()
+})
+
 it("updates the DOM automatically in a microtask", async () => {
   const container = document.createElement("main")
   const count = Signal(0)
 
-  const App = component(() => read(count))
+  const App = () => read(count)
 
-  const root = mount(App(), container)
+  const root = mount(<App />, container)
 
   expect(container.textContent).toBe("0")
 
@@ -91,24 +168,23 @@ it("moves keyed elements while preserving their state and native listeners", () 
   const container = document.createElement("main")
   const items = Signal(["a", "b"])
 
-  const App = component(() =>
-    div(
-      {},
-      read(items).map((item) =>
+  const App = () => (
+    <div>
+      {read(items).map((item) =>
         keyed(item, () => {
           const count = useRef(() => Signal(0))
 
-          return button({ onClick: () => count.write((value) => value + 1) }, [
-            item,
-            ":",
-            read(count),
-          ])
+          return (
+            <button type="button" onClick={() => count.write((value) => value + 1)}>
+              {item}:{read(count)}
+            </button>
+          )
         }),
-      ),
-    ),
+      )}
+    </div>
   )
 
-  const root = mount(App(), container)
+  const root = mount(<App />, container)
 
   expect(container.textContent).toBe("a:0b:0")
 
@@ -151,7 +227,7 @@ it("moves keyed component ranges and cleans up only removed components", () => {
   const container = document.createElement("main")
   const items = Signal(["a", "b"])
 
-  const Content = component((label: string) => {
+  const Content = ({ label }: { label: string }) => {
     useEffect(() => {
       log.push(`start:${label}`)
 
@@ -160,19 +236,14 @@ it("moves keyed component ranges and cleans up only removed components", () => {
       }
     }, [label])
 
-    return span({}, [label])
-  })
+    return <span>{label}</span>
+  }
 
-  const Row = component((label: string) => Content(label))
+  const Row = ({ label }: { label: string }) => <Content label={label} />
 
-  const App = component(() =>
-    div(
-      {},
-      read(items).map((item) => keyed(item, () => Row(item))),
-    ),
-  )
+  const App = () => <div>{read(items).map((item) => keyed(item, () => <Row label={item} />))}</div>
 
-  const root = mount(App(), container)
+  const root = mount(<App />, container)
 
   expect(container.textContent).toBe("ab")
   expect(log).toStrictEqual(["start:a", "start:b"])
@@ -203,20 +274,25 @@ it("keeps unkeyed component state and DOM nodes at their positions", () => {
   const container = document.createElement("main")
   const items = Signal(["a", "b"])
 
-  const Row = component((label: string) => {
+  const Row = ({ label }: { label: string }) => {
     const count = useRef(() => Signal(0))
 
-    return button({ onClick: () => count.write((value) => value + 1) }, [label, ":", read(count)])
-  })
+    return (
+      <button type="button" onClick={() => count.write((value) => value + 1)}>
+        {label}:{read(count)}
+      </button>
+    )
+  }
 
-  const App = component(() =>
-    div(
-      {},
-      read(items).map((item) => Row(item)),
-    ),
+  const App = () => (
+    <div>
+      {read(items).map((item) => (
+        <Row label={item} />
+      ))}
+    </div>
   )
 
-  const root = mount(App(), container)
+  const root = mount(<App />, container)
 
   expect(container.textContent).toBe("a:0b:0")
 
@@ -243,19 +319,25 @@ it("keeps an empty component's position when it appears without a parent render"
   const container = document.createElement("main")
   const mode = Signal(0)
 
-  const Middle = component(() => {
+  const Middle = () => {
     const value = read(mode)
 
-    return value === 0 ? null : value === 1 ? "middle" : span({}, ["middle"])
-  })
+    return value === 0 ? null : value === 1 ? "middle" : <span>middle</span>
+  }
 
-  const App = component(() => {
+  const App = () => {
     log.push("parent")
 
-    return div({}, ["before", Middle(), "after"])
-  })
+    return (
+      <div>
+        before
+        <Middle />
+        after
+      </div>
+    )
+  }
 
-  const root = mount(App(), container)
+  const root = mount(<App />, container)
 
   expect(container.textContent).toBe("beforeafter")
   expect(log).toStrictEqual(["parent"])
@@ -288,16 +370,11 @@ it("moves empty keyed components before they become visible", () => {
   const items = Signal(["a", "b"])
   const active = Signal(false)
 
-  const Row = component((label: string) => (read(active) ? span({}, [label]) : null))
+  const Row = ({ label }: { label: string }) => (read(active) ? <span>{label}</span> : null)
 
-  const App = component(() =>
-    div(
-      {},
-      read(items).map((item) => keyed(item, () => Row(item))),
-    ),
-  )
+  const App = () => <div>{read(items).map((item) => keyed(item, () => <Row label={item} />))}</div>
 
-  const root = mount(App(), container)
+  const root = mount(<App />, container)
 
   expect(container.textContent).toBe("")
 
@@ -319,9 +396,9 @@ it("replaces an element when its tag or key changes", () => {
   const tag = Signal("div")
   const identity = Signal("first")
 
-  const App = component(() => keyed(read(identity), () => h(read(tag), {}, ["content"])))
+  const App = () => keyed(read(identity), () => h(read(tag), {}, ["content"]))
 
-  const root = mount(App(), container)
+  const root = mount(<App />, container)
 
   expect(container.querySelector("div")?.textContent).toBe("content")
 
@@ -350,9 +427,10 @@ it("updates and removes attributes and reflected properties", () => {
   const container = document.createElement("main")
   const active = Signal(true)
 
-  const App = component(() =>
-    button(
-      read(active)
+  const App = () => (
+    <button
+      type="button"
+      {...(read(active)
         ? {
             id: "send",
             className: "primary",
@@ -361,15 +439,16 @@ it("updates and removes attributes and reflected properties", () => {
             "aria-hidden": false,
             "data-ready": true,
           }
-        : { class: "secondary", "aria-hidden": true, "data-ready": false },
-      ["send"],
-    ),
+        : { class: "secondary", "aria-hidden": true, "data-ready": false })}
+    >
+      send
+    </button>
   )
 
-  const root = mount(App(), container)
+  const root = mount(<App />, container)
 
   expect(container.querySelector("button")?.outerHTML).toBe(
-    '<button id="send" class="primary" title="send" disabled="" aria-hidden="false" data-ready="true">send</button>',
+    '<button type="button" id="send" class="primary" title="send" disabled="" aria-hidden="false" data-ready="true">send</button>',
   )
   expect(container.querySelector("button")?.disabled).toBe(true)
 
@@ -389,18 +468,20 @@ it("updates and removes attributes and reflected properties", () => {
   root.unmount()
 })
 
-it("uses htmlFor and keeps custom attributes on custom elements", () => {
+it("supports for and htmlFor while keeping custom attributes on custom elements", () => {
   const container = document.createElement("main")
 
   const root = mount(
-    div({}, [
-      h("label", { htmlFor: "name" }, ["name"]),
-      h("my-field", { "data-value": 0, ready: true }),
-    ]),
+    <div>
+      <label htmlFor="name">name</label>
+      <label for="native">native</label>
+      <my-field data-value={0} ready={true} />
+    </div>,
     container,
   )
 
   expect(container.querySelector("label")?.htmlFor).toBe("name")
+  expect(container.querySelectorAll("label")[1]?.htmlFor).toBe("native")
   expect(container.querySelector("my-field")?.getAttribute("data-value")).toBe("0")
   expect(container.querySelector("my-field")?.hasAttribute("ready")).toBe(true)
 
@@ -414,15 +495,19 @@ it("updates event callbacks without replacing native listeners", () => {
   const label = Signal<string | null>("first")
   const tick = Signal(0)
 
-  const App = component(() => {
+  const App = () => {
     read(tick)
 
     const current = read(label)
 
-    return button({ onClick: current === null ? undefined : () => log.push(current) }, ["click"])
-  })
+    return (
+      <button type="button" onClick={current === null ? undefined : () => log.push(current)}>
+        click
+      </button>
+    )
+  }
 
-  const root = mount(App(), container)
+  const root = mount(<App />, container)
 
   expect(container.textContent).toBe("click")
   expect(log).toStrictEqual([])
@@ -479,35 +564,43 @@ it("updates event callbacks without replacing native listeners", () => {
   expect(removeListener).toHaveBeenLastCalledWith("click", addListener.mock.calls[0]?.[1], false)
 })
 
-it("updates capture and bubbling callbacks independently while preserving native events", () => {
+it("updates capture and bubbling callbacks while preserving native event order and targets", () => {
   const log: Array<string> = []
 
   const container = document.createElement("main")
   const label = Signal("first")
 
-  const App = component(() => {
+  const App = () => {
     const current = read(label)
 
-    return div(
-      {
-        onClickCapture(this: HTMLDivElement, event: Event) {
+    return (
+      // biome-ignore lint/a11y/noNoninteractiveElementInteractions lint/a11y/useKeyWithClickEvents lint/a11y/noStaticElementInteractions: verifies native event propagation through a parent element.
+      <div
+        onClickCapture={function (this: HTMLDivElement, event: Event) {
           expect(event.currentTarget).toBe(this)
           expect(this).toBe(container.querySelector("div"))
           expect(event.target).toBe(container.querySelector("button"))
           log.push("capture", current)
-        },
-        onClick(this: HTMLDivElement, event: Event) {
+        }}
+        onClick={function (this: HTMLDivElement, event: Event) {
           expect(event.currentTarget).toBe(this)
           expect(this).toBe(container.querySelector("div"))
           expect(event.target).toBe(container.querySelector("button"))
           log.push("bubble", current)
-        },
-      },
-      [button({}, ["click"])],
+        }}
+      >
+        <button
+          type="button"
+          onClick={() => log.push("target")}
+          onDoubleClick={() => log.push("double")}
+        >
+          click
+        </button>
+      </div>
     )
-  })
+  }
 
-  const root = mount(App(), container)
+  const root = mount(<App />, container)
 
   expect(container.textContent).toBe("click")
   expect(log).toStrictEqual([])
@@ -518,7 +611,11 @@ it("updates capture and bubbling callbacks independently while preserving native
 
   container.querySelector("button")?.click()
 
-  expect(log).toStrictEqual(["capture", "first", "bubble", "first"])
+  expect(log).toStrictEqual(["capture", "first", "target", "bubble", "first"])
+
+  container.querySelector("button")?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }))
+
+  expect(log).toStrictEqual(["capture", "first", "target", "bubble", "first", "double"])
 
   label.write("second")
   root.flush()
@@ -527,10 +624,13 @@ it("updates capture and bubbling callbacks independently while preserving native
   expect(log).toStrictEqual([
     "capture",
     "first",
+    "target",
     "bubble",
     "first",
+    "double",
     "capture",
     "second",
+    "target",
     "bubble",
     "second",
   ])
@@ -544,36 +644,6 @@ it("updates capture and bubbling callbacks independently while preserving native
   expect(removeListener).toHaveBeenCalledWith("click", expect.any(Function), false)
 })
 
-it("supports native capture, bubbling, and double click events", () => {
-  const log: Array<string> = []
-
-  const container = document.createElement("main")
-
-  const root = mount(
-    div({ onClickCapture: () => log.push("capture"), onClick: () => log.push("bubble") }, [
-      button({ onClick: () => log.push("target"), onDoubleClick: () => log.push("double") }, [
-        "click",
-      ]),
-    ]),
-    container,
-  )
-
-  expect(container.textContent).toBe("click")
-  expect(log).toStrictEqual([])
-
-  const element = container.querySelector("button")
-
-  element?.click()
-
-  expect(log).toStrictEqual(["capture", "target", "bubble"])
-
-  element?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }))
-
-  expect(log).toStrictEqual(["capture", "target", "bubble", "double"])
-
-  root.unmount()
-})
-
 it("keeps event reads untracked even when an effect dispatches the event", ({ monitor }) => {
   const log: Array<number> = []
 
@@ -581,24 +651,26 @@ it("keeps event reads untracked even when an effect dispatches the event", ({ mo
   const source = Signal(0)
   const ref = Signal<HTMLButtonElement | null>(null)
 
-  const App = component(() => {
+  const App = () => {
     useEffect(() => {
       ref.read(monitor)?.click()
     }, [])
 
-    return button(
-      {
-        ref,
-        onClick: () => {
+    return (
+      <button
+        type="button"
+        ref={ref}
+        onClick={() => {
           expect(read((current) => current)).toBe(monitor)
           log.push(read(source))
-        },
-      },
-      ["click"],
+        }}
+      >
+        click
+      </button>
     )
-  })
+  }
 
-  const root = mount(App(), container)
+  const root = mount(<App />, container)
 
   expect(container.textContent).toBe("click")
   expect(log).toStrictEqual([0])
@@ -624,9 +696,9 @@ it("updates style objects, CSS text, custom properties, and removed styles", () 
     "--color": "blue",
   })
 
-  const App = component(() => div({ style: read(style) }))
+  const App = () => <div style={read(style)} />
 
-  const root = mount(App(), container)
+  const root = mount(<App />, container)
 
   expect(container.querySelector("div")?.style.width).toBe("20px")
   expect(container.querySelector("div")?.style.opacity).toBe("0.5")
@@ -665,16 +737,18 @@ it("restores controlled values and checked state even when the props did not cha
   const container = document.createElement("main")
   const tick = Signal(0)
 
-  const App = component(() => {
+  const App = () => {
     read(tick)
 
-    return div({}, [
-      h("input", { value: "hello" }),
-      h("input", { type: "checkbox", checked: true }),
-    ])
-  })
+    return (
+      <div>
+        <input value="hello" />
+        <input type="checkbox" checked={true} />
+      </div>
+    )
+  }
 
-  const root = mount(App(), container)
+  const root = mount(<App />, container)
 
   expect(container.querySelectorAll("input")[0]?.value).toBe("hello")
   expect(container.querySelectorAll("input")[1]?.checked).toBe(true)
@@ -700,14 +774,14 @@ it("applies select values after creating and updating option children", () => {
   const container = document.createElement("main")
   const value = Signal("b")
 
-  const App = component(() =>
-    h("select", { value: read(value) }, [
-      h("option", { value: "a" }, ["A"]),
-      h("option", { value: "b" }, ["B"]),
-    ]),
+  const App = () => (
+    <select value={read(value)}>
+      <option value="a">A</option>
+      <option value="b">B</option>
+    </select>
   )
 
-  const root = mount(App(), container)
+  const root = mount(<App />, container)
 
   expect(container.querySelector("select")?.value).toBe("b")
   expect(container.querySelectorAll("option")[0]?.selected).toBe(false)
@@ -731,17 +805,17 @@ it("publishes signal refs before effects and clears replaced and unmounted refs"
   const second = Signal<HTMLDivElement | null>(null)
   const selected = Signal(true)
 
-  const App = component(() => {
+  const App = () => {
     const ref = read(selected) ? first : second
 
     useEffect(() => {
       log.push(ref.read(monitor)?.textContent ?? "missing")
     }, [ref])
 
-    return div({ ref }, ["ready"])
-  })
+    return <div ref={ref}>ready</div>
+  }
 
-  const root = mount(App(), container)
+  const root = mount(<App />, container)
   const element = first.read(monitor)
 
   expect(container.textContent).toBe("ready")
@@ -768,27 +842,32 @@ it("runs child and parent effects after the entire DOM is connected", ({ monitor
   const container = document.createElement("main")
   const parentRef = Signal<HTMLDivElement | null>(null)
 
-  const Child = component(() => {
+  const Child = () => {
     useEffect(() => {
       const parent = parentRef.read(monitor)
 
       log.push(`${parent?.isConnected}:${parent?.textContent}`)
     }, [])
 
-    return span({}, ["child"])
-  })
+    return <span>child</span>
+  }
 
-  const App = component(() => {
+  const App = () => {
     useEffect(() => {
       log.push(container.textContent ?? "")
     }, [])
 
-    return div({ ref: parentRef }, [Child(), span({}, ["sibling"])])
-  })
+    return (
+      <div ref={parentRef}>
+        <Child />
+        <span>sibling</span>
+      </div>
+    )
+  }
 
   document.body.append(container)
 
-  const root = mount(App(), container)
+  const root = mount(<App />, container)
 
   expect(container.textContent).toBe("childsibling")
   expect(log).toStrictEqual(["true:childsibling", "childsibling"])
@@ -803,7 +882,7 @@ it("runs effect re-runs after DOM updates and cancels work on unmount", () => {
   const container = document.createElement("main")
   const count = Signal(0)
 
-  const App = component(() => {
+  const App = () => {
     const value = read(count)
 
     useEffect(() => {
@@ -814,10 +893,10 @@ it("runs effect re-runs after DOM updates and cancels work on unmount", () => {
       }
     }, [value])
 
-    return div({}, [value])
-  })
+    return <div>{value}</div>
+  }
 
-  const root = mount(App(), container)
+  const root = mount(<App />, container)
 
   expect(container.textContent).toBe("0")
   expect(log).toStrictEqual(["start:0:0"])
@@ -841,13 +920,13 @@ it("keeps DOM roots and their flush queues independent", () => {
   const secondContainer = document.createElement("main")
   const count = Signal(0)
 
-  const App = component(() => div({}, [read(count)]))
+  const App = () => <div>{read(count)}</div>
 
-  const first = mount(App(), firstContainer)
+  const first = mount(<App />, firstContainer)
 
   expect(firstContainer.textContent).toBe("0")
 
-  const second = mount(App(), secondContainer)
+  const second = mount(<App />, secondContainer)
 
   expect(secondContainer.textContent).toBe("0")
 
@@ -876,15 +955,15 @@ it("mounts into shadow roots, fragments, and elements from another document", ()
   const otherDocument = document.implementation.createHTMLDocument()
   const container = otherDocument.createElement("main")
 
-  const first = mount(div({}, ["shadow"]), shadow)
+  const first = mount(<div>shadow</div>, shadow)
 
   expect(shadow.textContent).toBe("shadow")
 
-  const second = mount(span({}, ["fragment"]), fragment)
+  const second = mount(<span>fragment</span>, fragment)
 
   expect(fragment.textContent).toBe("fragment")
 
-  const third = mount(div({}, ["other"]), container)
+  const third = mount(<div>other</div>, container)
 
   expect(container.textContent).toBe("other")
   expect(container.firstChild?.ownerDocument).toBe(otherDocument)
@@ -902,13 +981,11 @@ it("replaces existing container children and supports empty root output", () => 
   const container = document.createElement("main")
   const mode = Signal(0)
 
-  const App = component(() =>
-    read(mode) === 0 ? null : read(mode) === 1 ? "hello" : div({}, ["hello"]),
-  )
+  const App = () => (read(mode) === 0 ? null : read(mode) === 1 ? "hello" : <div>hello</div>)
 
   container.append(document.createElement("aside"))
 
-  const root = mount(App(), container)
+  const root = mount(<App />, container)
 
   expect(container.querySelector("aside")).toBeNull()
   expect(container.textContent).toBe("")
@@ -939,15 +1016,17 @@ it("creates SVG descendants and HTML inside foreignObject", () => {
   const container = document.createElement("main")
   const color = Signal("red")
 
-  const App = component(() =>
-    h("svg", { viewBox: "0 0 10 10" }, [
-      h("circle", { cx: 5, cy: 5, r: 4, fill: read(color) }),
-      h("use", { "xlink:href": "#shape" }),
-      h("foreignObject", {}, [div({}, ["html"])]),
-    ]),
+  const App = () => (
+    <svg viewBox="0 0 10 10">
+      <circle cx={5} cy={5} r={4} fill={read(color)} />
+      <use {...{ "xlink:href": "#shape" }} />
+      <foreignObject>
+        <div>html</div>
+      </foreignObject>
+    </svg>
   )
 
-  const root = mount(App(), container)
+  const root = mount(<App />, container)
 
   expect(container.querySelector("svg")?.namespaceURI).toBe("http://www.w3.org/2000/svg")
   expect(container.querySelector("svg")?.getAttribute("viewBox")).toBe("0 0 10 10")
@@ -974,7 +1053,12 @@ it("disconnects native listeners and clears refs on unmount", ({ monitor }) => {
   const container = document.createElement("main")
   const ref = Signal<HTMLButtonElement | null>(null)
 
-  const root = mount(button({ ref, onClick: () => log.push("click") }, ["click"]), container)
+  const root = mount(
+    <button type="button" ref={ref} onClick={() => log.push("click")}>
+      click
+    </button>,
+    container,
+  )
   const element = ref.read(monitor)
 
   expect(container.textContent).toBe("click")
@@ -999,7 +1083,7 @@ it("does nothing when unmounted twice", () => {
 
   const container = document.createElement("main")
 
-  const App = component(() => {
+  const App = () => {
     useEffect(() => {
       log.push("start")
 
@@ -1008,10 +1092,10 @@ it("does nothing when unmounted twice", () => {
       }
     }, [])
 
-    return div({}, ["hello"])
-  })
+    return <div>hello</div>
+  }
 
-  const root = mount(App(), container)
+  const root = mount(<App />, container)
 
   expect(container.textContent).toBe("hello")
   expect(log).toStrictEqual(["start"])
@@ -1033,7 +1117,7 @@ it("unmounts an existing root before mounting another in the same container", ()
   const container = document.createElement("main")
   const count = Signal(0)
 
-  const App = component((label: string) => {
+  const App = ({ label }: { label: string }) => {
     useEffect(() => {
       log.push(`start:${label}`)
 
@@ -1042,17 +1126,21 @@ it("unmounts an existing root before mounting another in the same container", ()
       }
     }, [label])
 
-    return div({}, [label, ":", read(count)])
-  })
+    return (
+      <div>
+        {label}:{read(count)}
+      </div>
+    )
+  }
 
-  const first = mount(App("first"), container)
+  const first = mount(<App label="first" />, container)
 
   expect(container.textContent).toBe("first:0")
   expect(log).toStrictEqual(["start:first"])
 
   count.write(1)
 
-  const second = mount(App("second"), container)
+  const second = mount(<App label="second" />, container)
 
   expect(container.textContent).toBe("second:1")
   expect(first.tree()).toBeNull()
@@ -1079,20 +1167,28 @@ it("cleans up partial mounts when a later sibling fails to render", async ({ mon
   const ref = Signal<HTMLDivElement | null>(null)
   const count = Signal(0)
 
-  const First = component(() => {
+  const First = () => {
     log.push("render")
     useEffect(() => {
       log.push("effect")
     }, [])
 
-    return div({ ref }, [read(count)])
-  })
+    return <div ref={ref}>{read(count)}</div>
+  }
 
-  const Broken = component(() => {
+  const Broken = () => {
     throw new Error("render failed")
-  })
+  }
 
-  expect(() => mount(div({}, [First(), Broken()]), container)).toThrow("render failed")
+  expect(() =>
+    mount(
+      <div>
+        <First />
+        <Broken />
+      </div>,
+      container,
+    ),
+  ).toThrow("render failed")
   expect(container.childNodes).toHaveLength(0)
   expect(ref.read(monitor)).toBeNull()
   expect(log).toStrictEqual(["render"])
@@ -1103,7 +1199,7 @@ it("cleans up partial mounts when a later sibling fails to render", async ({ mon
   expect(container.childNodes).toHaveLength(0)
   expect(log).toStrictEqual(["render"])
 
-  const healthy = mount(div({}, ["healthy"]), container)
+  const healthy = mount(<div>healthy</div>, container)
 
   expect(container.textContent).toBe("healthy")
 
@@ -1117,7 +1213,7 @@ it("cleans up the mounted DOM if an initial effect throws", async ({ monitor }) 
   const ref = Signal<HTMLDivElement | null>(null)
   const count = Signal(0)
 
-  const App = component(() => {
+  const App = () => {
     log.push("render")
     useEffect(() => {
       log.push(`effect:${container.textContent}`)
@@ -1125,10 +1221,10 @@ it("cleans up the mounted DOM if an initial effect throws", async ({ monitor }) 
       throw new Error("effect failed")
     }, [])
 
-    return div({ ref }, [read(count)])
-  })
+    return <div ref={ref}>{read(count)}</div>
+  }
 
-  expect(() => mount(App(), container)).toThrow("effect failed")
+  expect(() => mount(<App />, container)).toThrow("effect failed")
   expect(container.childNodes).toHaveLength(0)
   expect(ref.read(monitor)).toBeNull()
   expect(log).toStrictEqual(["render", "effect:0"])
@@ -1144,9 +1240,9 @@ it("keeps a mounted fragment reactive after it is inserted into an element", () 
   const fragment = document.createDocumentFragment()
   const active = Signal(false)
 
-  const App = component(() => (read(active) ? div({}, ["visible"]) : null))
+  const App = () => (read(active) ? <div>visible</div> : null)
 
-  const root = mount(App(), fragment)
+  const root = mount(<App />, fragment)
 
   expect(fragment.textContent).toBe("")
 
@@ -1174,22 +1270,24 @@ it("passes native input events and keeps uncontrolled values through renders", (
   const tick = Signal(0)
   const value = Signal("")
 
-  const App = component(() => {
+  const App = () => {
     read(tick)
 
-    return h("input", {
-      onInput(event: Event) {
-        expect(event.currentTarget).toBe(this)
+    return (
+      <input
+        onInput={function (this: HTMLInputElement, event: Event) {
+          expect(event.currentTarget).toBe(this)
 
-        const input = container.querySelector("input")
+          const input = container.querySelector("input")
 
-        log.push(input?.value ?? "")
-        value.write(input?.value ?? "")
-      },
-    })
-  })
+          log.push(input?.value ?? "")
+          value.write(input?.value ?? "")
+        }}
+      />
+    )
+  }
 
-  const root = mount(App(), container)
+  const root = mount(<App />, container)
 
   expect(container.querySelector("input")?.value).toBe("")
   expect(value.read(monitor)).toBe("")
@@ -1219,21 +1317,26 @@ it("waits for pending sibling renders before starting a newly active effect", ()
   const active = Signal(false)
   const label = Signal("old")
 
-  const First = component(() => {
+  const First = () => {
     if (read(active)) {
       useEffect(() => {
         log.push(container.textContent ?? "")
       }, [])
     }
 
-    return span({}, [read(active) ? "open" : "closed"])
-  })
+    return <span>{read(active) ? "open" : "closed"}</span>
+  }
 
-  const Second = component(() => span({}, [read(label)]))
+  const Second = () => <span>{read(label)}</span>
 
-  const App = component(() => div({}, [First(), Second()]))
+  const App = () => (
+    <div>
+      <First />
+      <Second />
+    </div>
+  )
 
-  const root = mount(App(), container)
+  const root = mount(<App />, container)
 
   expect(container.textContent).toBe("closedold")
   expect(log).toStrictEqual([])
@@ -1265,7 +1368,12 @@ it("connects custom elements with their properties and children already populate
   customElements.define("signal-dom-probe", Probe)
   document.body.append(container)
 
-  const root = mount(h("signal-dom-probe", { ref, "data-ready": "yes" }, ["child"]), container)
+  const root = mount(
+    <signal-dom-probe ref={ref} data-ready="yes">
+      child
+    </signal-dom-probe>,
+    container,
+  )
 
   expect(container.textContent).toBe("child")
   expect(ref.read(monitor)).toBeInstanceOf(Probe)
@@ -1284,11 +1392,11 @@ it("uses pointer capture event names without confusing them with the capture pha
   const container = document.createElement("main")
 
   const root = mount(
-    div({
-      onGotPointerCapture: () => log.push("got"),
-      onLostPointerCapture: () => log.push("lost"),
-      onGotPointerCaptureCapture: () => log.push("capture"),
-    }),
+    <div
+      onGotPointerCapture={() => log.push("got")}
+      onLostPointerCapture={() => log.push("lost")}
+      onGotPointerCaptureCapture={() => log.push("capture")}
+    />,
     container,
   )
 

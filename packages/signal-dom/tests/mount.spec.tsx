@@ -1,5 +1,5 @@
 import { Signal } from "@owanturist/signal"
-import { component, div, mount, read, useEffect } from "@owanturist/signal-dom"
+import { mount, read, useEffect } from "@owanturist/signal-dom"
 
 import { text } from "./helpers"
 
@@ -9,7 +9,7 @@ it("flushes only its own renders and effects when roots share signals", () => {
   const count = Signal(0)
   const source = Signal(0)
 
-  const Counter = component((label: string) => {
+  const Counter = ({ label }: { label: string }) => {
     const value = read(count)
 
     log.push(`render:${label}:${value}`)
@@ -23,15 +23,27 @@ it("flushes only its own renders and effects when roots share signals", () => {
       }
     }, [label, value])
 
-    return div({}, [label, ":", value])
-  })
+    return (
+      <div>
+        {label}:{value}
+      </div>
+    )
+  }
 
-  const first = mount(div({}, [Counter("first")]))
+  const first = mount(
+    <div>
+      <Counter label="first" />
+    </div>,
+  )
 
   expect(text(first)).toBe("first:0")
   expect(log).toStrictEqual(["render:first:0", "start:first:0:0"])
 
-  const second = mount(div({}, [Counter("second")]))
+  const second = mount(
+    <div>
+      <Counter label="second" />
+    </div>,
+  )
 
   expect(text(second)).toBe("second:0")
   expect(log).toStrictEqual([
@@ -86,22 +98,22 @@ it("updates independent roots automatically in microtasks", async () => {
 
   const count = Signal(0)
 
-  const Counter = component((label: string) => {
+  const Counter = ({ label }: { label: string }) => {
     const value = read(count)
 
     useEffect(() => {
       log.push(`${label}:${value}`)
     }, [label, value])
 
-    return div({}, [value])
-  })
+    return <div>{value}</div>
+  }
 
-  const first = mount(Counter("first"))
+  const first = mount(<Counter label="first" />)
 
   expect(text(first)).toBe("0")
   expect(log).toStrictEqual(["first:0"])
 
-  const second = mount(Counter("second"))
+  const second = mount(<Counter label="second" />)
 
   expect(text(second)).toBe("0")
   expect(log).toStrictEqual(["first:0", "second:0"])
@@ -127,7 +139,7 @@ it("unmounts pending renders and effects without affecting another root", async 
   const count = Signal(0)
   const source = Signal(0)
 
-  const Counter = component((label: string) => {
+  const Counter = ({ label }: { label: string }) => {
     const value = read(count)
 
     log.push(`render:${label}:${value}`)
@@ -141,15 +153,15 @@ it("unmounts pending renders and effects without affecting another root", async 
       }
     }, [label])
 
-    return div({}, [value])
-  })
+    return <div>{value}</div>
+  }
 
-  const first = mount(Counter("first"))
+  const first = mount(<Counter label="first" />)
 
   expect(text(first)).toBe("0")
   expect(log).toStrictEqual(["render:first:0", "start:first:0"])
 
-  const second = mount(Counter("second"))
+  const second = mount(<Counter label="second" />)
 
   expect(text(second)).toBe("0")
   expect(log).toStrictEqual([
@@ -190,30 +202,30 @@ it("keeps another root's pending work when one root exceeds the update limit", (
   const runaway = Signal(0)
   const count = Signal(0)
 
-  const Broken = component(() => {
+  const Broken = () => {
     const value = read(runaway)
 
     if (value > 0) {
       runaway.write(value + 1)
     }
 
-    return div({}, [value])
-  })
+    return <div>{value}</div>
+  }
 
-  const Counter = component(() => {
+  const Counter = () => {
     useEffect(() => {
       log.push(read(count))
     }, [])
 
-    return div({}, [read(count)])
-  })
+    return <div>{read(count)}</div>
+  }
 
-  const broken = mount(Broken())
+  const broken = mount(<Broken />)
 
   expect(text(broken)).toBe("0")
   expect(log).toStrictEqual([])
 
-  const healthy = mount(Counter())
+  const healthy = mount(<Counter />)
 
   expect(text(healthy)).toBe("0")
   expect(log).toStrictEqual([0])

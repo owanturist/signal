@@ -1,14 +1,20 @@
 import { Signal, untracked } from "@owanturist/signal"
-import { component, div, mount, read, span } from "@owanturist/signal-dom"
+import { mount, read } from "@owanturist/signal-dom"
 
 import { text } from "./helpers"
 
 it("renders host nodes and text, skipping null and booleans", () => {
-  const App = component(() =>
-    div({ id: "app" }, ["hello ", span({}, ["world"]), null, false, undefined, 1]),
+  const App = () => (
+    <div id="app">
+      hello <span>world</span>
+      {null}
+      {false}
+      {undefined}
+      {1}
+    </div>
   )
 
-  const root = mount(App())
+  const root = mount(<App />)
 
   expect(root.tree()).toStrictEqual({
     tag: "div",
@@ -21,13 +27,13 @@ it("re-renders when a signal it reads changes", () => {
   const count = Signal(0)
   const onRender = vi.fn()
 
-  const App = component(() => {
+  const App = () => {
     onRender()
 
-    return div({}, [read(count)])
-  })
+    return <div>{read(count)}</div>
+  }
 
-  const root = mount(App())
+  const root = mount(<App />)
 
   expect(text(root)).toBe("0")
   expect(onRender).toHaveBeenCalledOnce()
@@ -44,9 +50,9 @@ it("re-renders when a signal it reads changes", () => {
 it("re-renders in a microtask on its own", async () => {
   const count = Signal(0)
 
-  const App = component(() => div({}, [read(count)]))
+  const App = () => <div>{read(count)}</div>
 
-  const root = mount(App())
+  const root = mount(<App />)
 
   expect(text(root)).toBe("0")
 
@@ -61,13 +67,18 @@ it("renders once for several writes", () => {
   const second = Signal(0)
   const onRender = vi.fn()
 
-  const App = component(() => {
+  const App = () => {
     onRender()
 
-    return div({}, [read(first), read(second)])
-  })
+    return (
+      <div>
+        {read(first)}
+        {read(second)}
+      </div>
+    )
+  }
 
-  const root = mount(App())
+  const root = mount(<App />)
 
   expect(text(root)).toBe("00")
   expect(onRender).toHaveBeenCalledOnce()
@@ -86,13 +97,13 @@ it("does not re-render for a signal it did not read", () => {
   const unrelated = Signal(0)
   const onRender = vi.fn()
 
-  const App = component(() => {
+  const App = () => {
     onRender()
 
-    return div({}, [read(tracked)])
-  })
+    return <div>{read(tracked)}</div>
+  }
 
-  const root = mount(App())
+  const root = mount(<App />)
 
   expect(onRender).toHaveBeenCalledOnce()
 
@@ -108,13 +119,18 @@ it("does not re-render for an untracked signal read during render", () => {
   const tracked = Signal(0)
   const unrelated = Signal(0)
 
-  const App = component(() => {
+  const App = () => {
     log.push("render")
 
-    return div({}, [read(tracked), untracked(unrelated)])
-  })
+    return (
+      <div>
+        {read(tracked)}
+        {untracked(unrelated)}
+      </div>
+    )
+  }
 
-  const root = mount(App())
+  const root = mount(<App />)
 
   expect(text(root)).toBe("00")
   expect(log).toStrictEqual(["render"])
@@ -140,13 +156,13 @@ it("tracks only the signals of the branch it rendered", () => {
   const second = Signal("second")
   const onRender = vi.fn()
 
-  const App = component(() => {
+  const App = () => {
     onRender()
 
-    return div({}, [read(isFirst) ? read(first) : read(second)])
-  })
+    return <div>{read(isFirst) ? read(first) : read(second)}</div>
+  }
 
-  const root = mount(App())
+  const root = mount(<App />)
 
   expect(text(root)).toBe("first")
   expect(onRender).toHaveBeenCalledOnce()
@@ -174,17 +190,17 @@ it("tracks only the signals of the branch it rendered", () => {
 it("settles writes made during a render after the render", () => {
   const count = Signal(0)
 
-  const App = component(() => {
+  const App = () => {
     const value = read(count)
 
     if (value < 3) {
       count.write(value + 1)
     }
 
-    return div({}, [value])
-  })
+    return <div>{value}</div>
+  }
 
-  const root = mount(App())
+  const root = mount(<App />)
 
   expect(text(root)).toBe("0")
 
@@ -196,13 +212,13 @@ it("stops re-rendering after unmount", () => {
   const count = Signal(0)
   const onRender = vi.fn()
 
-  const App = component(() => {
+  const App = () => {
     onRender()
 
-    return div({}, [read(count)])
-  })
+    return <div>{read(count)}</div>
+  }
 
-  const root = mount(App())
+  const root = mount(<App />)
 
   expect(text(root)).toBe("0")
   expect(onRender).toHaveBeenCalledOnce()

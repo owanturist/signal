@@ -1,10 +1,18 @@
-import { type DomScope, createElement, insert, placeChildren, remove } from "./dom"
+import { type DomScope, createElement, insert, placeChildren, rangeScope, remove } from "./dom"
 import { disposeProps, patchProps, patchRef, validateRef } from "./dom-props"
 import { Instance } from "./instance"
-import type { Child, ComponentVNode, HostVNode, Key, Props } from "./node"
+import {
+  type Child,
+  type ComponentVNode,
+  type HostVNode,
+  type Key,
+  type Props,
+  isChildArray,
+} from "./node"
 import {
   type Rendered,
   type RenderedComponent,
+  type RenderedFragment,
   type RenderedHost,
   type RenderedText,
   unmount,
@@ -12,6 +20,7 @@ import {
 import type { Scheduler } from "./scheduler"
 
 const TEXT = Symbol("text")
+const FRAGMENT = Symbol("fragment")
 
 function describeRendered(
   rendered: Rendered,
@@ -22,6 +31,10 @@ function describeRendered(
 
   if (rendered.kind === "text") {
     return [TEXT, undefined]
+  }
+
+  if (rendered.kind === "fragment") {
+    return [FRAGMENT, undefined]
   }
 
   if (rendered.kind === "host") {
@@ -38,6 +51,10 @@ function describeChild(child: Child): null | readonly [type: unknown, key: undef
 
   if (typeof child === "string" || typeof child === "number") {
     return [TEXT, undefined]
+  }
+
+  if (isChildArray(child)) {
+    return [FRAGMENT, undefined]
   }
 
   return [child.kind === "host" ? child.tag : child.type, child.key]
@@ -251,6 +268,47 @@ function reconcileComponent(
   return { kind: "component", instance }
 }
 
+function reconcileFragment(
+  scheduler: Scheduler,
+  parent: null | Instance,
+  previous: Rendered,
+  next: ReadonlyArray<Child>,
+  scope: DomScope | null,
+): RenderedFragment {
+  const same = previous?.kind === "fragment"
+
+  if (!same) {
+    unmount(previous)
+  }
+
+  const anchor = same ? previous.anchor : (scope?.parent.ownerDocument.createComment("") ?? null)
+
+  if (!same && scope !== null && anchor !== null) {
+    insert(scope, anchor)
+  }
+
+  const dom = scope === null || anchor === null ? null : rangeScope(anchor, scope)
+  let children: Array<Rendered> = []
+
+  try {
+    children = reconcileChildren(scheduler, parent, same ? previous.children : [], next, dom)
+
+    if (dom !== null) {
+      placeChildren(dom.parent, children, dom.before)
+    }
+
+    return { kind: "fragment", children, anchor }
+  } catch (error) {
+    for (const child of children) {
+      unmount(child)
+    }
+
+    remove(anchor)
+
+    throw error
+  }
+}
+
 function reconcileText(previous: Rendered, value: string, dom: DomScope | null): RenderedText {
   const isSameText = previous?.kind === "text"
   const text = isSameText ? previous.dom : (dom?.parent.ownerDocument.createTextNode(value) ?? null)
@@ -286,6 +344,10 @@ function reconcile(
 
   if (typeof next === "string" || typeof next === "number") {
     return reconcileText(previous, String(next), dom)
+  }
+
+  if (isChildArray(next)) {
+    return reconcileFragment(scheduler, parent, previous, next, dom)
   }
 
   return next.kind === "host"

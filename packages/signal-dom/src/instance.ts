@@ -1,6 +1,6 @@
 import { MonitorFactory } from "@owanturist/signal/monitor-factory"
 
-import { type DomScope, componentScope, insert, remove } from "./dom"
+import { type DomScope, insert, rangeScope, remove } from "./dom"
 import type { EffectSlot } from "./effect-slot"
 import type { ComponentVNode } from "./node"
 import { runAsOwner } from "./owner"
@@ -64,7 +64,7 @@ class Instance {
       this,
       this.output,
       next,
-      this.dom === null || this.anchor === null ? null : componentScope(this.anchor, this.dom),
+      this.dom === null || this.anchor === null ? null : rangeScope(this.anchor, this.dom),
     )
     this.scheduler.scheduleCommit(() => {
       if (this.isMounted) {

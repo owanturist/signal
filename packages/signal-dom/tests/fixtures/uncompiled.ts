@@ -1,15 +1,15 @@
-import { component, useEffect, useRef } from "@owanturist/signal-dom"
+import { useEffect, useRef } from "@owanturist/signal-dom"
 
-const Ref = component(() => {
+const Ref = () => {
   useRef(0)
 
   return null
-})
+}
 
-const Effect = component(() => {
+const Effect = () => {
   useEffect(() => undefined, [])
 
   return null
-})
+}
 
 export { Effect, Ref }

@@ -6,9 +6,19 @@ type Key = number | string
 /**
  * Anything a component can render. `null`, `undefined` and booleans render nothing.
  */
-type Child = boolean | null | number | string | undefined | VNode
+type Child = boolean | null | number | string | undefined | VNode | ReadonlyArray<Child>
 
 type Props = Readonly<Record<string, unknown>>
+
+/**
+ * A component renders from a single props object. Pass it to `h` or use JSX to
+ * create a node; the renderer calls it only when that node is included in the output.
+ */
+type Component<TProps = Props> = (props: TProps) => Child
+
+interface Attributes {
+  readonly children?: Child
+}
 
 interface HostVNode {
   readonly kind: "host"
@@ -28,7 +38,7 @@ interface ComponentVNode {
   // set by `keyed`
   readonly key: undefined | Key
   /**
-   * Renders the component with the arguments it was created with.
+   * Renders the component with the props it was created with.
    */
   readonly render: () => Child
 }
@@ -45,23 +55,71 @@ function isVNode(value: unknown): value is VNode {
 }
 
 /**
- * Describes a DOM element. The renderer creates and retains its actual DOM node.
+ * Creates a virtual node from an HTML tag or a component function.
+ * Component functions run when the renderer includes their node in the output.
  */
-function h(tag: string, props: Props = {}, children: ReadonlyArray<Child> = []): HostVNode {
-  return { kind: "host", tag, key: undefined, props, children }
+function h(
+  tag: string,
+  props?: (Props & Attributes) | null,
+  ...children: ReadonlyArray<Child>
+): HostVNode
+function h(component: () => Child): ComponentVNode
+function h<TProps>(
+  component: Component<TProps>,
+  props: TProps & Attributes,
+  ...children: ReadonlyArray<Child>
+): ComponentVNode
+function h<TProps>(
+  type: string | Component<TProps>,
+  props: (TProps & Attributes) | null,
+  ...children: ReadonlyArray<Child>
+): VNode
+function h<TProps>(
+  type: string | Component<TProps>,
+  props?: (TProps & Attributes) | null,
+  ...children: ReadonlyArray<Child>
+): VNode {
+  const { children: suppliedChildren, ...attributes } = props ?? {}
+  const content =
+    children.length === 0 ? suppliedChildren : children.length === 1 ? children[0] : children
+
+  if (typeof type === "function") {
+    const supplied = content === undefined ? attributes : { ...attributes, children: content }
+    // biome-ignore lint/nursery/noUnsafeTypeAssertion: overloads validate component props before reserved attributes are removed
+    const values = supplied as TProps
+
+    return { kind: "component", type, key: undefined, render: () => type(values) }
+  }
+
+  return {
+    kind: "host",
+    tag: type,
+    key: undefined,
+    props: attributes,
+    children: content === undefined ? [] : isChildArray(content) ? content : [content],
+  }
 }
 
-function div(props?: Props, children?: ReadonlyArray<Child>): HostVNode {
+function isChildArray(child: Child): child is ReadonlyArray<Child> {
+  return Array.isArray(child)
+}
+
+/**
+ * Groups children without adding an HTML element.
+ */
+const Fragment = ({ children }: { readonly children?: Child }): Child => children
+
+function div(props?: Props & Attributes, children?: ReadonlyArray<Child>): HostVNode {
   return h("div", props, children)
 }
 
-function span(props?: Props, children?: ReadonlyArray<Child>): HostVNode {
+function span(props?: Props & Attributes, children?: ReadonlyArray<Child>): HostVNode {
   return h("span", props, children)
 }
 
-function button(props?: Props, children?: ReadonlyArray<Child>): HostVNode {
+function button(props?: Props & Attributes, children?: ReadonlyArray<Child>): HostVNode {
   return h("button", props, children)
 }
 
-export type { Child, ComponentVNode, HostVNode, Key, Props, VNode }
-export { button, div, h, isVNode, span }
+export type { Attributes, Child, Component, ComponentVNode, HostVNode, Key, Props, VNode }
+export { Fragment, button, div, h, isChildArray, isVNode, span }

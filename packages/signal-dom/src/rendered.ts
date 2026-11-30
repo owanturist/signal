@@ -21,10 +21,16 @@ interface RenderedComponent {
   readonly instance: Instance
 }
 
+interface RenderedFragment {
+  readonly kind: "fragment"
+  readonly children: ReadonlyArray<Rendered>
+  readonly anchor: Comment | null
+}
+
 /**
  * What a node turned into: text, a host node with rendered children, or a component instance.
  */
-type Rendered = null | RenderedComponent | RenderedHost | RenderedText
+type Rendered = null | RenderedComponent | RenderedFragment | RenderedHost | RenderedText
 
 interface HostSnapshot {
   readonly tag: string
@@ -35,7 +41,7 @@ interface HostSnapshot {
 /**
  * A plain copy of the rendered host nodes and text, with the components flattened away.
  */
-type Snapshot = HostSnapshot | string
+type Snapshot = HostSnapshot | string | ReadonlyArray<Snapshot>
 
 function unmount(rendered: Rendered): void {
   if (rendered === null) {
@@ -44,16 +50,20 @@ function unmount(rendered: Rendered): void {
 
   if (rendered.kind === "component") {
     rendered.instance.unmount()
-  } else if (rendered.kind === "host") {
+  } else if (rendered.kind === "host" || rendered.kind === "fragment") {
     for (const child of rendered.children) {
       unmount(child)
     }
 
-    if (rendered.dom !== null) {
-      disposeProps(rendered.dom, rendered.node.props)
-    }
+    if (rendered.kind === "host") {
+      if (rendered.dom !== null) {
+        disposeProps(rendered.dom, rendered.node.props)
+      }
 
-    remove(rendered.dom)
+      remove(rendered.dom)
+    } else {
+      remove(rendered.anchor)
+    }
   } else {
     remove(rendered.dom)
   }
@@ -72,12 +82,24 @@ function snapshot(rendered: Rendered): null | Snapshot {
     return snapshot(rendered.instance.output)
   }
 
+  if (rendered.kind === "fragment") {
+    return rendered.children.flatMap<Snapshot>((child) => snapshot(child) ?? [])
+  }
+
   return {
     tag: rendered.node.tag,
     props: rendered.node.props,
-    children: rendered.children.flatMap((child) => snapshot(child) ?? []),
+    children: rendered.children.flatMap<Snapshot>((child) => snapshot(child) ?? []),
   }
 }
 
-export type { HostSnapshot, Rendered, RenderedComponent, RenderedHost, RenderedText, Snapshot }
+export type {
+  HostSnapshot,
+  Rendered,
+  RenderedComponent,
+  RenderedFragment,
+  RenderedHost,
+  RenderedText,
+  Snapshot,
+}
 export { snapshot, unmount }

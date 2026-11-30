@@ -26,7 +26,7 @@ function isContainer(parent: ParentNode | null): parent is Container {
   )
 }
 
-function componentScope(anchor: Comment, fallback: DomScope): DomScope {
+function rangeScope(anchor: Comment, fallback: DomScope): DomScope {
   const parent = anchor.parentNode
 
   // A mounted fragment may have been inserted into another container.
@@ -63,6 +63,14 @@ function* nodes(rendered: Rendered): Generator<Node> {
     if (rendered.instance.anchor !== null) {
       yield rendered.instance.anchor
     }
+  } else if (rendered.kind === "fragment") {
+    for (const child of rendered.children) {
+      yield* nodes(child)
+    }
+
+    if (rendered.anchor !== null) {
+      yield rendered.anchor
+    }
   } else if (rendered.dom !== null) {
     yield rendered.dom
   }
@@ -72,19 +80,26 @@ function* nodes(rendered: Rendered): Generator<Node> {
  * Moves retained nodes rather than recreating them. Component anchors also preserve
  * the positions of components whose current output is empty.
  */
-function placeChildren(parent: Element, children: ReadonlyArray<Rendered>): void {
-  let cursor = parent.firstChild
+function placeChildren(
+  parent: Container,
+  children: ReadonlyArray<Rendered>,
+  before: Node | null = null,
+): void {
+  let cursor = before
+  const ordered = children.flatMap((child) => [...nodes(child)])
 
-  for (const child of children) {
-    for (const node of nodes(child)) {
-      if (node === cursor) {
-        cursor = cursor.nextSibling
-      } else {
+  for (let index = ordered.length - 1; index >= 0; index -= 1) {
+    const node = ordered[index]
+
+    if (node !== undefined) {
+      if (node.parentNode !== parent || node.nextSibling !== cursor) {
         parent.insertBefore(node, cursor)
       }
+
+      cursor = node
     }
   }
 }
 
 export type { Container, DomScope }
-export { componentScope, createElement, insert, placeChildren, remove }
+export { createElement, insert, placeChildren, rangeScope, remove }

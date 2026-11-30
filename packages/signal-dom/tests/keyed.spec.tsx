@@ -1,5 +1,5 @@
 import { Signal } from "@owanturist/signal"
-import { button, component, div, keyed, mount, read, useRef } from "@owanturist/signal-dom"
+import { keyed, mount, read, useRef } from "@owanturist/signal-dom"
 
 import { click, text } from "./helpers"
 
@@ -18,25 +18,23 @@ it("keeps per-item state when the list reorders", () => {
     { id: 2, name: "b" },
   ])
 
-  const App = component(() =>
-    div(
-      {},
-      read(items).map((item) =>
+  const App = () => (
+    <div>
+      {read(items).map((item) =>
         keyed(item.id, () => {
           const count = useRef(() => Signal(0))
 
-          return button(
-            {
-              onClick: () => count.write((value) => value + 1),
-            },
-            [item.name, ":", read(count)],
+          return (
+            <button type="button" onClick={() => count.write((value) => value + 1)}>
+              {item.name}:{read(count)}
+            </button>
           )
         }),
-      ),
-    ),
+      )}
+    </div>
   )
 
-  const root = mount(App())
+  const root = mount(<App />)
 
   expect(text(root)).toBe("a:0b:0")
 
@@ -61,17 +59,23 @@ it("keeps per-item state when the list reorders", () => {
 })
 
 it("keeps separate state for two calls of the same helper", () => {
-  const App = component(() => {
+  const App = () => {
     const menu = keyed("menu", () => useCounter())
     const dialog = keyed("dialog", () => useCounter())
 
-    return div({}, [
-      button({ onClick: menu.increment }, ["menu:", read(menu.count)]),
-      button({ onClick: dialog.increment }, ["dialog:", read(dialog.count)]),
-    ])
-  })
+    return (
+      <div>
+        <button type="button" onClick={menu.increment}>
+          menu:{read(menu.count)}
+        </button>
+        <button type="button" onClick={dialog.increment}>
+          dialog:{read(dialog.count)}
+        </button>
+      </div>
+    )
+  }
 
-  const root = mount(App())
+  const root = mount(<App />)
 
   expect(text(root)).toBe("menu:0dialog:0")
 
@@ -86,18 +90,26 @@ it("lets helpers call helpers", () => {
     return [keyed("first", () => useCounter()), keyed("second", () => useCounter())] as const
   }
 
-  const App = component(() => {
+  const App = () => {
     const [left, right] = keyed("left", () => usePair())
     const [other] = keyed("right", () => usePair())
 
-    return div({}, [
-      button({ onClick: left.increment }, ["left:", read(left.count)]),
-      button({ onClick: right.increment }, ["right:", read(right.count)]),
-      button({ onClick: other.increment }, ["other:", read(other.count)]),
-    ])
-  })
+    return (
+      <div>
+        <button type="button" onClick={left.increment}>
+          left:{read(left.count)}
+        </button>
+        <button type="button" onClick={right.increment}>
+          right:{read(right.count)}
+        </button>
+        <button type="button" onClick={other.increment}>
+          other:{read(other.count)}
+        </button>
+      </div>
+    )
+  }
 
-  const root = mount(App())
+  const root = mount(<App />)
 
   expect(text(root)).toBe("left:0right:0other:0")
 
@@ -114,29 +126,23 @@ it("lets helpers call helpers", () => {
 it("re-keys a node that a helper already keyed", () => {
   const labels = Signal(["a", "b"])
 
-  const Row = component((label: string) => {
+  const Row = ({ label }: { label: string }) => {
     const count = useRef(() => Signal(0))
 
-    return button(
-      {
-        onClick: () => count.write((value) => value + 1),
-      },
-      [label, ":", read(count)],
+    return (
+      <button type="button" onClick={() => count.write((value) => value + 1)}>
+        {label}:{read(count)}
+      </button>
     )
-  })
-
-  function useRow(label: string) {
-    return keyed("row", () => Row(label))
   }
 
-  const App = component(() =>
-    div(
-      {},
-      read(labels).map((label) => keyed(label, () => useRow(label))),
-    ),
-  )
+  function useRow(label: string) {
+    return keyed("row", () => <Row label={label} />)
+  }
 
-  const root = mount(App())
+  const App = () => <div>{read(labels).map((label) => keyed(label, () => useRow(label)))}</div>
+
+  const root = mount(<App />)
 
   expect(text(root)).toBe("a:0b:0")
 
@@ -150,25 +156,25 @@ it("re-keys a node that a helper already keyed", () => {
 })
 
 it("throws when a helper repeats at one call site without item keys", () => {
-  const App = component(() => {
+  const App = () => {
     for (const _value of [1, 2]) {
       useCounter()
     }
 
-    return div({}, [])
-  })
+    return <div />
+  }
 
-  expect(() => mount(App())).toThrow('","ref"] is used twice in one render.')
+  expect(() => mount(<App />)).toThrow('","ref"] is used twice in one render.')
 })
 
 it("throws when the same helper is called twice with the same key", () => {
-  const App = component(() => {
+  const App = () => {
     for (const _value of [1, 2]) {
       keyed("counter", () => useCounter())
     }
 
-    return div({}, [])
-  })
+    return <div />
+  }
 
-  expect(() => mount(App())).toThrow('The identity ["counter",')
+  expect(() => mount(<App />)).toThrow('The identity ["counter",')
 })

@@ -299,7 +299,10 @@
 
     // packages entrypoints
     {
-      "includes": ["packages/*/src/index.ts", "packages/signal-dom/src/compiler-runtime.ts"],
+      "includes": [
+        "packages/*/src/index.ts",
+        "packages/signal-dom/src/{compiler-runtime,jsx-runtime,jsx-dev-runtime}.ts"
+      ],
       "linter": {
         "rules": {
           "style": {
@@ -376,6 +379,9 @@
       "includes": ["**/tests/**/*.{ts,tsx}", "./packages/*/setup-tests.{ts,tsx}"],
       "linter": {
         "rules": {
+          "a11y": {
+            "noSvgWithoutTitle": "off" // SVG titles are optional in tests
+          },
           "style": {
             "noMagicNumbers": "off", // magic numbers are fine in tests
             "noNonNullAssertion": "off",
@@ -385,6 +391,9 @@
             "noIncrementDecrement": "off", // increment/decrement is fine in tests
             "noExcessiveLinesPerFile": "off", // tests files can be long
             "noExcessiveClassesPerFile": "off" // test files can have many test classes
+          },
+          "correctness": {
+            "useUniqueElementIds": "off" // literal element IDs are fine in tests
           },
           "complexity": {
             "noExcessiveLinesPerFunction": "off" // test `describe/it` blocks can be long
@@ -400,6 +409,7 @@
           },
           "nursery": {
             "noUnsafeTypeAssertion": "off",
+            "noInlineStyles": "off", // inline styles are fine in tests
             "noConditionalExpect": "off", // conditional expect() is common in test helper utilities
             "noComponentHookFactories": "off", // inline component factories are a common test pattern
             "noExcessiveNestedCallbacks": "off", // describe/it nesting often exceeds the default threshold
@@ -410,13 +420,20 @@
       }
     },
 
-    // the signal-dom prototype allows `use*` calls in branches and loops
+    // signal-dom supports conditional hooks, optional keys, and native HTML attributes
     {
       "includes": ["packages/signal-dom/**/*"],
       "linter": {
         "rules": {
           "correctness": {
-            "useHookAtTopLevel": "off"
+            "useHookAtTopLevel": "off",
+            "useJsxKeyInIterable": "off"
+          },
+          "suspicious": {
+            "noUnknownAttribute": "off"
+          },
+          "nursery": {
+            "useReactCompiler": "off"
           }
         }
       }
