@@ -1,0 +1,353 @@
+import { Signal } from "@owanturist/signal"
+import { SuspenseBoundary, mount, use, useEffect, useRef } from "@owanturist/signal-dom"
+import { screen } from "@testing-library/dom"
+import userEvent from "@testing-library/user-event"
+
+import { readPromise } from "../../fixtures/uncompiled"
+import { deferred, render } from "../../helpers"
+
+describe("component-render", () => {
+  it.each(["ready", 0, false, null, undefined])(
+    "returns %s immediately without showing the fallback",
+    (value) => {
+      const log: Array<string> = []
+
+      const promise = Object.freeze(
+        Object.assign(Promise.resolve(value), { status: "fulfilled", value }),
+      )
+
+      const Fallback = () => {
+        log.push("fallback")
+
+        return <p>loading</p>
+      }
+
+      const Content = () => {
+        log.push("content")
+
+        return <p>{String(use(promise))}</p>
+      }
+
+      render(
+        <SuspenseBoundary fallback={<Fallback />}>
+          <Content />
+        </SuspenseBoundary>,
+      )
+
+      expect(screen.getByText(String(value))).toBeInTheDocument()
+      expect(screen.queryByText("loading")).not.toBeInTheDocument()
+      expect(log).toStrictEqual(["content"])
+    },
+  )
+})
+
+describe("use-reader-callback (use(reader))", () => {
+  it("returns the available value", () => {
+    const log: Array<string> = []
+
+    const promise = Object.assign(Promise.resolve("ready"), { status: "fulfilled", value: "ready" })
+
+    const Content = () => {
+      const value = use(() => use(promise))
+      log.push(value)
+
+      return <p>{value}</p>
+    }
+
+    render(<Content />)
+
+    expect(screen.getByText("ready")).toBeInTheDocument()
+    expect(log).toStrictEqual(["ready"])
+  })
+
+  it("rejects promise access when the reader has no render owner", () => {
+    const log: Array<string> = []
+
+    const promise = Object.assign(new Promise<string>(() => undefined), {
+      status: "fulfilled",
+      value: "ready",
+    })
+    expect(() =>
+      use(() => {
+        log.push("reader")
+        return use(promise)
+      }),
+    ).toThrow("use can only be called while a component renders")
+    expect(log).toStrictEqual(["reader"])
+  })
+})
+
+describe("use-ref-initializer (useRef(init))", () => {
+  it("returns the available value once and retains it", () => {
+    const log: Array<string> = []
+
+    const promise = Object.assign(Promise.resolve("ready"), {
+      status: "fulfilled",
+      value: "ready",
+    })
+    const tick = Signal(0)
+
+    const Content = () => {
+      const value = useRef(() => {
+        log.push("init")
+
+        return use(promise)
+      })
+
+      return (
+        <p>
+          {value}:{use(tick)}
+        </p>
+      )
+    }
+
+    const { act } = render(<Content />)
+
+    expect(screen.getByText("ready:0")).toBeInTheDocument()
+    expect(log).toStrictEqual(["init"])
+
+    act(() => {
+      tick.write(1)
+    })
+
+    expect(screen.getByText("ready:1")).toBeInTheDocument()
+    expect(log).toStrictEqual(["init"])
+  })
+})
+
+describe("effect-callback", () => {
+  it("rejects render-only reads even when the value is available", () => {
+    const log: Array<string> = []
+
+    const promise = Object.assign(Promise.resolve("ready"), {
+      status: "fulfilled",
+      value: "ready",
+    })
+
+    const Content = () => {
+      useEffect(() => {
+        log.push("effect")
+
+        use(promise)
+      }, [])
+
+      return <p>ready</p>
+    }
+
+    expect(() => mount(<Content />)).toThrow("use can only be called while a component renders")
+    expect(log).toStrictEqual(["effect"])
+  })
+})
+
+describe("effect-cleanup", () => {
+  it("rejects render-only reads even when the value is available", () => {
+    const log: Array<string> = []
+
+    const promise = Object.assign(Promise.resolve("ready"), {
+      status: "fulfilled",
+      value: "ready",
+    })
+
+    const Content = () => {
+      useEffect(() => {
+        log.push("effect")
+
+        return () => {
+          log.push("cleanup")
+
+          use(promise)
+        }
+      }, [])
+
+      return null
+    }
+
+    const { unmount } = render(<Content />)
+
+    expect(log).toStrictEqual(["effect"])
+
+    expect(unmount).toThrow("use can only be called while a component renders")
+
+    expect(log).toStrictEqual(["effect", "cleanup"])
+  })
+})
+
+describe("dom-ref-callback", () => {
+  it("rejects render-only reads on attach and detach", () => {
+    const log: Array<HTMLParagraphElement | null> = []
+
+    const value = deferred<string>()
+    const promise = Object.assign(value.promise, { status: "fulfilled", value: "ready" })
+
+    const { unmount } = render(
+      <p
+        ref={(element: HTMLParagraphElement | null) => {
+          expect(() => use(promise)).toThrow("use can only be called while a component renders")
+
+          log.push(element)
+        }}
+      >
+        ready
+      </p>,
+    )
+
+    const element = screen.getByText("ready")
+
+    expect(log).toStrictEqual([element])
+
+    unmount()
+
+    expect(log).toStrictEqual([element, null])
+  })
+})
+
+describe("event-handler", () => {
+  it("rejects promise access outside component rendering", async () => {
+    const log: Array<string> = []
+
+    const promise = Object.assign(new Promise<string>(() => undefined), {
+      status: "fulfilled",
+      value: "ready",
+    })
+
+    const user = userEvent.setup()
+
+    const Content = () => (
+      <button
+        type="button"
+        onClick={() => {
+          log.push("event")
+          expect(() => use(promise)).toThrow("use can only be called while a component renders")
+        }}
+      >
+        Read
+      </button>
+    )
+
+    render(<Content />)
+
+    expect(log).toStrictEqual([])
+
+    await user.click(screen.getByRole("button", { name: "Read" }))
+
+    expect(log).toStrictEqual(["event"])
+  })
+})
+
+describe("timer-callback", () => {
+  it("rejects promise access outside component rendering", () => {
+    const log: Array<string> = []
+
+    const promise = Object.assign(new Promise<string>(() => undefined), {
+      status: "fulfilled",
+      value: "ready",
+    })
+
+    vi.useFakeTimers()
+
+    const Content = () => {
+      setTimeout(() => {
+        log.push("timer")
+        expect(() => use(promise)).toThrow("use can only be called while a component renders")
+      }, 0)
+
+      return null
+    }
+
+    render(<Content />)
+
+    expect(log).toStrictEqual([])
+
+    vi.runAllTimers()
+
+    expect(log).toStrictEqual(["timer"])
+
+    vi.useRealTimers()
+  })
+})
+
+describe("promise-continuation", () => {
+  it("rejects promise access outside component rendering", async () => {
+    const log: Array<string> = []
+
+    const promise = Object.assign(new Promise<string>(() => undefined), {
+      status: "fulfilled",
+      value: "ready",
+    })
+
+    let continuation = Promise.resolve()
+
+    const Content = () => {
+      continuation = Promise.resolve().then(() => {
+        log.push("continuation")
+        expect(() => use(promise)).toThrow("use can only be called while a component renders")
+      })
+
+      return null
+    }
+
+    render(<Content />)
+
+    expect(log).toStrictEqual([])
+
+    await continuation
+
+    expect(log).toStrictEqual(["continuation"])
+  })
+})
+
+describe("standalone-call", () => {
+  it("rejects reads without a rendering component", () => {
+    const promise = Promise.resolve(1)
+
+    expect(() => use(promise)).toThrow("use can only be called while a component renders")
+  })
+
+  it("rejects a tagged available value without a rendering component", () => {
+    const promise = Object.assign(Promise.resolve("ready"), { status: "fulfilled", value: "ready" })
+
+    expect(() => use(promise)).toThrow("use can only be called while a component renders")
+  })
+})
+
+describe("render-callback-prop", () => {
+  it("returns the available value", () => {
+    const log: Array<string> = []
+
+    const promise = Object.assign(Promise.resolve("ready"), { status: "fulfilled", value: "ready" })
+
+    const Content = ({ read }: { read: () => string }) => {
+      const value = read()
+      log.push(value)
+
+      return <p>{value}</p>
+    }
+
+    const Parent = () => <Content read={() => use(promise)} />
+
+    render(<Parent />)
+
+    expect(screen.getByText("ready")).toBeInTheDocument()
+    expect(log).toStrictEqual(["ready"])
+  })
+})
+
+describe("without-compiler", () => {
+  it("reads an available value using the caller owner without a transform", () => {
+    const log: Array<string> = []
+
+    const promise = Object.assign(Promise.resolve("ready"), { status: "fulfilled", value: "ready" })
+
+    const Content = () => {
+      const result = readPromise(promise)
+      log.push(result)
+
+      return <p>{result}</p>
+    }
+
+    render(<Content />)
+
+    expect(screen.getByText("ready")).toBeInTheDocument()
+    expect(log).toStrictEqual(["ready"])
+  })
+})

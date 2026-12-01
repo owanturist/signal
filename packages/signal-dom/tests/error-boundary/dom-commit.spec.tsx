@@ -1,0 +1,85 @@
+import { Signal } from "@owanturist/signal"
+import { ErrorBoundary, use, useEffect } from "@owanturist/signal-dom"
+import { screen } from "@testing-library/dom"
+
+import { render } from "../helpers"
+
+describe("initial", () => {
+  it("shows the fallback and discards queued refs and effects", ({ monitor }) => {
+    const log: Array<string> = []
+
+    const element = Signal<Element | null>(null)
+
+    const Content = () => {
+      useEffect(() => {
+        log.push("start")
+      }, [])
+
+      return (
+        <div>
+          <p ref={element}>ready</p>
+          <button type="button" onClick="invalid">
+            broken
+          </button>
+        </div>
+      )
+    }
+
+    render(
+      <ErrorBoundary fallback={<p>failed</p>}>
+        <Content />
+      </ErrorBoundary>,
+    )
+
+    expect(screen.getByText("failed")).toBeInTheDocument()
+    expect(element.read(monitor)).toBeNull()
+    expect(log).toStrictEqual([])
+  })
+})
+
+describe("update", () => {
+  it("cleans up committed hooks if a later sibling fails during DOM commit", () => {
+    const log: Array<string> = []
+
+    const broken = Signal(false)
+
+    const Content = ({ active }: { active: boolean }) => {
+      if (active) {
+        useEffect(() => {
+          log.push("start")
+
+          return () => {
+            log.push("stop")
+          }
+        }, [])
+      }
+
+      return <p>ready</p>
+    }
+
+    const App = () => {
+      const failing = use(broken)
+
+      return (
+        <ErrorBoundary fallback={<p>failed</p>}>
+          <Content active={!failing} />
+          <button type="button" onClick={failing ? "invalid" : () => undefined}>
+            action
+          </button>
+        </ErrorBoundary>
+      )
+    }
+
+    const { act } = render(<App />)
+
+    expect(screen.getByText("ready")).toBeInTheDocument()
+    expect(log).toStrictEqual(["start"])
+
+    act(() => {
+      broken.write(true)
+    })
+
+    expect(screen.getByText("failed")).toBeInTheDocument()
+    expect(log).toStrictEqual(["start", "stop"])
+  })
+})

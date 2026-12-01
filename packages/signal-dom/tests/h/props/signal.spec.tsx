@@ -1,0 +1,327 @@
+import { type ReadableSignal, Signal } from "@owanturist/signal"
+import { use, useEffect } from "@owanturist/signal-dom"
+import { screen, within } from "@testing-library/dom"
+
+import { render } from "../../helpers"
+
+describe("update", () => {
+  it("patches attributes and reflected properties without rendering the component", () => {
+    const log: Array<string> = []
+
+    const label = Signal("first")
+    const count = Signal(0)
+    const disabled = Signal((monitor) => count.read(monitor) === 0)
+    const hidden = Signal(false)
+
+    const App = () => {
+      log.push("render")
+
+      return (
+        <button
+          type="button"
+          title={label}
+          class={label}
+          disabled={disabled}
+          aria-hidden={hidden}
+          data-count={count}
+        >
+          click
+        </button>
+      )
+    }
+
+    const { act, unmount } = render(<App />)
+
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "click" }).outerHTML).toBe(
+      '<button type="button" title="first" class="first" disabled="" aria-hidden="false" data-count="0">click</button>',
+    )
+    expect(log).toStrictEqual(["render"])
+
+    const element = screen.getByRole<HTMLButtonElement>("button", { name: "click" })
+
+    act(() => {
+      label.write("second")
+      count.write(2)
+      hidden.write(true)
+    })
+
+    expect(screen.getByRole<HTMLButtonElement>("button", { hidden: true })).toBe(element)
+    expect(element?.outerHTML).toBe(
+      '<button type="button" title="second" class="second" aria-hidden="true" data-count="2">click</button>',
+    )
+    expect(element?.disabled).toBe(false)
+    expect(log).toStrictEqual(["render"])
+
+    unmount()
+  })
+})
+
+describe("replacement", () => {
+  it("replaces bindings before processing pending writes from the previous signal", () => {
+    const log: Array<string> = []
+
+    const active = Signal(true)
+    const first = Signal("first")
+    const second = Signal("second")
+    const firstTitle: ReadableSignal<string> = {
+      read(monitor) {
+        log.push("first")
+
+        return first.read(monitor)
+      },
+    }
+    const secondTitle: ReadableSignal<string> = {
+      read(monitor) {
+        log.push("second")
+
+        return second.read(monitor)
+      },
+    }
+
+    const App = () => (
+      <section aria-label="Preview" title={use(active) ? firstTitle : secondTitle} />
+    )
+
+    const { act, unmount } = render(<App />)
+
+    expect(screen.getByRole("region", { name: "Preview" }).title).toBe("first")
+    expect(log).toStrictEqual(["first"])
+
+    act(() => {
+      first.write("stale")
+      active.write(false)
+      second.write("updated")
+    })
+
+    expect(screen.getByRole("region", { name: "Preview" }).title).toBe("updated")
+    expect(log).toStrictEqual(["first", "second"])
+
+    act(() => {
+      first.write("ignored")
+    })
+
+    expect(screen.getByRole("region", { name: "Preview" }).title).toBe("updated")
+    expect(log).toStrictEqual(["first", "second"])
+
+    act(() => {
+      second.write("latest")
+    })
+
+    expect(screen.getByRole("region", { name: "Preview" }).title).toBe("latest")
+    expect(log).toStrictEqual(["first", "second", "second"])
+
+    unmount()
+  })
+
+  it("switches between signals, plain values, and removed props", () => {
+    const log: Array<string> = []
+
+    const mode = Signal<"signal" | "plain" | "removed">("signal")
+    const title = Signal("bound")
+
+    const App = () => {
+      const current = use(mode)
+
+      log.push(current)
+
+      return (
+        <section
+          aria-label="Preview"
+          {...(current === "removed" ? {} : { title: current === "signal" ? title : "plain" })}
+        />
+      )
+    }
+
+    const { act, unmount } = render(<App />)
+
+    expect(screen.getByRole("region", { name: "Preview" }).title).toBe("bound")
+    expect(log).toStrictEqual(["signal"])
+
+    act(() => {
+      mode.write("plain")
+    })
+
+    expect(screen.getByRole("region", { name: "Preview" }).title).toBe("plain")
+    expect(log).toStrictEqual(["signal", "plain"])
+
+    act(() => {
+      title.write("updated")
+    })
+
+    expect(screen.getByRole("region", { name: "Preview" }).title).toBe("plain")
+    expect(log).toStrictEqual(["signal", "plain"])
+
+    act(() => {
+      mode.write("signal")
+    })
+
+    expect(screen.getByRole("region", { name: "Preview" }).title).toBe("updated")
+    expect(log).toStrictEqual(["signal", "plain", "signal"])
+
+    act(() => {
+      title.write("pending")
+      mode.write("removed")
+    })
+
+    expect(screen.getByRole("region", { name: "Preview" }).hasAttribute("title")).toBe(false)
+    expect(log).toStrictEqual(["signal", "plain", "signal", "removed"])
+
+    act(() => {
+      title.write("ignored")
+    })
+
+    expect(screen.getByRole("region", { name: "Preview" }).hasAttribute("title")).toBe(false)
+    expect(log).toStrictEqual(["signal", "plain", "signal", "removed"])
+
+    unmount()
+  })
+})
+
+describe("unmount", () => {
+  it("discards pending writes when the element leaves its branch", () => {
+    const log: Array<string> = []
+
+    const active = Signal(true)
+    const source = Signal("first")
+    const title: ReadableSignal<string> = {
+      read(monitor) {
+        log.push("read")
+
+        return source.read(monitor)
+      },
+    }
+
+    const App = () => (use(active) ? <section aria-label="Preview" title={title} /> : null)
+
+    const { act, unmount } = render(<App />)
+
+    expect(screen.getByRole("region", { name: "Preview" }).title).toBe("first")
+    expect(log).toStrictEqual(["read"])
+
+    const element = screen.getByRole("region", { name: "Preview" })
+
+    act(() => {
+      source.write("pending")
+      active.write(false)
+    })
+
+    expect(screen.queryByRole("region", { name: "Preview" })).toBeNull()
+    expect(element?.title).toBe("first")
+    expect(log).toStrictEqual(["read"])
+
+    act(() => {
+      source.write("ignored")
+    })
+
+    expect(element?.title).toBe("first")
+    expect(log).toStrictEqual(["read"])
+
+    act(() => {
+      active.write(true)
+    })
+
+    expect(screen.getByRole("region", { name: "Preview" }).title).toBe("ignored")
+    expect(screen.getByRole("region", { name: "Preview" })).not.toBe(element)
+    expect(log).toStrictEqual(["read", "read"])
+
+    unmount()
+  })
+
+  it("disconnects bindings and discards pending writes", async () => {
+    const log: Array<string> = []
+
+    const source = Signal("first")
+    const title: ReadableSignal<string> = {
+      read(monitor) {
+        log.push("read")
+
+        return source.read(monitor)
+      },
+    }
+
+    const { act, container, unmount } = render(<section aria-label="Preview" title={title} />)
+
+    expect(screen.getByRole("region", { name: "Preview" }).title).toBe("first")
+    expect(log).toStrictEqual(["read"])
+
+    const element = screen.getByRole("region", { name: "Preview" })
+
+    act(() => {
+      source.write("pending")
+      unmount()
+      source.write("ignored")
+    })
+    await Promise.resolve()
+
+    expect(container.childNodes).toHaveLength(0)
+    expect(element?.title).toBe("first")
+    expect(log).toStrictEqual(["read"])
+  })
+})
+
+describe("commit-order-and-roots", () => {
+  it("settles bound properties before running effects", () => {
+    const log: Array<string> = []
+
+    const title = Signal("first")
+
+    const App = () => {
+      log.push("render")
+
+      useEffect(() => {
+        use(title)
+        log.push(screen.getByRole("region", { name: "Preview" }).title ?? "")
+      }, [])
+
+      return <section aria-label="Preview" title={title} />
+    }
+
+    const { act, unmount } = render(<App />)
+
+    expect(screen.getByRole("region", { name: "Preview" }).title).toBe("first")
+    expect(log).toStrictEqual(["render", "first"])
+
+    act(() => {
+      title.write("second")
+    })
+
+    expect(screen.getByRole("region", { name: "Preview" }).title).toBe("second")
+    expect(log).toStrictEqual(["render", "first", "second"])
+
+    unmount()
+  })
+
+  it("flushes signal bindings independently in separate roots", () => {
+    const title = Signal("first")
+
+    const first = render(<section aria-label="Preview" title={title} />)
+
+    expect(within(first.container).getByRole("region", { name: "Preview" }).title).toBe("first")
+
+    const second = render(<section aria-label="Preview" title={title} />)
+
+    expect(within(second.container).getByRole("region", { name: "Preview" }).title).toBe("first")
+
+    first.act(() => {
+      title.write("second")
+    })
+
+    expect(within(first.container).getByRole("region", { name: "Preview" }).title).toBe("second")
+    expect(within(second.container).getByRole("region", { name: "Preview" }).title).toBe("first")
+
+    second.act(() => undefined)
+
+    expect(within(first.container).getByRole("region", { name: "Preview" }).title).toBe("second")
+    expect(within(second.container).getByRole("region", { name: "Preview" }).title).toBe("second")
+
+    second.act(() => {
+      first.unmount()
+      title.write("third")
+    })
+
+    expect(first.container.childNodes).toHaveLength(0)
+    expect(within(second.container).getByRole("region", { name: "Preview" }).title).toBe("third")
+
+    second.unmount()
+  })
+})

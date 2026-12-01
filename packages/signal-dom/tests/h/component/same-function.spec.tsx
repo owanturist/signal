@@ -1,0 +1,373 @@
+import { Signal } from "@owanturist/signal"
+import { type Child, act, keyed, mount, use, useEffect, useRef } from "@owanturist/signal-dom"
+import { screen } from "@testing-library/dom"
+import userEvent from "@testing-library/user-event"
+
+import { render, text } from "../../helpers"
+
+const Counter = ({ label }: { label: string }) => {
+  const count = useRef(() => Signal(0))
+
+  return (
+    <button type="button" onClick={() => count.write((value) => value + 1)}>
+      {label}:{use(count)}
+    </button>
+  )
+}
+
+describe("props-change", () => {
+  it("updates props while retaining the child's state", async () => {
+    const user = userEvent.setup()
+    const label = Signal("a")
+
+    const App = () => (
+      <div>
+        <Counter label={use(label)} />
+      </div>
+    )
+
+    const { act, root, unmount } = render(<App />)
+
+    expect(text(root)).toBe("a:0")
+
+    await user.click(screen.getByRole("button", { name: "a:0" }))
+
+    expect(text(root)).toBe("a:1")
+
+    act(() => {
+      label.write("b")
+    })
+    expect(text(root)).toBe("b:1")
+
+    unmount()
+  })
+})
+
+describe("branch-change", () => {
+  it.each([
+    { name: "no key", key: undefined },
+    { name: "the same key", key: "shared" },
+  ])("retains initialization and effects with $name", ({ key }) => {
+    const log: Array<string> = []
+
+    const active = Signal(true)
+
+    const Child = ({ label }: { label: string }) => {
+      const initial = useRef(() => {
+        log.push("init")
+
+        return label
+      })
+
+      useEffect(() => {
+        log.push("start")
+
+        return () => {
+          log.push("stop")
+        }
+      }, [])
+
+      return (
+        <div>
+          {label}:{initial}
+        </div>
+      )
+    }
+
+    const App = () => {
+      if (use(active)) {
+        return key === undefined ? (
+          <Child label="active" />
+        ) : (
+          keyed(key, () => <Child label="active" />)
+        )
+      }
+
+      return key === undefined ? (
+        <Child label="inactive" />
+      ) : (
+        keyed(key, () => <Child label="inactive" />)
+      )
+    }
+
+    const root = mount(<App />)
+
+    expect(text(root)).toBe("active:active")
+    expect(log).toStrictEqual(["init", "start"])
+
+    act(root, () => {
+      active.write(false)
+    })
+
+    expect(text(root)).toBe("inactive:active")
+    expect(log).toStrictEqual(["init", "start"])
+
+    act(root, () => {
+      active.write(true)
+    })
+
+    expect(text(root)).toBe("active:active")
+    expect(log).toStrictEqual(["init", "start"])
+
+    root.unmount()
+  })
+})
+
+describe("reorder", () => {
+  it("keeps unkeyed children's state at their index within the same type", async () => {
+    const user = userEvent.setup()
+    const labels = Signal(["a", "b"])
+
+    const App = () => (
+      <div>
+        {use(labels).map((label) => (
+          <Counter label={label} />
+        ))}
+      </div>
+    )
+
+    const { act, root, unmount } = render(<App />)
+
+    expect(text(root)).toBe("a:0b:0")
+
+    await user.click(screen.getByRole("button", { name: "b:0" }))
+
+    expect(text(root)).toBe("a:0b:1")
+
+    act(() => {
+      labels.write(["b", "a"])
+    })
+    expect(text(root)).toBe("b:0a:1")
+
+    unmount()
+  })
+
+  it("keeps unkeyed children of different types when their array positions change", async () => {
+    const user = userEvent.setup()
+    const isReversed = Signal(false)
+
+    const OtherCounter = ({ label }: { label: string }) => <Counter label={label} />
+
+    const App = () => (
+      <div>
+        {use(isReversed)
+          ? [<OtherCounter label="other" />, "|", <Counter label="count" />]
+          : [<Counter label="count" />, "|", <OtherCounter label="other" />]}
+      </div>
+    )
+
+    const { act, root, unmount } = render(<App />)
+
+    expect(text(root)).toBe("count:0|other:0")
+
+    await user.click(screen.getByRole("button", { name: "count:0" }))
+
+    expect(text(root)).toBe("count:1|other:0")
+
+    await user.click(screen.getByRole("button", { name: "other:0" }))
+
+    expect(text(root)).toBe("count:1|other:1")
+
+    await user.click(screen.getByRole("button", { name: "other:1" }))
+
+    expect(text(root)).toBe("count:1|other:2")
+
+    act(() => {
+      isReversed.write(true)
+    })
+    expect(text(root)).toBe("other:2|count:1")
+
+    act(() => {
+      isReversed.write(false)
+    })
+    expect(text(root)).toBe("count:1|other:2")
+
+    unmount()
+  })
+})
+
+describe("removal", () => {
+  it("skips hidden children, cleans up removed children, and initializes them on reveal", () => {
+    const log: Array<string> = []
+
+    const isOpen = Signal(false)
+    const tick = Signal(0)
+
+    const Content = () => {
+      log.push("render")
+
+      const label = useRef(() => {
+        log.push("init")
+
+        return "child"
+      })
+
+      useEffect(() => {
+        log.push("start")
+
+        return () => {
+          log.push("stop")
+        }
+      }, [])
+
+      return <span>{label}</span>
+    }
+
+    const Conditional = ({ open, children }: { open: boolean; children: Child }) =>
+      open ? <div>{children}</div> : null
+
+    const App = () => {
+      use(tick)
+
+      return (
+        <Conditional open={use(isOpen)}>
+          <Content />
+        </Conditional>
+      )
+    }
+
+    const root = mount(<App />)
+
+    expect(text(root)).toBe("")
+    expect(log).toStrictEqual([])
+
+    // creating child nodes again while hidden still does not render or initialize them
+    act(root, () => {
+      tick.write(1)
+    })
+    expect(text(root)).toBe("")
+    expect(log).toStrictEqual([])
+
+    act(root, () => {
+      isOpen.write(true)
+    })
+    expect(text(root)).toBe("child")
+    expect(log).toStrictEqual(["render", "init", "start"])
+
+    act(root, () => {
+      isOpen.write(false)
+    })
+    expect(text(root)).toBe("")
+    expect(log).toStrictEqual(["render", "init", "start", "stop"])
+
+    act(root, () => {
+      isOpen.write(true)
+    })
+    expect(text(root)).toBe("child")
+    expect(log).toStrictEqual(["render", "init", "start", "stop", "render", "init", "start"])
+
+    root.unmount()
+    expect(text(root)).toBe("")
+    expect(log).toStrictEqual([
+      "render",
+      "init",
+      "start",
+      "stop",
+      "render",
+      "init",
+      "start",
+      "stop",
+    ])
+  })
+
+  it("retains surviving unkeyed positions and initializes readded positions afresh", async () => {
+    const user = userEvent.setup()
+    const labels = Signal(["b", "a"])
+
+    const Counter = ({ label }: { label: string }) => {
+      const count = useRef(() => Signal(0))
+
+      return (
+        <button type="button" onClick={() => count.write((value) => value + 1)}>
+          {label}:{use(count)}
+        </button>
+      )
+    }
+
+    const App = () => (
+      <div>
+        {use(labels).map((label) => (
+          <Counter label={label} />
+        ))}
+      </div>
+    )
+
+    const { act, container } = render(<App />)
+
+    expect(container.textContent).toBe("b:0a:0")
+
+    await user.click(screen.getByRole("button", { name: "a:0" }))
+
+    expect(container.textContent).toBe("b:0a:1")
+
+    act(() => {
+      labels.write(["a"])
+    })
+
+    expect(container.textContent).toBe("a:0")
+
+    act(() => {
+      labels.write(["a", "b"])
+    })
+
+    expect(container.textContent).toBe("a:0b:0")
+  })
+})
+
+describe("tracking-owner", () => {
+  it("updates the child without rendering the parent", () => {
+    const count = Signal(0)
+    const onParentRender = vi.fn()
+
+    const Child = () => <div>{use(count)}</div>
+
+    const App = () => {
+      onParentRender()
+
+      return (
+        <div>
+          <Child />
+        </div>
+      )
+    }
+
+    const root = mount(<App />)
+
+    expect(text(root)).toBe("0")
+    expect(onParentRender).toHaveBeenCalledOnce()
+
+    act(root, () => {
+      count.write(1)
+    })
+    expect(text(root)).toBe("1")
+    expect(onParentRender).toHaveBeenCalledOnce()
+  })
+
+  it("renders the child once when both parent and child read the changed signal", () => {
+    const count = Signal(0)
+    const onChildRender = vi.fn()
+
+    const Child = () => {
+      onChildRender()
+
+      return <span>{use(count)}</span>
+    }
+
+    const App = () => (
+      <div>
+        {use(count)}:<Child />
+      </div>
+    )
+
+    const root = mount(<App />)
+
+    expect(text(root)).toBe("0:0")
+    expect(onChildRender).toHaveBeenCalledOnce()
+
+    act(root, () => {
+      count.write(1)
+    })
+    expect(text(root)).toBe("1:1")
+    expect(onChildRender).toHaveBeenCalledTimes(2)
+  })
+})

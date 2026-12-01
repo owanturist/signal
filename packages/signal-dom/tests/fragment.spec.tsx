@@ -1,0 +1,158 @@
+import { Signal } from "@owanturist/signal"
+import { keyed, use, useEffect, useRef } from "@owanturist/signal-dom"
+import { screen } from "@testing-library/dom"
+import userEvent from "@testing-library/user-event"
+
+import { render } from "./helpers"
+
+const FRAGMENT_LABEL = /^(?:before\||\|after|[ab])$/u
+
+describe("changed-identity", () => {
+  it("cleans only a removed group's components after reordering and cleans survivors on unmount", () => {
+    const log: Array<string> = []
+
+    const labels = Signal(["a", "b"])
+
+    const Content = ({ label }: { label: string }) => {
+      useEffect(() => {
+        log.push(`start:${label}`)
+
+        return () => {
+          log.push(`stop:${label}`)
+        }
+      }, [label])
+
+      return <p>{label}</p>
+    }
+
+    const App = () => (
+      <>
+        <span>before|</span>
+        {use(labels).map((label) =>
+          keyed(label, () => (
+            <>
+              <Content label={label} />
+              <span>{label}</span>
+            </>
+          )),
+        )}
+        <span>|after</span>
+      </>
+    )
+
+    const { act, container, unmount } = render(<App />)
+
+    expect(container.textContent).toBe("before|aabb|after")
+    expect(log).toStrictEqual(["start:a", "start:b"])
+
+    act(() => {
+      labels.write(["b", "a"])
+    })
+
+    expect(container.textContent).toBe("before|bbaa|after")
+
+    act(() => {
+      labels.write(["b"])
+    })
+
+    expect(container.textContent).toBe("before|bb|after")
+    expect(log).toStrictEqual(["start:a", "start:b", "stop:a"])
+
+    unmount()
+
+    expect(container.childNodes).toHaveLength(0)
+    expect(log).toStrictEqual(["start:a", "start:b", "stop:a", "stop:b"])
+  })
+})
+
+describe("reorder", () => {
+  it("moves each keyed group together and retains component state", async () => {
+    const log: Array<string> = []
+
+    const user = userEvent.setup()
+    const labels = Signal(["a", "b"])
+
+    const Counter = ({ label }: { label: string }) => {
+      const count = useRef(() => Signal(0))
+
+      useEffect(() => {
+        log.push(`start:${label}`)
+
+        return () => {
+          log.push(`stop:${label}`)
+        }
+      }, [label])
+
+      return (
+        <button type="button" onClick={() => count.write((value) => value + 1)}>
+          {label}:{use(count)}
+        </button>
+      )
+    }
+
+    const App = () => (
+      <>
+        <span>before|</span>
+        {use(labels).map((label) =>
+          keyed(label, () => (
+            <>
+              <Counter label={label} />
+              <span>{label}</span>
+            </>
+          )),
+        )}
+        <span>|after</span>
+      </>
+    )
+
+    const { act, container } = render(<App />)
+
+    expect(container.textContent).toBe("before|a:0ab:0b|after")
+    expect(screen.getAllByText(FRAGMENT_LABEL)).toHaveLength(4)
+    expect(log).toStrictEqual(["start:a", "start:b"])
+
+    const second = screen.getByRole("button", { name: "b:0" })
+
+    await user.click(second)
+    act(() => {
+      labels.write(["b", "a"])
+    })
+
+    const [first] = screen.getAllByRole("button")
+    expect(first).toBe(second)
+    expect(container.textContent).toBe("before|b:1ba:0a|after")
+    expect(log).toStrictEqual(["start:a", "start:b"])
+  })
+})
+
+describe("empty-region", () => {
+  it("preserves an empty fragment's position when it becomes visible", () => {
+    const active = Signal(false)
+
+    const Middle = () => <>{use(active) && <span>middle</span>}</>
+
+    const { act, container, unmount } = render(
+      <div>
+        before
+        <Middle />
+        after
+      </div>,
+    )
+
+    expect(container.textContent).toBe("beforeafter")
+
+    act(() => {
+      active.write(true)
+    })
+
+    expect(container.textContent).toBe("beforemiddleafter")
+
+    act(() => {
+      active.write(false)
+    })
+
+    expect(container.textContent).toBe("beforeafter")
+
+    unmount()
+  })
+})

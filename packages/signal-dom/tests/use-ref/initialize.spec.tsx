@@ -1,0 +1,546 @@
+import { type Monitor, Signal } from "@owanturist/signal"
+import { act, mount, use, useEffect, useRef } from "@owanturist/signal-dom"
+import { screen } from "@testing-library/dom"
+import userEvent from "@testing-library/user-event"
+
+import { render, text } from "../helpers"
+
+describe("component-render", () => {
+  it("passes exactly one untracked monitor without subscribing the component", ({ monitor }) => {
+    const source = Signal(1)
+    const tick = Signal(0)
+    const onRender = vi.fn()
+    const init = vi.fn((monitor: Monitor) => source.read(monitor))
+
+    const App = () => {
+      use(tick)
+      onRender()
+
+      const value = useRef(init)
+
+      expectTypeOf(value).toEqualTypeOf<number>()
+
+      return <div>{value}</div>
+    }
+
+    const root = mount(<App />)
+
+    expect(text(root)).toBe("1")
+    expect(source.read(monitor)).toBe(1)
+    expect(init).toHaveBeenCalledExactlyOnceWith(monitor)
+    expect(onRender).toHaveBeenCalledOnce()
+
+    act(root, () => {
+      source.write(2)
+    })
+    expect(source.read(monitor)).toBe(2)
+    expect(onRender).toHaveBeenCalledOnce()
+    expect(text(root)).toBe("1")
+
+    act(root, () => {
+      tick.write(1)
+    })
+    expect(onRender).toHaveBeenCalledTimes(2)
+    expect(init).toHaveBeenCalledOnce()
+    expect(text(root)).toBe("1")
+
+    root.unmount()
+  })
+})
+
+describe("effect-callback", () => {
+  it("rejects calls without executing the initializer", () => {
+    const log: Array<string> = []
+
+    const Content = () => {
+      useEffect(() => {
+        log.push("effect")
+        expect(() =>
+          useRef(() => {
+            log.push("initializer")
+            return 1
+          }),
+        ).toThrow("useRef can only be called while a component renders")
+      }, [])
+
+      return null
+    }
+
+    render(<Content />)
+
+    expect(log).toStrictEqual(["effect"])
+  })
+})
+
+describe("effect-cleanup", () => {
+  it("rejects calls without executing the initializer", () => {
+    const log: Array<string> = []
+
+    const Content = () => {
+      useEffect(
+        () => () => {
+          log.push("cleanup")
+          expect(() =>
+            useRef(() => {
+              log.push("initializer")
+              return 1
+            }),
+          ).toThrow("useRef can only be called while a component renders")
+        },
+        [],
+      )
+
+      return null
+    }
+
+    const { unmount } = render(<Content />)
+
+    expect(log).toStrictEqual([])
+
+    unmount()
+
+    expect(log).toStrictEqual(["cleanup"])
+  })
+})
+
+describe("dom-ref-callback", () => {
+  it("rejects calls without executing the initializer", () => {
+    const log: Array<string> = []
+
+    const Content = () => (
+      <p
+        ref={() => {
+          log.push("ref")
+          expect(() =>
+            useRef(() => {
+              log.push("initializer")
+              return 1
+            }),
+          ).toThrow("useRef can only be called while a component renders")
+        }}
+      />
+    )
+
+    const { unmount } = render(<Content />)
+
+    expect(log).toStrictEqual(["ref"])
+
+    unmount()
+
+    expect(log).toStrictEqual(["ref", "ref"])
+  })
+})
+
+describe("event-handler", () => {
+  it("rejects calls without executing the initializer", async () => {
+    const log: Array<string> = []
+
+    const user = userEvent.setup()
+
+    const Content = () => (
+      <button
+        type="button"
+        onClick={() => {
+          log.push("event")
+          expect(() =>
+            useRef(() => {
+              log.push("initializer")
+              return 1
+            }),
+          ).toThrow("useRef can only be called while a component renders")
+        }}
+      >
+        Read
+      </button>
+    )
+
+    render(<Content />)
+
+    expect(log).toStrictEqual([])
+
+    await user.click(screen.getByRole("button", { name: "Read" }))
+
+    expect(log).toStrictEqual(["event"])
+  })
+})
+
+describe("timer-callback", () => {
+  it("rejects calls without executing the initializer", () => {
+    const log: Array<string> = []
+
+    vi.useFakeTimers()
+
+    const Content = () => {
+      setTimeout(() => {
+        log.push("timer")
+        expect(() =>
+          useRef(() => {
+            log.push("initializer")
+            return 1
+          }),
+        ).toThrow("useRef can only be called while a component renders")
+      }, 0)
+
+      return null
+    }
+
+    render(<Content />)
+
+    expect(log).toStrictEqual([])
+
+    vi.runAllTimers()
+
+    expect(log).toStrictEqual(["timer"])
+
+    vi.useRealTimers()
+  })
+})
+
+describe("promise-continuation", () => {
+  it("rejects calls without executing the initializer", async () => {
+    const log: Array<string> = []
+
+    let continuation = Promise.resolve()
+
+    const Content = () => {
+      continuation = Promise.resolve().then(() => {
+        log.push("continuation")
+        expect(() =>
+          useRef(() => {
+            log.push("initializer")
+            return 1
+          }),
+        ).toThrow("useRef can only be called while a component renders")
+      })
+
+      return null
+    }
+
+    render(<Content />)
+
+    expect(log).toStrictEqual([])
+
+    await continuation
+
+    expect(log).toStrictEqual(["continuation"])
+  })
+})
+
+describe("standalone-call", () => {
+  it("rejects calls without executing the initializer", () => {
+    const log: Array<string> = []
+
+    expect(() =>
+      useRef(() => {
+        log.push("initializer")
+        return 1
+      }),
+    ).toThrow("useRef can only be called while a component renders")
+
+    expect(log).toStrictEqual([])
+  })
+})
+
+describe("render-callback-prop", () => {
+  it("retains values in the executing child and resets them after removal", () => {
+    const log: Array<unknown> = []
+
+    const source = Signal(1)
+    const visible = Signal(true)
+
+    const Content = ({ read }: { read: (value: number) => number }) => {
+      const value = use(source)
+      log.push(value)
+      return <p>{read(value)}</p>
+    }
+
+    const App = () => {
+      log.push("parent")
+      return use(visible) && <Content read={(value) => useRef(() => value)} />
+    }
+
+    const { act } = render(<App />)
+
+    expect(screen.getByText("1")).toBeInTheDocument()
+    expect(log).toStrictEqual(["parent", 1])
+
+    act(() => {
+      source.write(2)
+    })
+
+    expect(screen.getByText("1")).toBeInTheDocument()
+    expect(log).toStrictEqual(["parent", 1, 2])
+
+    act(() => {
+      visible.write(false)
+    })
+
+    expect(screen.queryByText("1")).not.toBeInTheDocument()
+    expect(log).toStrictEqual(["parent", 1, 2, "parent"])
+
+    act(() => {
+      visible.write(true)
+    })
+
+    expect(screen.getByText("2")).toBeInTheDocument()
+    expect(log).toStrictEqual(["parent", 1, 2, "parent", "parent", 2])
+  })
+})
+
+describe("early-return", () => {
+  it("retains preceding values and reinitializes skipped values on reactivation", () => {
+    const log: Array<string> = []
+
+    const active = Signal(false)
+    const input = Signal("first")
+    const tick = Signal(0)
+
+    const App = () => {
+      use(tick)
+
+      const retained = useRef(() => {
+        log.push("retained")
+
+        return use(input)
+      })
+
+      if (!use(active)) {
+        return <div>{retained}</div>
+      }
+
+      const conditional = useRef(() => {
+        log.push("conditional")
+
+        return use(input)
+      })
+
+      return (
+        <div>
+          {retained}:{conditional}
+        </div>
+      )
+    }
+
+    const root = mount(<App />)
+
+    expect(text(root)).toBe("first")
+    expect(log).toStrictEqual(["retained"])
+
+    act(root, () => {
+      active.write(true)
+    })
+
+    expect(text(root)).toBe("first:first")
+    expect(log).toStrictEqual(["retained", "conditional"])
+
+    act(root, () => {
+      input.write("second")
+      tick.write(1)
+    })
+
+    expect(text(root)).toBe("first:first")
+    expect(log).toStrictEqual(["retained", "conditional"])
+
+    act(root, () => {
+      active.write(false)
+    })
+
+    expect(text(root)).toBe("first")
+    expect(log).toStrictEqual(["retained", "conditional"])
+
+    act(root, () => {
+      active.write(true)
+    })
+
+    expect(text(root)).toBe("first:second")
+    expect(log).toStrictEqual(["retained", "conditional", "conditional"])
+
+    root.unmount()
+  })
+})
+
+describe("initial", () => {
+  it("initializes once and retains the value across renders", async () => {
+    const user = userEvent.setup()
+    const tick = Signal(0)
+    const init = vi.fn(() => Signal(0))
+
+    const App = () => {
+      use(tick)
+
+      const count = useRef(init)
+
+      expectTypeOf(count).toEqualTypeOf<Signal<number>>()
+
+      return (
+        <button type="button" onClick={() => count.write((value) => value + 1)}>
+          count:{use(count)}
+        </button>
+      )
+    }
+
+    const { act, root, unmount } = render(<App />)
+
+    expect(text(root)).toBe("count:0")
+    expect(init).toHaveBeenCalledOnce()
+
+    await user.click(screen.getByRole("button", { name: "count:0" }))
+
+    expect(text(root)).toBe("count:1")
+
+    act(() => {
+      tick.write(1)
+    })
+    expect(text(root)).toBe("count:1")
+    expect(init).toHaveBeenCalledOnce()
+
+    unmount()
+  })
+})
+
+describe("update", () => {
+  it("retains undefined without calling the initializer again", () => {
+    const tick = Signal(0)
+    const init = vi.fn(() => undefined)
+
+    const App = () => {
+      use(tick)
+      expect(useRef(init)).toBeUndefined()
+
+      return null
+    }
+
+    const root = mount(<App />)
+
+    expect(init).toHaveBeenCalledOnce()
+
+    act(root, () => {
+      tick.write(1)
+    })
+    expect(init).toHaveBeenCalledOnce()
+
+    root.unmount()
+  })
+
+  it("retains a returned function without invoking it", () => {
+    const log: Array<typeof callback> = []
+
+    const tick = Signal(0)
+    const callback = vi.fn((value: number) => value + 1)
+    const init = vi.fn(() => callback)
+
+    const App = () => {
+      use(tick)
+
+      const saved = useRef(init)
+
+      expectTypeOf(saved).toEqualTypeOf<typeof callback>()
+      log.push(saved)
+
+      return null
+    }
+
+    const root = mount(<App />)
+
+    expect(log).toStrictEqual([callback])
+    expect(init).toHaveBeenCalledOnce()
+    expect(callback).not.toHaveBeenCalled()
+
+    act(root, () => {
+      tick.write(1)
+    })
+    expect(log).toStrictEqual([callback, callback])
+    expect(init).toHaveBeenCalledOnce()
+    expect(callback).not.toHaveBeenCalled()
+
+    root.unmount()
+  })
+})
+
+describe("branch-change", () => {
+  it("initializes afresh after switching away and back", () => {
+    const log: Array<string> = []
+
+    const active = Signal(true)
+    const input = Signal("first")
+
+    const App = () => {
+      if (use(active)) {
+        const value = useRef(() => {
+          const current = use(input)
+          log.push(`init:${current}`)
+
+          return current
+        })
+
+        return <div>{value}</div>
+      }
+      return <div>inactive</div>
+    }
+
+    const root = mount(<App />)
+
+    expect(text(root)).toBe("first")
+    expect(log).toStrictEqual(["init:first"])
+
+    act(root, () => {
+      active.write(false)
+      input.write("second")
+    })
+
+    expect(text(root)).toBe("inactive")
+    expect(log).toStrictEqual(["init:first"])
+
+    act(root, () => {
+      active.write(true)
+    })
+
+    expect(text(root)).toBe("second")
+    expect(log).toStrictEqual(["init:first", "init:second"])
+
+    root.unmount()
+  })
+})
+
+describe("sibling-hook-change", () => {
+  it("retains its value when a sibling effect is removed and reintroduced", () => {
+    const log: Array<string> = []
+
+    const hasEffect = Signal(true)
+
+    const App = () => {
+      const value = useRef(() => {
+        log.push("initialize")
+
+        return "retained"
+      })
+
+      if (use(hasEffect)) {
+        useEffect(() => undefined, [])
+      }
+
+      return <div>{value}</div>
+    }
+
+    const root = mount(<App />)
+
+    expect(text(root)).toBe("retained")
+    expect(log).toStrictEqual(["initialize"])
+
+    act(root, () => {
+      hasEffect.write(false)
+    })
+
+    expect(text(root)).toBe("retained")
+    expect(log).toStrictEqual(["initialize"])
+
+    act(root, () => {
+      hasEffect.write(true)
+    })
+
+    expect(text(root)).toBe("retained")
+    expect(log).toStrictEqual(["initialize"])
+
+    root.unmount()
+  })
+})

@@ -1,0 +1,495 @@
+// @vitest-environment node
+
+import { Signal, untracked } from "@owanturist/signal"
+import { act, keyed, mount, use, useEffect, useRef } from "@owanturist/signal-dom"
+
+import { text } from "../helpers"
+
+describe("initial", () => {
+  it("passes no arguments on initial and signal-driven runs", () => {
+    const log: Array<Array<unknown>> = []
+
+    const source = Signal(0)
+
+    const App = () => {
+      useEffect((...args: Array<unknown>) => {
+        log.push(args)
+        use(source)
+      }, [])
+
+      return null
+    }
+
+    const root = mount(<App />)
+
+    expect(log).toStrictEqual([[]])
+
+    act(root, () => {
+      source.write(1)
+    })
+
+    expect(log).toStrictEqual([[], []])
+
+    root.unmount()
+  })
+
+  it("runs after the render commits, children before parents", () => {
+    const log: Array<string> = []
+
+    const Child = () => {
+      log.push("child render")
+      useEffect(() => {
+        log.push("child effect")
+      }, [])
+
+      return <div />
+    }
+
+    const Parent = () => {
+      log.push("parent render")
+      useEffect(() => {
+        log.push("parent effect")
+      }, [])
+
+      return (
+        <div>
+          <Child />
+        </div>
+      )
+    }
+
+    mount(<Parent />)
+
+    expect(log).toStrictEqual(["parent render", "child render", "child effect", "parent effect"])
+  })
+})
+
+describe("update", () => {
+  it("queues a component render when it writes a signal the component reads", () => {
+    const count = Signal(0)
+
+    const App = () => {
+      useEffect(() => {
+        count.write(1)
+      }, [])
+
+      return <div>{use(count)}</div>
+    }
+
+    const root = mount(<App />)
+
+    expect(text(root)).toBe("0")
+
+    act(root, () => undefined)
+    expect(text(root)).toBe("1")
+  })
+})
+
+describe("keyed-reorder", () => {
+  it("retains surviving listeners and cleans up only removed items", () => {
+    const log: Array<string> = []
+
+    const items = Signal(["a", "b"])
+
+    function useItem(item: string) {
+      useEffect(() => {
+        log.push(`start:${item}`)
+
+        return () => {
+          log.push(`stop:${item}`)
+        }
+      }, [item])
+    }
+
+    const App = () => {
+      for (const item of use(items)) {
+        keyed(item, () => {
+          useItem(item)
+        })
+      }
+
+      return null
+    }
+
+    const root = mount(<App />)
+    expect(log).toStrictEqual(["start:a", "start:b"])
+
+    act(root, () => {
+      items.write(["b", "a"])
+    })
+    expect(log).toStrictEqual(["start:a", "start:b"])
+
+    act(root, () => {
+      items.write(["b"])
+    })
+    expect(log).toStrictEqual(["start:a", "start:b", "stop:a"])
+
+    root.unmount()
+    expect(log).toStrictEqual(["start:a", "start:b", "stop:a", "stop:b"])
+  })
+})
+
+describe("errors", () => {
+  it("restores untracked reads after a throw", ({ monitor }) => {
+    const log: Array<number> = []
+
+    const source = Signal(0)
+
+    const App = () => {
+      useEffect(() => {
+        const value = use(source)
+
+        if (value > 0) {
+          throw new Error("effect failed")
+        }
+
+        log.push(value)
+      }, [])
+
+      return null
+    }
+
+    const root = mount(<App />)
+
+    expect(log).toStrictEqual([0])
+    expect(use((current) => current)).toBe(monitor)
+
+    expect(() =>
+      act(root, () => {
+        source.write(1)
+      }),
+    ).toThrow("effect failed")
+    expect(log).toStrictEqual([0])
+    expect(use((current) => current)).toBe(monitor)
+    expect(use(source)).toBe(1)
+
+    root.unmount()
+  })
+})
+
+describe("host-render", () => {
+  it("ignores writes to explicitly untracked reads", () => {
+    const log: Array<number> = []
+
+    const source = Signal(0)
+    const tick = Signal(0)
+
+    const App = () => {
+      use(tick)
+      useEffect(() => {
+        log.push(untracked(source))
+      }, [])
+
+      return null
+    }
+
+    const root = mount(<App />)
+
+    expect(log).toStrictEqual([0])
+
+    act(root, () => {
+      source.write(1)
+    })
+    act(root, () => {
+      tick.write(1)
+    })
+    expect(log).toStrictEqual([0])
+
+    root.unmount()
+  })
+})
+
+describe("signal-write", () => {
+  it("refreshes signal subscriptions on signal-driven re-runs", () => {
+    const log: Array<number> = []
+
+    const first = Signal(0)
+    const second = Signal(10)
+    const selection = Signal(true)
+
+    const App = () => {
+      useEffect(() => {
+        const source = use(selection) ? first : second
+
+        log.push(use(source))
+      }, [])
+
+      return null
+    }
+
+    const root = mount(<App />)
+    expect(log).toStrictEqual([0])
+
+    act(root, () => {
+      selection.write(false)
+    })
+    expect(log).toStrictEqual([0, 10])
+
+    act(root, () => {
+      first.write(1)
+    })
+    expect(log).toStrictEqual([0, 10])
+
+    act(root, () => {
+      second.write(11)
+    })
+    expect(log).toStrictEqual([0, 10, 11])
+
+    root.unmount()
+  })
+})
+
+describe("dependency-change", () => {
+  it("replaces signal subscriptions when explicit dependencies select a different source", () => {
+    const log: Array<number> = []
+
+    const first = Signal(0)
+    const second = Signal(10)
+    const selection = Signal(true)
+
+    const App = () => {
+      const source = use(selection) ? first : second
+
+      useEffect(() => {
+        log.push(use(source))
+      }, [source])
+
+      return null
+    }
+
+    const root = mount(<App />)
+    expect(log).toStrictEqual([0])
+
+    act(root, () => {
+      selection.write(false)
+    })
+    expect(log).toStrictEqual([0, 10])
+
+    act(root, () => {
+      first.write(1)
+    })
+    expect(log).toStrictEqual([0, 10])
+
+    act(root, () => {
+      second.write(11)
+    })
+    expect(log).toStrictEqual([0, 10, 11])
+
+    root.unmount()
+  })
+})
+
+describe("cancellation", () => {
+  it("skips the rerun when the same write removes its registration", () => {
+    const log: Array<string> = []
+
+    const value = Signal("on")
+
+    const App = () => {
+      const current = use(value)
+
+      if (current) {
+        useEffect(() => {
+          log.push(`start:${use(value)}`)
+
+          return () => {
+            log.push("stop")
+          }
+        }, [])
+      }
+
+      return <div />
+    }
+
+    const root = mount(<App />)
+
+    expect(log).toStrictEqual(["start:on"])
+
+    act(root, () => {
+      value.write("")
+    })
+
+    expect(log).toStrictEqual(["start:on", "stop"])
+  })
+})
+
+describe("unmount", () => {
+  it("cleans the active run and disconnects its signal subscriptions", () => {
+    const log: Array<string> = []
+
+    const source = Signal(0)
+
+    const App = () => {
+      useEffect(() => {
+        const value = use(source)
+        log.push(`start:${value}`)
+
+        return () => {
+          log.push(`stop:${value}`)
+        }
+      }, [])
+
+      return null
+    }
+
+    const root = mount(<App />)
+
+    expect(log).toStrictEqual(["start:0"])
+
+    act(root, () => {
+      root.unmount()
+      source.write(1)
+    })
+
+    expect(log).toStrictEqual(["start:0", "stop:0"])
+  })
+})
+
+describe("queued-first-run", () => {
+  it("cancels the first run when a pending render removes its registration", () => {
+    const log: Array<string> = []
+
+    const value = Signal(0)
+
+    const App = () => {
+      const current = use(value)
+
+      if (current === 1) {
+        value.write(2)
+        useEffect(() => {
+          log.push("start")
+
+          return () => {
+            log.push("stop")
+          }
+        }, [])
+      }
+
+      return <div>{current}</div>
+    }
+
+    const root = mount(<App />)
+
+    expect(text(root)).toBe("0")
+    expect(log).toStrictEqual([])
+
+    act(root, () => {
+      value.write(1)
+    })
+
+    expect(text(root)).toBe("2")
+    expect(log).toStrictEqual([])
+
+    root.unmount()
+  })
+})
+
+describe("queued-rerun", () => {
+  it("cancels the rerun and cleans up when a later render removes its registration", () => {
+    const log: Array<string> = []
+
+    const value = Signal(0)
+
+    const App = () => {
+      const current = use(value)
+
+      if (current === 1) {
+        value.write(2)
+      }
+
+      if (current < 2) {
+        useEffect(() => {
+          log.push(`start:${current}`)
+
+          return () => {
+            log.push(`stop:${current}`)
+          }
+        }, [current])
+      }
+
+      return null
+    }
+
+    const root = mount(<App />)
+    expect(log).toStrictEqual(["start:0"])
+
+    act(root, () => {
+      value.write(1)
+    })
+    expect(log).toStrictEqual(["start:0", "stop:0"])
+
+    root.unmount()
+  })
+
+  it("cancels a pending rerun when the root unmounts", () => {
+    const log: Array<string> = []
+
+    const source = Signal(0)
+
+    const App = () => {
+      useEffect(() => {
+        const value = use(source)
+        log.push(`start:${value}`)
+
+        return () => {
+          log.push(`stop:${value}`)
+        }
+      }, [])
+
+      return null
+    }
+
+    const root = mount(<App />)
+
+    expect(log).toStrictEqual(["start:0"])
+
+    act(root, () => {
+      source.write(1)
+      root.unmount()
+    })
+
+    expect(log).toStrictEqual(["start:0", "stop:0"])
+  })
+})
+
+describe("sibling-hook-change", () => {
+  it("keeps the active run when a sibling ref is removed and reintroduced", () => {
+    const log: Array<string> = []
+
+    const hasRef = Signal(true)
+
+    const App = () => {
+      if (use(hasRef)) {
+        useRef(() => 0)
+      }
+
+      useEffect(() => {
+        log.push("start")
+
+        return () => {
+          log.push("stop")
+        }
+      }, [])
+
+      return null
+    }
+
+    const root = mount(<App />)
+
+    expect(log).toStrictEqual(["start"])
+
+    act(root, () => {
+      hasRef.write(false)
+    })
+
+    expect(log).toStrictEqual(["start"])
+
+    act(root, () => {
+      hasRef.write(true)
+    })
+
+    expect(log).toStrictEqual(["start"])
+
+    root.unmount()
+  })
+})

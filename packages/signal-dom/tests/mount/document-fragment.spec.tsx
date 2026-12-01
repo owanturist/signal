@@ -1,0 +1,75 @@
+import { Signal } from "@owanturist/signal"
+import { act, mount, use } from "@owanturist/signal-dom"
+
+describe("initial", () => {
+  it("renders content into the fragment", () => {
+    const fragment = document.createDocumentFragment()
+
+    const root = mount(<span>fragment</span>, fragment)
+
+    expect(fragment.textContent).toBe("fragment")
+
+    root.unmount()
+  })
+})
+
+describe("update", () => {
+  it("keeps content reactive after insertion into an element", () => {
+    const container = document.createElement("main")
+    const fragment = document.createDocumentFragment()
+    const active = Signal(false)
+
+    const App = () => (use(active) ? <div>visible</div> : null)
+
+    const root = mount(<App />, fragment)
+
+    expect(fragment.textContent).toBe("")
+
+    act(root, () => {
+      container.append(fragment)
+      active.write(true)
+    })
+
+    expect(container.textContent).toBe("visible")
+    expect(fragment.childNodes).toHaveLength(0)
+
+    act(root, () => {
+      active.write(false)
+    })
+
+    expect(container.textContent).toBe("")
+
+    root.unmount()
+  })
+})
+
+describe("unmount", () => {
+  it("removes mounted content from the fragment", () => {
+    const fragment = document.createDocumentFragment()
+
+    const root = mount(<span>fragment</span>, fragment)
+
+    expect(fragment.textContent).toBe("fragment")
+
+    root.unmount()
+
+    expect(fragment.childNodes).toHaveLength(0)
+  })
+
+  it("removes mounted content after the fragment is inserted into an element", () => {
+    const container = document.createElement("main")
+    const fragment = document.createDocumentFragment()
+
+    const root = mount(<span>fragment</span>, fragment)
+
+    expect(fragment.textContent).toBe("fragment")
+
+    container.append(fragment)
+
+    expect(container.textContent).toBe("fragment")
+
+    root.unmount()
+
+    expect(container.childNodes).toHaveLength(0)
+  })
+})

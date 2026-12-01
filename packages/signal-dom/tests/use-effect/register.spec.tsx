@@ -1,0 +1,350 @@
+import { Signal } from "@owanturist/signal"
+import { type Child, act, mount, use, useEffect } from "@owanturist/signal-dom"
+import { screen } from "@testing-library/dom"
+import userEvent from "@testing-library/user-event"
+
+import { Effect } from "../fixtures/uncompiled"
+import { render, text } from "../helpers"
+
+describe("effect-callback", () => {
+  it("rejects calls outside component rendering", () => {
+    const log: Array<string> = []
+
+    const Content = () => {
+      useEffect(() => {
+        log.push("effect")
+        expect(() => useEffect(() => undefined, [])).toThrow(
+          "useEffect can only be called while a component renders",
+        )
+      }, [])
+
+      return null
+    }
+
+    render(<Content />)
+
+    expect(log).toStrictEqual(["effect"])
+  })
+})
+
+describe("effect-cleanup", () => {
+  it("rejects calls outside component rendering", () => {
+    const log: Array<string> = []
+
+    const Content = () => {
+      useEffect(
+        () => () => {
+          log.push("cleanup")
+          expect(() => useEffect(() => undefined, [])).toThrow(
+            "useEffect can only be called while a component renders",
+          )
+        },
+        [],
+      )
+
+      return null
+    }
+
+    const { unmount } = render(<Content />)
+
+    expect(log).toStrictEqual([])
+
+    unmount()
+
+    expect(log).toStrictEqual(["cleanup"])
+  })
+})
+
+describe("dom-ref-callback", () => {
+  it("rejects calls outside component rendering", () => {
+    const log: Array<string> = []
+
+    const Content = () => (
+      <p
+        ref={() => {
+          log.push("ref")
+          expect(() => useEffect(() => undefined, [])).toThrow(
+            "useEffect can only be called while a component renders",
+          )
+        }}
+      />
+    )
+
+    const { unmount } = render(<Content />)
+
+    expect(log).toStrictEqual(["ref"])
+
+    unmount()
+
+    expect(log).toStrictEqual(["ref", "ref"])
+  })
+})
+
+describe("event-handler", () => {
+  it("rejects calls outside component rendering", async () => {
+    const log: Array<string> = []
+
+    const user = userEvent.setup()
+
+    const Content = () => (
+      <button
+        type="button"
+        onClick={() => {
+          log.push("event")
+          expect(() => useEffect(() => undefined, [])).toThrow(
+            "useEffect can only be called while a component renders",
+          )
+        }}
+      >
+        Read
+      </button>
+    )
+
+    render(<Content />)
+
+    expect(log).toStrictEqual([])
+
+    await user.click(screen.getByRole("button", { name: "Read" }))
+
+    expect(log).toStrictEqual(["event"])
+  })
+})
+
+describe("timer-callback", () => {
+  it("rejects calls outside component rendering", () => {
+    const log: Array<string> = []
+
+    vi.useFakeTimers()
+
+    const Content = () => {
+      setTimeout(() => {
+        log.push("timer")
+        expect(() => useEffect(() => undefined, [])).toThrow(
+          "useEffect can only be called while a component renders",
+        )
+      }, 0)
+
+      return null
+    }
+
+    render(<Content />)
+
+    expect(log).toStrictEqual([])
+
+    vi.runAllTimers()
+
+    expect(log).toStrictEqual(["timer"])
+
+    vi.useRealTimers()
+  })
+})
+
+describe("promise-continuation", () => {
+  it("rejects calls outside component rendering", async () => {
+    const log: Array<string> = []
+
+    let continuation = Promise.resolve()
+
+    const Content = () => {
+      continuation = Promise.resolve().then(() => {
+        log.push("continuation")
+        expect(() => useEffect(() => undefined, [])).toThrow(
+          "useEffect can only be called while a component renders",
+        )
+      })
+
+      return null
+    }
+
+    render(<Content />)
+
+    expect(log).toStrictEqual([])
+
+    await continuation
+
+    expect(log).toStrictEqual(["continuation"])
+  })
+})
+
+describe("standalone-call", () => {
+  it("rejects calls outside component rendering", () => {
+    expect(() => useEffect(() => undefined, [])).toThrow(
+      "useEffect can only be called while a component renders",
+    )
+  })
+})
+
+describe("render-callback-prop", () => {
+  it("owns the registered effect in the executing child", () => {
+    const log: Array<string> = []
+
+    const visible = Signal(true)
+
+    const Content = ({ renderContent }: { renderContent: () => Child }) => renderContent()
+
+    const App = () =>
+      use(visible) && (
+        <Content
+          renderContent={() => {
+            useEffect(() => {
+              log.push("start")
+
+              return () => {
+                log.push("stop")
+              }
+            }, [])
+
+            return null
+          }}
+        />
+      )
+
+    const { act } = render(<App />)
+
+    expect(log).toStrictEqual(["start"])
+
+    act(() => {
+      visible.write(false)
+    })
+
+    expect(log).toStrictEqual(["start", "stop"])
+  })
+})
+
+describe("without-compiler", () => {
+  it("reports the compiler requirement", () => {
+    expect(() => mount(<Effect />)).toThrow("useEffect requires the signal-dom hooks compiler.")
+  })
+})
+
+describe("if-else", () => {
+  it("starts on activation, retains the active run, and restarts after cleanup", () => {
+    const log: Array<string> = []
+
+    const active = Signal(false)
+    const tick = Signal(0)
+
+    const App = () => {
+      use(tick)
+
+      if (use(active)) {
+        useEffect(() => {
+          log.push("start")
+
+          return () => {
+            log.push("stop")
+          }
+        }, [])
+      }
+
+      return <div />
+    }
+
+    const root = mount(<App />)
+    expect(log).toStrictEqual([])
+
+    act(root, () => {
+      active.write(true)
+    })
+    expect(log).toStrictEqual(["start"])
+
+    // a re-render that still takes the branch keeps the effect running
+    act(root, () => {
+      tick.write(1)
+    })
+    expect(log).toStrictEqual(["start"])
+
+    act(root, () => {
+      active.write(false)
+    })
+    expect(log).toStrictEqual(["start", "stop"])
+
+    act(root, () => {
+      active.write(true)
+    })
+    expect(log).toStrictEqual(["start", "stop", "start"])
+  })
+})
+
+describe("early-return", () => {
+  it("cleans up when an early return skips it and starts fresh when called again", () => {
+    const log: Array<string> = []
+
+    const active = Signal(false)
+    const source = Signal(0)
+
+    const App = () => {
+      if (!use(active)) {
+        return <div>closed</div>
+      }
+
+      useEffect(() => {
+        const value = use(source)
+
+        log.push(`start:${value}`)
+
+        return () => {
+          log.push(`stop:${value}`)
+        }
+      }, [])
+
+      return <div>open</div>
+    }
+
+    const root = mount(<App />)
+
+    expect(text(root)).toBe("closed")
+    expect(log).toStrictEqual([])
+
+    act(root, () => {
+      active.write(true)
+    })
+    expect(text(root)).toBe("open")
+    expect(log).toStrictEqual(["start:0"])
+
+    // no committed render skips the effect during a batched close/reopen
+    act(root, () => {
+      active.write(false)
+      active.write(true)
+    })
+    expect(text(root)).toBe("open")
+    expect(log).toStrictEqual(["start:0"])
+
+    act(root, () => {
+      active.write(false)
+    })
+    expect(text(root)).toBe("closed")
+    expect(log).toStrictEqual(["start:0", "stop:0"])
+
+    // cleanup also disconnects the effect's signal subscriptions
+    act(root, () => {
+      source.write(1)
+    })
+    expect(text(root)).toBe("closed")
+    expect(log).toStrictEqual(["start:0", "stop:0"])
+
+    act(root, () => {
+      active.write(true)
+    })
+    expect(text(root)).toBe("open")
+    expect(log).toStrictEqual(["start:0", "stop:0", "start:1"])
+
+    root.unmount()
+    expect(text(root)).toBe("")
+    expect(log).toStrictEqual(["start:0", "stop:0", "start:1", "stop:1"])
+  })
+})
+
+describe("unkeyed-loop", () => {
+  it("rejects duplicate call identities", () => {
+    const App = () => {
+      for (const _value of [1, 2]) {
+        useEffect(() => undefined, [])
+      }
+
+      return <div />
+    }
+
+    expect(() => mount(<App />)).toThrow('","effect"] is used twice in one render.')
+  })
+})

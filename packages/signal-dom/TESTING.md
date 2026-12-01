@@ -6,11 +6,13 @@ Run `pnpm check:contracts` to verify that local file links in `CONTRACTS.md` exi
 
 ## Focused assertions
 
+Use one spec per matrix row, at the operation path linked in the first column. Group its tests in `describe` blocks named exactly after the column titles, without Markdown formatting. Rows shared across tables use the same spec. A block may contain one test; omit blocks for dashes, uncovered cells, and cells that only reuse another cell's evidence.
+
 Each test verifies one matrix cell's responsibility. Other APIs may provide setup or act as probes for that responsibility; do not reassert their independent contracts. Rely on their owning cells for those checks.
 
 Use multiple assertions or transitions when they establish that one responsibility. Split a test when its assertions belong to different cells. Include only the components, hooks, and setup needed to exercise the owning cell.
 
-Name tests after the behavior verified by their matrix cell. Let the spec path identify the operation and execution context; include those details in the title only when needed to distinguish scenarios within the file.
+Name tests after the behavior verified by their matrix cell. Let the spec path identify the operation and the `describe` block identify the execution context; include those details in the test title only when needed to distinguish scenarios within the block.
 
 Assert initial values immediately after mounting, then verify each relevant transition. Include work that must not happen: unnecessary renders, replaced DOM nodes, stale subscriptions, or repeated cleanup. Inspect assertions before treating an existing test as evidence; line coverage alone does not establish a behavioral contract.
 

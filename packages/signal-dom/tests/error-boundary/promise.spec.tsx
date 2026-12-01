@@ -1,0 +1,122 @@
+import { Signal } from "@owanturist/signal"
+import { ErrorBoundary, SuspenseBoundary, use } from "@owanturist/signal-dom"
+import { screen } from "@testing-library/dom"
+
+import { deferred, render } from "../helpers"
+
+describe("initial", () => {
+  it("renders a caller-provided recovery value without showing the fallback", async () => {
+    const value = deferred<string>()
+    const recovered = value.promise.catch(() => "recovered")
+
+    const Content = () => <p>{use(recovered)}</p>
+
+    const { act } = render(
+      <ErrorBoundary fallback={<p>failed</p>}>
+        <SuspenseBoundary fallback={<p>loading</p>}>
+          <Content />
+        </SuspenseBoundary>
+      </ErrorBoundary>,
+    )
+
+    expect(screen.getByText("loading")).toBeInTheDocument()
+
+    await act(async () => {
+      value.reject(new Error("request failed"))
+      await recovered
+    })
+
+    expect(screen.getByText("recovered")).toBeInTheDocument()
+    expect(screen.queryByText("failed")).not.toBeInTheDocument()
+  })
+})
+
+describe("update", () => {
+  it.each([
+    { source: "props", suspense: "inside" },
+    { source: "signal", suspense: "inside" },
+    { source: "props", suspense: "outside" },
+    { source: "signal", suspense: "outside" },
+  ])(
+    "retries pending, rejected, and fulfilled replacements from $source with the suspense boundary $suspense",
+    async ({ source, suspense }) => {
+      const log: Array<string> = []
+
+      const failure = new Error("user missing")
+      const missing = Object.assign(Promise.reject<string>(failure), {
+        status: "rejected",
+        reason: failure,
+      })
+      const pending = deferred<string>()
+      const ready = Object.assign(Promise.resolve("Alice"), {
+        status: "fulfilled",
+        value: "Alice",
+      })
+      const cache = { missing, pending: pending.promise, ready }
+      const selected = Signal<keyof typeof cache>("missing")
+
+      missing.catch(() => undefined)
+
+      const Content = ({ id }: { id: keyof typeof cache }) => {
+        const key = source === "props" ? id : use(selected)
+
+        log.push(key)
+
+        return <h1>{use(cache[key])}</h1>
+      }
+
+      const App = () => {
+        const content = <Content id={source === "props" ? use(selected) : "missing"} />
+
+        return suspense === "inside" ? (
+          <ErrorBoundary fallback={<p>failed</p>}>
+            <SuspenseBoundary fallback={<p>loading</p>}>{content}</SuspenseBoundary>
+          </ErrorBoundary>
+        ) : (
+          <SuspenseBoundary fallback={<p>loading</p>}>
+            <ErrorBoundary fallback={<p>failed</p>}>{content}</ErrorBoundary>
+          </SuspenseBoundary>
+        )
+      }
+
+      const { act } = render(<App />)
+
+      expect(screen.getByText("failed")).toBeInTheDocument()
+      expect(screen.queryByText("loading")).not.toBeInTheDocument()
+      expect(log).toStrictEqual(["missing"])
+
+      act(() => {
+        selected.write("pending")
+      })
+
+      expect(screen.getByText("loading")).toBeInTheDocument()
+      expect(screen.queryByText("failed")).not.toBeInTheDocument()
+      expect(log).toStrictEqual(["missing", "pending"])
+
+      await act(async () => {
+        pending.reject(new Error("user deleted"))
+        await pending.promise.catch(() => undefined)
+      })
+
+      expect(screen.getByText("failed")).toBeInTheDocument()
+      expect(screen.queryByText("loading")).not.toBeInTheDocument()
+      expect(log).toStrictEqual(["missing", "pending", "pending"])
+
+      act(() => {
+        selected.write("missing")
+      })
+
+      expect(screen.getByText("failed")).toBeInTheDocument()
+      expect(log).toStrictEqual(["missing", "pending", "pending", "missing"])
+
+      act(() => {
+        selected.write("ready")
+      })
+
+      expect(screen.getByRole("heading", { name: "Alice" })).toBeInTheDocument()
+      expect(screen.queryByText("failed")).not.toBeInTheDocument()
+      expect(screen.queryByText("loading")).not.toBeInTheDocument()
+      expect(log).toStrictEqual(["missing", "pending", "pending", "missing", "ready"])
+    },
+  )
+})
