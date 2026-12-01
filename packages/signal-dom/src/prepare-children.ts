@@ -2,9 +2,11 @@ import type { DomScope } from "./dom"
 import type { Instance, RenderContext } from "./instance"
 import { type Child, type Key, isChildArray } from "./node"
 import type { Plan, Preparation } from "./preparation"
+import { isReadableSignal } from "./readable-signal"
 import { prepare } from "./reconcile"
 import { type Rendered, unmount } from "./rendered"
 import type { Scheduler } from "./scheduler"
+import { SignalChild } from "./signal-child"
 import { type PromiseRecord, Suspension } from "./use"
 
 const TEXT = Symbol("text")
@@ -40,6 +42,10 @@ function describeChild(child: Child): null | readonly [type: unknown, key: Key |
 
   if (isChildArray(child)) {
     return [FRAGMENT, undefined]
+  }
+
+  if (isReadableSignal(child)) {
+    return [SignalChild, undefined]
   }
 
   return [child.kind === "host" ? child.tag : child.type, child.key]

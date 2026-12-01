@@ -1,3 +1,5 @@
+import type { ReadableSignal } from "@owanturist/signal"
+
 /**
  * Identifies a node among its siblings, or a scope created with `keyed`.
  */
@@ -5,8 +7,17 @@ type Key = number | string
 
 /**
  * Anything a component can render. `null`, `undefined` and booleans render nothing.
+ * Readable signals update their own rendered region when their value changes.
  */
-type Child = boolean | null | number | string | undefined | VNode | ReadonlyArray<Child>
+type Child =
+  | boolean
+  | null
+  | number
+  | string
+  | undefined
+  | VNode
+  | ReadonlyArray<Child>
+  | ReadableSignal<Child>
 
 type Props = Readonly<Record<string, unknown>>
 

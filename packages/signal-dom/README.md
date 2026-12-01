@@ -95,7 +95,7 @@ const Counter = ({ label }: { label: string }) => {
       onClick={() => running.write((value) => !value)}
       aria-pressed={running}
     >
-      {label}: {use(count)}
+      {label}: {count}
     </button>
   )
 }
@@ -133,9 +133,33 @@ For tests, `act(root, () => count.write(1))` runs an action and settles that roo
 
 Props use DOM properties and attributes, including `class`/`className`, `for`/`htmlFor`, and `data-*`/`aria-*`. `onClick`, `onInput`, and other `on*` handlers receive native events; a `Capture` suffix enables capture. Updating a handler keeps its DOM listener attached and replaces only the callback. Controlled `value`, `checked`, and `selected` are restored on each render.
 
-DOM attributes and properties also accept readable signals directly, such as `<input value={name} />` or `aria-pressed={running}` above. Signal changes update only the bound DOM prop, without re-rendering the component, through the owning root's queue before effects run. Replacing or removing a binding, or unmounting its element, disconnects its subscription. Bindings are one-way; use event handlers to write user edits back. Component props receive signals unchanged, and `ref` and event handlers keep their own meaning.
-
 `style` accepts CSS text or an object. Numeric lengths use `px`; unitless properties and CSS custom properties retain raw numbers. `ref` accepts a writable signal, which receives the element before effects run and `null` when detached. SVG elements and HTML inside `foreignObject` use their respective namespaces.
+
+### Signals first, updates stay local
+
+Signals are first class inputs to rendering. Pass them directly as children or DOM attributes and properties to keep updates focused on the affected region or property:
+
+```tsx
+import { Signal } from "@owanturist/signal"
+
+const count = Signal(0)
+
+const Counter = () => (
+  <button
+    type="button"
+    data-count={count}
+    onClick={() => count.write((value) => value + 1)}
+  >
+    Count: {count}
+  </button>
+)
+```
+
+Clicking the button increments `count`, updating both its text and `data-count` attribute without re-rendering `Counter`. The same signal supplies both rendered values and accepts writes from the handler, without a `use` call. Updates batch through the owning root's queue before effects run, and subscriptions are disconnected when their rendered region or binding is replaced or removed.
+
+Signal children can contain any child, including nodes, arrays, empty values, and other signals, and components can return signals directly. Use `use(signal)` when the component's rendering logic needs the value, such as for a branch or a `.map()` call.
+
+DOM bindings are one-way; input edits need an event handler to write back to the signal. Component props receive signals unchanged, and `ref` and event handlers keep their own meaning.
 
 ## Behavior and decisions
 
@@ -209,7 +233,7 @@ The [tests](./tests) cover these contracts. DOM tests use Testing Library querie
 
 **Typed DOM props.** Add element-specific attribute and property definitions accepting `Bindable<T> = T | ReadableSignal<T>` so TypeScript checks signal value types.
 
-**Signals as children.** Extend `Child` to accept `ReadableSignal<Child>`, allowing `<div>{signal}</div>` for signals containing text, numbers, empty values, nodes, or arrays of children. Signal changes should reconcile only the affected region without re-rendering its hosting component. Choose the internal implementation based on measured rendering time and allocations.
+**Callback refs.** Allow an element's `ref` to accept `(element: TElement | null) => void` alongside a writable signal. Pass the DOM element as the callback's first argument after attachment, before effects run, and `null` when detached or replaced. Passing a signal remains shorthand for writing that same value into it. Infer the element type from the JSX tag and preserve ref error handling through error boundaries.
 
 **Context.** Introduce typed context providers and `use(context)` to read the closest provider's value during rendering. Complete this before adding contextual error boundary access.
 

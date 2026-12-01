@@ -2,6 +2,7 @@
 
 import { Signal } from "@owanturist/signal"
 import {
+  type Child,
   Suspense,
   SuspenseBoundary,
   act,
@@ -515,6 +516,34 @@ it.each([
     expect(log).toStrictEqual(["pending", "ready"])
   },
 )
+
+it("retries suspended signal children when their value changes and ignores stale settlement", async () => {
+  const value = deferred<string>()
+
+  const Pending = () => <p>{use(value.promise)}</p>
+
+  const source = Signal<Child>(<Pending />)
+
+  const { act } = render(<SuspenseBoundary fallback={<p>loading</p>}>{source}</SuspenseBoundary>)
+
+  expect(screen.getByText("loading")).toBeInTheDocument()
+  expect(screen.queryByText("cached")).not.toBeInTheDocument()
+
+  act(() => {
+    source.write(<p>cached</p>)
+  })
+
+  expect(screen.getByText("cached")).toBeInTheDocument()
+  expect(screen.queryByText("loading")).not.toBeInTheDocument()
+
+  await act(async () => {
+    value.resolve("stale")
+    await value.promise
+  })
+
+  expect(screen.getByText("cached")).toBeInTheDocument()
+  expect(screen.queryByText("stale")).not.toBeInTheDocument()
+})
 
 it.each([
   {

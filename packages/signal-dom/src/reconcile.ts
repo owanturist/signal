@@ -1,13 +1,15 @@
 import { ErrorBoundary, SuspenseBoundary } from "./boundaries"
 import { type DomScope, insert, placeChildren } from "./dom"
 import { Instance, type RenderContext } from "./instance"
-import { type Child, type ComponentVNode, isChildArray } from "./node"
+import { type Child, type ComponentVNode, h, isChildArray } from "./node"
 import { type Plan, Preparation } from "./preparation"
 import { prepareBoundary } from "./prepare-boundary"
 import { prepareFragment } from "./prepare-fragment"
 import { prepareHost } from "./prepare-host"
+import { isReadableSignal } from "./readable-signal"
 import { type Rendered, unmount } from "./rendered"
 import type { Scheduler } from "./scheduler"
+import { SignalChild } from "./signal-child"
 import { Suspension } from "./use"
 
 const ROOT_CONTEXT: RenderContext = { boundary: null, errorBoundary: null }
@@ -111,6 +113,17 @@ function prepare(
 
   if (isChildArray(next)) {
     return prepareFragment(scheduler, parent, previous, next, context, preparation)
+  }
+
+  if (isReadableSignal(next)) {
+    return prepareComponent(
+      scheduler,
+      parent,
+      previous,
+      h(SignalChild, { source: next }),
+      context,
+      preparation,
+    )
   }
 
   return next.kind === "host"

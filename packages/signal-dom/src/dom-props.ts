@@ -1,15 +1,11 @@
 import type { WritableSignal } from "@owanturist/signal"
 
-import {
-  CONTROLLED_PROPERTIES,
-  disposeBindings,
-  isReadableSignal,
-  patchBinding,
-} from "./dom-bindings"
+import { CONTROLLED_PROPERTIES, disposeBindings, patchBinding } from "./dom-bindings"
 import type { ErrorHandler } from "./error-handler"
 import { runWithMonitor } from "./monitor"
 import type { Props } from "./node"
 import { runAsOwner } from "./owner"
+import { isReadableSignal } from "./readable-signal"
 import type { Scheduler } from "./scheduler"
 
 interface Handler {

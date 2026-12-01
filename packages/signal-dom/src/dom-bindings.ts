@@ -4,6 +4,7 @@ import { MonitorFactory } from "@owanturist/signal/monitor-factory"
 import type { ErrorHandler } from "./error-handler"
 import { runWithMonitor } from "./monitor"
 import { runAsOwner } from "./owner"
+import { isReadableSignal } from "./readable-signal"
 import type { Scheduler } from "./scheduler"
 
 type Patch = (previous: unknown, value: unknown) => void
@@ -61,15 +62,6 @@ class PropBinding {
   }
 }
 
-function isReadableSignal(value: unknown): value is ReadableSignal<unknown> {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "read" in value &&
-    typeof value.read === "function"
-  )
-}
-
 function patchBinding(
   scheduler: Scheduler,
   element: Element,
@@ -121,4 +113,4 @@ function disposeBindings(element: Element): void {
   bindings.delete(element)
 }
 
-export { CONTROLLED_PROPERTIES, disposeBindings, isReadableSignal, patchBinding }
+export { CONTROLLED_PROPERTIES, disposeBindings, patchBinding }
