@@ -1,5 +1,5 @@
 import { Signal } from "@owanturist/signal"
-import { act, mount, use, useEffect, useRef } from "@owanturist/signal-dom"
+import { act, keyed, mount, use, useEffect, useRef } from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 import userEvent from "@testing-library/user-event"
 
@@ -283,4 +283,167 @@ describe("update", () => {
       root.unmount()
     },
   )
+})
+
+describe("if-else", () => {
+  it("starts a new retained value after its branch is omitted", () => {
+    const active = Signal(true)
+    const input = Signal(1)
+
+    const Content = () => {
+      if (use(active)) {
+        const value = useRef(use(input))
+
+        return <p>{value}</p>
+      }
+
+      return <p>inactive</p>
+    }
+
+    const { act } = render(<Content />)
+
+    expect(screen.getByText("1")).toBeInTheDocument()
+
+    act(() => input.write(2))
+
+    expect(screen.getByText("1")).toBeInTheDocument()
+
+    act(() => active.write(false))
+
+    expect(screen.getByText("inactive")).toBeInTheDocument()
+
+    act(() => active.write(true))
+
+    expect(screen.getByText("2")).toBeInTheDocument()
+  })
+})
+
+describe("early-return", () => {
+  it("retains preceding values and starts skipped values afresh on reactivation", () => {
+    const active = Signal(true)
+    const input = Signal(1)
+
+    const Content = () => {
+      const current = use(input)
+      const retained = useRef(current)
+
+      if (!use(active)) {
+        return <p>{retained}:inactive</p>
+      }
+
+      const conditional = useRef(current)
+
+      return (
+        <p>
+          {retained}:{conditional}
+        </p>
+      )
+    }
+
+    const { act } = render(<Content />)
+
+    expect(screen.getByText("1:1")).toBeInTheDocument()
+
+    act(() => input.write(2))
+
+    expect(screen.getByText("1:1")).toBeInTheDocument()
+
+    act(() => active.write(false))
+
+    expect(screen.getByText("1:inactive")).toBeInTheDocument()
+
+    act(() => active.write(true))
+
+    expect(screen.getByText("1:2")).toBeInTheDocument()
+  })
+})
+
+describe("keyed-loop", () => {
+  it("retains direct values by item and initializes removed items afresh on return", () => {
+    const items = Signal([
+      { id: "first", value: 1 },
+      { id: "second", value: 2 },
+    ])
+
+    const Content = () => (
+      <p role="status">
+        {use(items).map(({ id, value }) =>
+          keyed(id, () => (
+            <span>
+              {id}:{useRef(value)}|
+            </span>
+          )),
+        )}
+      </p>
+    )
+
+    const { act } = render(<Content />)
+
+    expect(screen.getByRole("status")).toHaveTextContent("first:1|second:2|")
+
+    act(() =>
+      items.write([
+        { id: "second", value: 20 },
+        { id: "first", value: 10 },
+      ]),
+    )
+
+    expect(screen.getByRole("status")).toHaveTextContent("second:2|first:1|")
+
+    act(() => items.write([{ id: "second", value: 20 }]))
+
+    expect(screen.getByRole("status")).toHaveTextContent("second:2|")
+
+    act(() =>
+      items.write([
+        { id: "second", value: 20 },
+        { id: "first", value: 30 },
+      ]),
+    )
+
+    expect(screen.getByRole("status")).toHaveTextContent("second:2|first:30|")
+  })
+
+  it("ends only the conditional value's lifetime inside a retained item", () => {
+    const first = { id: "first", active: Signal(true), value: Signal(1) }
+    const second = { id: "second", active: Signal(true), value: Signal(2) }
+    const items = [first, second]
+
+    const Content = () => (
+      <p role="status">
+        {items.map(({ id, active, value }) =>
+          keyed(id, () => {
+            if (use(active)) {
+              return (
+                <span>
+                  {id}:{useRef(use(value))}|
+                </span>
+              )
+            }
+
+            return <span>{id}:inactive|</span>
+          }),
+        )}
+      </p>
+    )
+
+    const { act } = render(<Content />)
+
+    expect(screen.getByRole("status")).toHaveTextContent("first:1|second:2|")
+
+    act(() => first.active.write(false))
+
+    expect(screen.getByRole("status")).toHaveTextContent("first:inactive|second:2|")
+
+    act(() => {
+      first.value.write(10)
+      second.value.write(20)
+    })
+
+    expect(screen.getByRole("status")).toHaveTextContent("first:inactive|second:2|")
+
+    act(() => first.active.write(true))
+
+    expect(screen.getByRole("status")).toHaveTextContent("first:10|second:2|")
+  })
 })

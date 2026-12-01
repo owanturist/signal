@@ -29,7 +29,7 @@ describe("development", () => {
 })
 
 describe("production", () => {
-  it("generates compact identities for hooks and helpers", () => {
+  it("generates compact identities for built-in and custom hooks", () => {
     const source = [
       'import { useRef, useEffect } from "@owanturist/signal-dom"',
       "useRef(0)",

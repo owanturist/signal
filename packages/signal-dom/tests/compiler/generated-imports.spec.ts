@@ -10,7 +10,7 @@ describe("development", () => {
   it.each([
     { mode: "development", production: false },
     { mode: "production", production: true },
-  ])("leaves compiled built-ins and helpers unchanged in $mode", ({ production }) => {
+  ])("leaves compiled built-in and custom hooks unchanged in $mode", ({ production }) => {
     const source = [
       'import { useRef, useEffect } from "@owanturist/signal-dom"',
       "useRef(0)",

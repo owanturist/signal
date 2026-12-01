@@ -35,7 +35,7 @@ describe("reorder", () => {
       labels.write(["b", "a"])
     })
 
-    // every row would share the helper's key "row" if the loop's key didn't win
+    // every row would share the custom hook's key "row" if the loop's key didn't win
     expect(text(root)).toBe("b:1a:0")
 
     unmount()

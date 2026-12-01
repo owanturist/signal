@@ -1,5 +1,5 @@
 import { type Monitor, Signal } from "@owanturist/signal"
-import { act, mount, use, useEffect, useRef } from "@owanturist/signal-dom"
+import { act, keyed, mount, use, useEffect, useRef } from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 import userEvent from "@testing-library/user-event"
 
@@ -542,5 +542,63 @@ describe("sibling-hook-change", () => {
     expect(log).toStrictEqual(["initialize"])
 
     root.unmount()
+  })
+})
+
+describe("keyed-loop", () => {
+  it("reinitializes only the conditional hook inside the reactivated item", () => {
+    const log: Array<string> = []
+
+    const first = { id: "first", active: Signal(true), value: Signal(1) }
+    const second = { id: "second", active: Signal(true), value: Signal(2) }
+    const items = [first, second]
+
+    const Content = () => (
+      <p role="status">
+        {items.map(({ id, active, value }) =>
+          keyed(id, () => {
+            if (use(active)) {
+              const retained = useRef(() => {
+                const initial = use(value)
+                log.push(`${id}:${initial}`)
+
+                return initial
+              })
+
+              return (
+                <span>
+                  {id}:{retained}|
+                </span>
+              )
+            }
+
+            return <span>{id}:inactive|</span>
+          }),
+        )}
+      </p>
+    )
+
+    const { act } = render(<Content />)
+
+    expect(screen.getByRole("status")).toHaveTextContent("first:1|second:2|")
+    expect(log).toStrictEqual(["first:1", "second:2"])
+
+    act(() => first.active.write(false))
+
+    expect(screen.getByRole("status")).toHaveTextContent("first:inactive|second:2|")
+    expect(log).toStrictEqual(["first:1", "second:2"])
+
+    act(() => {
+      first.value.write(10)
+      second.value.write(20)
+    })
+
+    expect(screen.getByRole("status")).toHaveTextContent("first:inactive|second:2|")
+    expect(log).toStrictEqual(["first:1", "second:2"])
+
+    act(() => first.active.write(true))
+
+    expect(screen.getByRole("status")).toHaveTextContent("first:10|second:2|")
+    expect(log).toStrictEqual(["first:1", "second:2", "first:10"])
   })
 })

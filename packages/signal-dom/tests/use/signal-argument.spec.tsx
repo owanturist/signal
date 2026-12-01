@@ -699,3 +699,97 @@ describe("if-else", () => {
     expect(onRender).toHaveBeenCalledTimes(3)
   })
 })
+
+describe("early-return", () => {
+  it("disconnects skipped reads and subscribes again on reactivation", () => {
+    const log: Array<string> = []
+
+    const active = Signal(true)
+    const source = Signal(1)
+
+    const Content = () => {
+      log.push("render")
+
+      if (!use(active)) {
+        return <p>inactive</p>
+      }
+
+      return <p>{use(source)}</p>
+    }
+
+    const { act } = render(<Content />)
+
+    expect(screen.getByText("1")).toBeInTheDocument()
+    expect(log).toStrictEqual(["render"])
+
+    act(() => active.write(false))
+
+    expect(screen.getByText("inactive")).toBeInTheDocument()
+    expect(log).toStrictEqual(["render", "render"])
+
+    act(() => source.write(2))
+
+    expect(log).toStrictEqual(["render", "render"])
+
+    act(() => active.write(true))
+
+    expect(screen.getByText("2")).toBeInTheDocument()
+    expect(log).toStrictEqual(["render", "render", "render"])
+
+    act(() => source.write(3))
+
+    expect(screen.getByText("3")).toBeInTheDocument()
+    expect(log).toStrictEqual(["render", "render", "render", "render"])
+  })
+})
+
+describe("unkeyed-loop", () => {
+  it("replaces subscriptions when loop membership changes", () => {
+    const log: Array<number> = []
+
+    const first = Signal(1)
+    const second = Signal(2)
+    const sources = Signal<ReadonlyArray<Signal<number>>>([first, second])
+
+    const Content = () => {
+      let sum = 0
+
+      for (const source of use(sources)) {
+        sum += use(source)
+      }
+
+      log.push(sum)
+
+      return <p>{sum}</p>
+    }
+
+    const { act } = render(<Content />)
+
+    expect(screen.getByText("3")).toBeInTheDocument()
+    expect(log).toStrictEqual([3])
+
+    act(() => sources.write([second]))
+
+    expect(screen.getByText("2")).toBeInTheDocument()
+    expect(log).toStrictEqual([3, 2])
+
+    act(() => first.write(10))
+
+    expect(log).toStrictEqual([3, 2])
+
+    act(() => second.write(3))
+
+    expect(screen.getByText("3")).toBeInTheDocument()
+    expect(log).toStrictEqual([3, 2, 3])
+
+    act(() => sources.write([second, first, second]))
+
+    expect(screen.getByText("16")).toBeInTheDocument()
+    expect(log).toStrictEqual([3, 2, 3, 16])
+
+    act(() => first.write(20))
+
+    expect(screen.getByText("26")).toBeInTheDocument()
+    expect(log).toStrictEqual([3, 2, 3, 16, 26])
+  })
+})

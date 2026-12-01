@@ -1,5 +1,5 @@
 import { type Monitor, Signal } from "@owanturist/signal"
-import { act, mount, use, useEffect, useRef } from "@owanturist/signal-dom"
+import { act, keyed, mount, use, useEffect, useRef } from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 import userEvent from "@testing-library/user-event"
 
@@ -699,5 +699,213 @@ describe("without-compiler", () => {
 
     expect(screen.getByText("1")).toBeInTheDocument()
     expect(log).toStrictEqual(["render:0", "render:1"])
+  })
+})
+
+describe("if-else", () => {
+  it("executes and tracks only the selected reader", () => {
+    const log: Array<string> = []
+
+    const selected = Signal(true)
+    const first = Signal(1)
+    const second = Signal(2)
+
+    const Content = () => {
+      const value = use(selected)
+        ? use((monitor) => {
+            log.push("first")
+            return first.read(monitor)
+          })
+        : use((monitor) => {
+            log.push("second")
+            return second.read(monitor)
+          })
+
+      return <p>{value}</p>
+    }
+
+    const { act } = render(<Content />)
+
+    expect(screen.getByText("1")).toBeInTheDocument()
+    expect(log).toStrictEqual(["first"])
+
+    act(() => second.write(3))
+
+    expect(log).toStrictEqual(["first"])
+
+    act(() => selected.write(false))
+
+    expect(screen.getByText("3")).toBeInTheDocument()
+    expect(log).toStrictEqual(["first", "second"])
+
+    act(() => first.write(4))
+
+    expect(log).toStrictEqual(["first", "second"])
+
+    act(() => second.write(5))
+
+    expect(screen.getByText("5")).toBeInTheDocument()
+    expect(log).toStrictEqual(["first", "second", "second"])
+  })
+})
+
+describe("early-return", () => {
+  it("disconnects skipped reader dependencies and tracks them on reactivation", () => {
+    const log: Array<string> = []
+
+    const active = Signal(true)
+    const source = Signal(1)
+
+    const Content = () => {
+      log.push("render")
+
+      if (!use(active)) {
+        return <p>inactive</p>
+      }
+
+      return <p>{use((monitor) => source.read(monitor))}</p>
+    }
+
+    const { act } = render(<Content />)
+
+    expect(screen.getByText("1")).toBeInTheDocument()
+    expect(log).toStrictEqual(["render"])
+
+    act(() => active.write(false))
+
+    expect(screen.getByText("inactive")).toBeInTheDocument()
+    expect(log).toStrictEqual(["render", "render"])
+
+    act(() => source.write(2))
+
+    expect(log).toStrictEqual(["render", "render"])
+
+    act(() => active.write(true))
+
+    expect(screen.getByText("2")).toBeInTheDocument()
+    expect(log).toStrictEqual(["render", "render", "render"])
+
+    act(() => source.write(3))
+
+    expect(screen.getByText("3")).toBeInTheDocument()
+    expect(log).toStrictEqual(["render", "render", "render", "render"])
+  })
+})
+
+describe("unkeyed-loop", () => {
+  it("shares the component monitor and refreshes dependencies as readers change", ({ monitor }) => {
+    const log: Array<number> = []
+
+    const first = Signal(1)
+    const second = Signal(2)
+    const sources = Signal<ReadonlyArray<Signal<number>>>([first, second])
+    const monitors: Array<Monitor> = []
+
+    const Content = () => {
+      let sum = 0
+
+      for (const source of use(sources)) {
+        sum += use((current) => {
+          monitors.push(current)
+          return source.read(current)
+        })
+      }
+
+      log.push(sum)
+
+      return <p>{sum}</p>
+    }
+
+    const { act } = render(<Content />)
+
+    expect(screen.getByText("3")).toBeInTheDocument()
+    expect(log).toStrictEqual([3])
+    expect(monitors).toHaveLength(2)
+    expect(monitors[0]).toBe(monitors[1])
+    expect(monitors[0]).not.toBe(monitor)
+
+    act(() => sources.write([second]))
+
+    expect(screen.getByText("2")).toBeInTheDocument()
+    expect(log).toStrictEqual([3, 2])
+
+    act(() => first.write(10))
+
+    expect(log).toStrictEqual([3, 2])
+
+    act(() => second.write(3))
+
+    expect(screen.getByText("3")).toBeInTheDocument()
+    expect(log).toStrictEqual([3, 2, 3])
+
+    act(() => sources.write([second, first]))
+
+    expect(screen.getByText("13")).toBeInTheDocument()
+    expect(log).toStrictEqual([3, 2, 3, 13])
+
+    act(() => first.write(20))
+
+    expect(screen.getByText("23")).toBeInTheDocument()
+    expect(log).toStrictEqual([3, 2, 3, 13, 23])
+  })
+})
+
+describe("keyed-loop", () => {
+  it("keeps reader subscriptions on the executing component across reorder and removal", () => {
+    const log: Array<string> = []
+
+    const first = Signal(1)
+    const second = Signal(2)
+    const sources = Signal([
+      { id: "first", source: first },
+      { id: "second", source: second },
+    ])
+
+    const Content = () => {
+      log.push("child")
+
+      return (
+        <p>
+          {use(sources).map(({ id, source }) =>
+            keyed(id, () => use((monitor) => source.read(monitor))),
+          )}
+        </p>
+      )
+    }
+
+    const Parent = () => {
+      log.push("parent")
+
+      return <Content />
+    }
+
+    const { act } = render(<Parent />)
+
+    expect(screen.getByText("12")).toBeInTheDocument()
+    expect(log).toStrictEqual(["parent", "child"])
+
+    act(() =>
+      sources.write([
+        { id: "second", source: second },
+        { id: "first", source: first },
+      ]),
+    )
+
+    expect(screen.getByText("21")).toBeInTheDocument()
+    expect(log).toStrictEqual(["parent", "child", "child"])
+
+    act(() => sources.write([{ id: "second", source: second }]))
+
+    expect(screen.getByText("2")).toBeInTheDocument()
+    expect(log).toStrictEqual(["parent", "child", "child", "child"])
+
+    act(() => first.write(10))
+
+    expect(log).toStrictEqual(["parent", "child", "child", "child"])
+
+    act(() => second.write(3))
+
+    expect(screen.getByText("3")).toBeInTheDocument()
+    expect(log).toStrictEqual(["parent", "child", "child", "child", "child"])
   })
 })

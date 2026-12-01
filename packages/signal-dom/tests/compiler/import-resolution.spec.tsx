@@ -7,7 +7,7 @@ import userEvent from "@testing-library/user-event"
 import { parseSync } from "vite"
 
 import { transformHooks } from "../../compiler/transform"
-// biome-ignore lint/performance/noNamespaceImport: verifies imported helper namespaces
+// biome-ignore lint/performance/noNamespaceImport: verifies imported custom hook namespaces
 import * as hooks from "../fixtures/hooks"
 import { useCounter as counter, usePair } from "../fixtures/hooks"
 import { render, text } from "../helpers"
@@ -97,7 +97,7 @@ describe("source-preservation", () => {
 })
 
 describe("runtime-integration", () => {
-  it("gives separate scopes to imported aliases and nested custom helpers", async () => {
+  it("gives separate scopes to imported aliases and nested custom hooks", async () => {
     const user = userEvent.setup()
     const App = () => {
       const left = counter()

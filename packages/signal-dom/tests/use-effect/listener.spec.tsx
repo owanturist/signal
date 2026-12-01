@@ -493,3 +493,200 @@ describe("sibling-hook-change", () => {
     root.unmount()
   })
 })
+
+describe("if-else", () => {
+  it("disconnects skipped reads and alternates cleanup and no-cleanup returns", () => {
+    const log: Array<string> = []
+
+    const active = Signal(true)
+    const source = Signal(1)
+
+    const Content = () => {
+      useEffect(() => {
+        log.push("start")
+
+        if (use(active)) {
+          log.push(`read:${use(source)}`)
+
+          return () => {
+            log.push("stop")
+          }
+        }
+
+        return undefined
+      }, [])
+
+      return null
+    }
+
+    const root = mount(<Content />)
+
+    expect(log).toStrictEqual(["start", "read:1"])
+
+    act(root, () => active.write(false))
+
+    expect(log).toStrictEqual(["start", "read:1", "stop", "start"])
+
+    act(root, () => source.write(2))
+
+    expect(log).toStrictEqual(["start", "read:1", "stop", "start"])
+
+    act(root, () => active.write(true))
+
+    expect(log).toStrictEqual(["start", "read:1", "stop", "start", "start", "read:2"])
+
+    root.unmount()
+  })
+})
+
+describe("early-return", () => {
+  it("cleans the previous run before returning early and retains no skipped work", () => {
+    const log: Array<string> = []
+
+    const active = Signal(true)
+    const source = Signal(1)
+
+    const Content = () => {
+      useEffect(() => {
+        log.push("start")
+
+        if (!use(active)) {
+          return
+        }
+
+        const value = use(source)
+        log.push(`read:${value}`)
+
+        return () => {
+          log.push(`stop:${value}`)
+        }
+      }, [])
+
+      return null
+    }
+
+    const root = mount(<Content />)
+
+    expect(log).toStrictEqual(["start", "read:1"])
+
+    act(root, () => active.write(false))
+
+    expect(log).toStrictEqual(["start", "read:1", "stop:1", "start"])
+
+    act(root, () => source.write(2))
+
+    expect(log).toStrictEqual(["start", "read:1", "stop:1", "start"])
+
+    root.unmount()
+
+    expect(log).toStrictEqual(["start", "read:1", "stop:1", "start"])
+  })
+})
+
+describe("unkeyed-loop", () => {
+  it("never starts listeners from a rejected duplicate registration", () => {
+    const log: Array<string> = []
+
+    const Content = () => {
+      for (const _value of [1, 2]) {
+        useEffect(() => {
+          log.push("start")
+        }, [])
+      }
+
+      return null
+    }
+
+    expect(() => mount(<Content />)).toThrow()
+    expect(log).toStrictEqual([])
+  })
+
+  it("tracks loop sources and disconnects dependencies removed from the loop", () => {
+    const log: Array<unknown> = []
+
+    const first = Signal(1)
+    const second = Signal(2)
+    const sources = Signal<ReadonlyArray<Signal<number>>>([first, second])
+
+    const Content = () => {
+      log.push("render")
+      useEffect(() => {
+        let sum = 0
+
+        for (const source of use(sources)) {
+          sum += use(source)
+        }
+
+        log.push(sum)
+      }, [])
+
+      return null
+    }
+
+    const root = mount(<Content />)
+
+    expect(log).toStrictEqual(["render", 3])
+
+    act(root, () => sources.write([second]))
+
+    expect(log).toStrictEqual(["render", 3, 2])
+
+    act(root, () => first.write(10))
+
+    expect(log).toStrictEqual(["render", 3, 2])
+
+    act(root, () => second.write(3))
+
+    expect(log).toStrictEqual(["render", 3, 2, 3])
+
+    act(root, () => sources.write([second, first]))
+
+    expect(log).toStrictEqual(["render", 3, 2, 3, 13])
+
+    act(root, () => first.write(20))
+
+    expect(log).toStrictEqual(["render", 3, 2, 3, 13, 23])
+
+    root.unmount()
+  })
+})
+
+describe("keyed-loop", () => {
+  it("restarts only the listener conditionally reactivated within a retained item", () => {
+    const log: Array<string> = []
+
+    const active = Signal(true)
+    const items = [
+      { id: "first", active },
+      { id: "second", active: Signal(true) },
+    ]
+
+    const Content = () => {
+      for (const item of items) {
+        keyed(item.id, () => {
+          if (use(item.active)) {
+            useEffect(() => {
+              log.push(item.id)
+            }, [])
+          }
+        })
+      }
+
+      return null
+    }
+
+    const root = mount(<Content />)
+
+    expect(log).toStrictEqual(["first", "second"])
+
+    act(root, () => active.write(false))
+
+    expect(log).toStrictEqual(["first", "second"])
+
+    act(root, () => active.write(true))
+
+    expect(log).toStrictEqual(["first", "second", "first"])
+
+    root.unmount()
+  })
+})

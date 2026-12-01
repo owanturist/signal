@@ -1,5 +1,6 @@
 import { Signal } from "@owanturist/signal"
-import { act, mount, use, useEffect, useRef } from "@owanturist/signal-dom"
+import { act, keyed, mount, use, useEffect, useRef } from "@owanturist/signal-dom"
+import { screen } from "@testing-library/dom"
 import { parseSync } from "vite"
 
 import { transformHooks } from "../../compiler/transform"
@@ -77,7 +78,7 @@ describe("unkeyed-loop", () => {
 })
 
 describe("development", () => {
-  it("scopes local helpers, imported aliases, and namespace helpers", () => {
+  it("scopes local custom hooks, imported aliases, and namespace hooks", () => {
     const source = [
       'import { useCounter as counter } from "./hooks"',
       'import * as hooks from "./hooks"',
@@ -111,7 +112,7 @@ describe("source-preservation", () => {
     expect(parseSync("app.ts", result?.code ?? "").errors).toStrictEqual([])
   })
 
-  it("preserves await and yield in custom helper arguments", () => {
+  it("preserves await and yield in custom hook arguments", () => {
     const source = [
       "async function run() { return useValue(await load()) }",
       "function* walk() { return useValue(yield 1) }",
@@ -123,7 +124,7 @@ describe("source-preservation", () => {
     expect(parseSync("app.ts", result?.code ?? "").errors).toStrictEqual([])
   })
 
-  it("keeps helper calls in receiver expressions when transforming methods", () => {
+  it("keeps custom hook calls in receiver expressions when transforming methods", () => {
     const source = "useHelpers().useValue(1)"
     const result = transformHooks(source, options)
 
@@ -168,7 +169,7 @@ describe("source-preservation", () => {
 })
 
 describe("runtime-integration", () => {
-  it("scopes helper hooks without keying their returned nodes", () => {
+  it("scopes custom hooks without keying their returned nodes", () => {
     const log: Array<number | string | undefined> = []
 
     const Row = ({ label }: { label: string }) => <button type="button">{label}</button>
@@ -195,7 +196,7 @@ describe("runtime-integration", () => {
     unmount()
   })
 
-  it("keeps nested built-in and helper arguments independent", () => {
+  it("keeps nested built-in and custom hook arguments independent", () => {
     const input = Signal(1)
 
     function useValue(value: number) {
@@ -230,7 +231,7 @@ describe("runtime-integration", () => {
     const log: Array<string> = []
 
     const input = Signal(1)
-    const helpers = {
+    const hooks = {
       initial: 3,
       get useValue() {
         log.push("method")
@@ -246,7 +247,7 @@ describe("runtime-integration", () => {
     function receiver() {
       log.push("receiver")
 
-      return helpers
+      return hooks
     }
 
     function argument() {
@@ -292,13 +293,13 @@ describe("errors", () => {
     },
   )
 
-  it("restores helper scopes after a caught error", () => {
+  it("restores custom hook scopes after a caught error", () => {
     const log: Array<string> = []
 
     const active = Signal(true)
 
     function useBroken() {
-      throw new Error("helper failed")
+      throw new Error("custom hook failed")
     }
 
     const App = () => {
@@ -334,11 +335,11 @@ describe("errors", () => {
     root.unmount()
   })
 
-  it.each(["useValue?.()", "helpers?.useValue()", "helpers?.get().useValue()"])(
+  it.each(["useValue?.()", "hooks?.useValue()", "hooks?.get().useValue()"])(
     "rejects unsupported optional calls: %s",
     (source) => {
       expect(() => transformHooks(source, options)).toThrow(
-        "Optional calls to hook helpers are not supported",
+        "Optional calls to custom hooks are not supported",
       )
     },
   )
@@ -347,7 +348,123 @@ describe("errors", () => {
     const source = "class Child extends Parent { run() { return super.useValue() } }"
 
     expect(() => transformHooks(source, options)).toThrow(
-      "Calls to hook helpers through super are not supported",
+      "Calls to custom hooks through super are not supported",
     )
+  })
+})
+
+describe("early-return", () => {
+  it("disposes skipped custom hook scopes while retaining preceding custom hook values", () => {
+    const log: Array<string> = []
+
+    const active = Signal(true)
+    const input = Signal(1)
+
+    function useValue(label: string, value: number) {
+      const retained = useRef(() => {
+        log.push(`init:${label}:${value}`)
+
+        return value
+      })
+
+      useEffect(
+        () => () => {
+          log.push(`stop:${label}`)
+        },
+        [label],
+      )
+
+      return retained
+    }
+
+    const Content = () => {
+      const current = use(input)
+      const retained = useValue("before", current)
+
+      if (!use(active)) {
+        return <p>{retained}:inactive</p>
+      }
+
+      return (
+        <p>
+          {retained}:{useValue("after", current)}
+        </p>
+      )
+    }
+
+    const { act } = render(<Content />)
+
+    expect(screen.getByText("1:1")).toBeInTheDocument()
+    expect(log).toStrictEqual(["init:before:1", "init:after:1"])
+
+    act(() => active.write(false))
+
+    expect(screen.getByText("1:inactive")).toBeInTheDocument()
+    expect(log).toStrictEqual(["init:before:1", "init:after:1", "stop:after"])
+
+    act(() => input.write(2))
+
+    expect(screen.getByText("1:inactive")).toBeInTheDocument()
+    expect(log).toStrictEqual(["init:before:1", "init:after:1", "stop:after"])
+
+    act(() => active.write(true))
+
+    expect(screen.getByText("1:2")).toBeInTheDocument()
+    expect(log).toStrictEqual(["init:before:1", "init:after:1", "stop:after", "init:after:2"])
+  })
+})
+
+describe("keyed-loop", () => {
+  it("ends only the conditional custom hook scope inside a retained item", () => {
+    const log: Array<string> = []
+
+    const first = { id: "first", active: Signal(true), value: Signal(1) }
+    const second = { id: "second", active: Signal(true), value: Signal(2) }
+    const items = [first, second]
+
+    function useValue(label: string) {
+      return useRef(() => {
+        log.push(label)
+
+        return label
+      })
+    }
+
+    const Content = () => (
+      <p role="status">
+        {items.map(({ id, active, value }) =>
+          keyed(id, () => {
+            if (use(active)) {
+              return <span>{useValue(`${id}:${use(value)}`)}|</span>
+            }
+
+            return <span>{id}:inactive|</span>
+          }),
+        )}
+      </p>
+    )
+
+    const { act } = render(<Content />)
+
+    expect(screen.getByRole("status")).toHaveTextContent("first:1|second:2|")
+    expect(log).toStrictEqual(["first:1", "second:2"])
+
+    act(() => first.active.write(false))
+
+    expect(screen.getByRole("status")).toHaveTextContent("first:inactive|second:2|")
+    expect(log).toStrictEqual(["first:1", "second:2"])
+
+    act(() => {
+      first.value.write(10)
+      second.value.write(20)
+    })
+
+    expect(screen.getByRole("status")).toHaveTextContent("first:inactive|second:2|")
+    expect(log).toStrictEqual(["first:1", "second:2"])
+
+    act(() => first.active.write(true))
+
+    expect(screen.getByRole("status")).toHaveTextContent("first:10|second:2|")
+    expect(log).toStrictEqual(["first:1", "second:2", "first:10"])
   })
 })

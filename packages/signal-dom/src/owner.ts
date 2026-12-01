@@ -51,12 +51,12 @@ function runInScope<TResult>(id: Key, execute: () => TResult): TResult {
 /**
  * Runs `execute` in a scope named `id`, so the `use*` calls inside it get their own identities,
  * and keys the node it returns among its siblings.
- * Use it for each item of a loop, and around repeated calls of the same helper.
+ * Use it for each item of a loop, and around repeated calls of the same custom hook.
  */
 function keyed<TResult>(id: Key, execute: () => TResult): TResult {
   const result = runInScope(id, execute)
 
-  // the outermost key wins, so a loop can re-key a node that a helper already keyed
+  // the outermost key wins, so a loop can re-key a node that a custom hook already keyed
   return isVNode(result) ? { ...result, key: id } : result
 }
 

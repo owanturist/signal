@@ -15,7 +15,7 @@ function useCounter() {
 }
 
 describe("component-render", () => {
-  it("retains independent state for each helper call", async () => {
+  it("retains independent state for each custom hook call", async () => {
     const user = userEvent.setup()
     const App = () => {
       const menu = keyed("menu", () => useCounter())
@@ -181,7 +181,7 @@ describe("removal", () => {
 })
 
 describe("errors", () => {
-  it("rejects the same helper identity twice in one scope", () => {
+  it("rejects the same custom hook identity twice in one scope", () => {
     const App = () => {
       for (const _value of [1, 2]) {
         keyed("counter", () => useCounter())

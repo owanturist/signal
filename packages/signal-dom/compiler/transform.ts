@@ -7,7 +7,7 @@ import { type ESTree, type ParseResult, parseSync } from "vite"
 
 import { collectBindings, imported } from "./bindings.ts"
 
-const HELPER_NAME = /^use[A-Z0-9]/u
+const CUSTOM_HOOK_NAME = /^use[A-Z0-9]/u
 const SIGNAL_DOM_MODULE = "@owanturist/signal-dom"
 const RUNTIME_MODULE = `${SIGNAL_DOM_MODULE}/compiler-runtime`
 const HOOK_ARITY = { useRef: 1, useEffect: 2 } as const
@@ -84,7 +84,7 @@ function memberTarget(callee: MemberExpression, scopes: ScopeTracker) {
       : null
   }
 
-  return HELPER_NAME.test(name) ? { kind: "method" as const, callee, name } : null
+  return CUSTOM_HOOK_NAME.test(name) ? { kind: "method" as const, callee, name } : null
 }
 
 function target(call: CallExpression, scopes: ScopeTracker) {
@@ -98,14 +98,14 @@ function target(call: CallExpression, scopes: ScopeTracker) {
       return binding?.module === SIGNAL_DOM_MODULE ? { kind: "builtin" as const, name } : null
     }
 
-    return HELPER_NAME.test(name) ? { kind: "helper" as const } : null
+    return CUSTOM_HOOK_NAME.test(name) ? { kind: "custom-hook" as const } : null
   }
 
   return callee.type === "MemberExpression" ? memberTarget(callee, scopes) : null
 }
 
 function hasOptionalChain(expression: Expression): boolean {
-  // Parentheses finish a chain: (helpers?.value).useThing() still makes a normal call.
+  // Parentheses finish a chain: (hooks?.value).useThing() still makes a normal call.
   if (expression.type === "MemberExpression") {
     return expression.optional || hasOptionalChain(expression.object)
   }
@@ -203,7 +203,7 @@ function compileMethod(callee: MemberExpression, name: string, id: string, edits
 
   if (object.type === "Super") {
     throw new Error(
-      `${edits.locate(callee.start)}: Calls to hook helpers through super are not supported.`,
+      `${edits.locate(callee.start)}: Calls to custom hooks through super are not supported.`,
     )
   }
 
@@ -231,11 +231,11 @@ function compileCall(call: CallExpression, scopes: ScopeTracker, edits: HookEdit
 
   if (call.optional || hasOptionalChain(unwrap(call.callee))) {
     throw new Error(
-      `${edits.locate(call.start)}: Optional calls to hook helpers are not supported.`,
+      `${edits.locate(call.start)}: Optional calls to custom hooks are not supported.`,
     )
   }
 
-  if (hook.kind === "helper") {
+  if (hook.kind === "custom-hook") {
     edits.output.prependLeft(
       call.callee.start,
       `${edits.helper("scopeHook")}(${JSON.stringify(id)}, `,
@@ -270,7 +270,7 @@ function addRuntimeImports(
 }
 
 /**
- * Routes signal-dom hooks through compiler-only entry points and scopes custom `use*` helpers.
+ * Routes signal-dom hooks through compiler-only entry points and scopes custom `use*` hooks.
  * Oxc supplies the syntax tree; source edits preserve formatting and original mappings.
  * Returns null for unchanged modules.
  */

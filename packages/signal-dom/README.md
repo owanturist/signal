@@ -29,9 +29,9 @@ Configure TypeScript's automatic JSX runtime:
 
 Vite reads this configuration when compiling `.tsx` files.
 
-Import built-in hooks directly from `@owanturist/signal-dom`; named aliases and namespace imports work. The compiler supplies identities and scopes calls to custom helpers named `use*`, including imported helpers. Compile both helper definitions and their callers. Helper scopes don't key returned nodes; loops still need `keyed(itemId, fn)`.
+Import built-in hooks directly from `@owanturist/signal-dom`; named aliases and namespace imports work. The compiler supplies identities and scopes calls to custom hooks named `use*`, including imported hooks. Compile both hook definitions and their callers. Custom hook scopes don't key returned nodes; loops still need `keyed(itemId, fn)`.
 
-`useRef` and `useEffect` require the compiler; explicit identities are not supported. Development ids include the project-relative file and source location; production ids use a short module hash and call-site number. Compiler errors retain source locations in both modes. Vite selects the format automatically and accepts `include` and `exclude` filters; other tools can use `transformHooks` from `@owanturist/signal-dom/compiler` with `production: true` for compact ids. Optional helper calls and helper calls through `super` currently produce compiler errors.
+`useRef` and `useEffect` require the compiler; explicit identities are not supported. Development ids include the project-relative file and source location; production ids use a short module hash and call-site number. Compiler errors retain source locations in both modes. Vite selects the format automatically and accepts `include` and `exclude` filters; other tools can use `transformHooks` from `@owanturist/signal-dom/compiler` with `production: true` for compact ids. Optional custom hook calls and custom hook calls through `super` currently produce compiler errors.
 
 For Biome, use an override for files using signal-dom. Adjust `includes` to match your project's paths:
 
@@ -166,7 +166,7 @@ DOM bindings are one-way; input edits need an event handler to write back to the
 ## Behavior and decisions
 
 - **Use virtual DOM.** Build on the existing reconciler to preserve ordinary JavaScript branches, loops, and helpers. Revisit compiled direct DOM updates only if measurements justify the added complexity.
-- **Identify hooks by call site, scope, and type.** The compiler supplies call-site ids and helper scopes. Repeating one hook call site within the same scope during a render throws.
+- **Identify hooks by call site, scope, and type.** The compiler supplies call-site ids and custom hook scopes. Repeating one hook call site within the same scope during a render throws.
 - **Hook lifetimes follow committed renders.** Skipping a hook drops its retained value or cleans up its effect. Calling it again starts a fresh lifetime. Declare a hook before a branch or early return when its value should survive that branch becoming inactive.
 - **Refs retain values directly.** `useRef(initial)` returns the initial value, without an object wrapper. A function is a lazy initializer called once per lifetime with an untracked monitor. To retain a function, return it from an initializer. Use signals for values that should trigger rendering.
 - **Keys cover hooks and children.** `keyed(id, fn)` scopes hooks inside `fn` and keys the node it returns; the outermost key wins. Use item keys in loops. Unkeyed children are matched by their index among siblings of the same type. For repeated children of one type, retained values stay at their positions when items reorder.

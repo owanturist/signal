@@ -10,7 +10,7 @@ function requireCompiler(hook: string, ..._args: ReadonlyArray<unknown>): never 
 
 /**
  * Retains the initial value directly for this call site's lifetime, without a wrapper.
- * Requires the signal-dom hooks compiler. Enclosing keys and helper scopes define its identity.
+ * Requires the signal-dom hooks compiler. Enclosing keys and custom hook scopes define its identity.
  *
  * A function is a lazy initializer, called once with an untracked monitor.
  * Reads through `use(signal)` inside it are also untracked. To retain a function,
@@ -26,7 +26,7 @@ function useRef<TValue>(initial: TValue | ((monitor: Monitor) => TValue)): TValu
 
 /**
  * Runs `listener()` after the first commit. Requires the signal-dom hooks compiler.
- * Enclosing keys and helper scopes define its identity.
+ * Enclosing keys and custom hook scopes define its identity.
  *
  * Dependencies are compared by length and Object.is; their number can change.
  * An empty array skips render-driven re-runs. Omitted or undefined dependencies

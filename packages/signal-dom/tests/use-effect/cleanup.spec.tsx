@@ -1,7 +1,7 @@
 // @vitest-environment node
 
 import { Signal } from "@owanturist/signal"
-import { act, mount, use, useEffect } from "@owanturist/signal-dom"
+import { act, keyed, mount, use, useEffect } from "@owanturist/signal-dom"
 
 describe("update", () => {
   it("keeps cleanup reads untracked on rerun", ({ monitor }) => {
@@ -75,5 +75,237 @@ describe("unmount", () => {
     root.unmount()
 
     expect(log).toStrictEqual([11])
+  })
+})
+
+describe("if-else", () => {
+  it("executes only the selected cleanup branch with current untracked values", ({ monitor }) => {
+    const log: Array<string> = []
+
+    const tick = Signal(0)
+    const selected = Signal(true)
+    const first = Signal(1)
+    const second = Signal(2)
+
+    const Content = () => {
+      log.push("render")
+      useEffect(() => {
+        use(tick)
+
+        return () => {
+          expect(use((current) => current)).toBe(monitor)
+
+          if (use(selected)) {
+            log.push(`first:${use(first)}`)
+          } else {
+            log.push(`second:${use(second)}`)
+          }
+        }
+      }, [])
+
+      return null
+    }
+
+    const root = mount(<Content />)
+
+    expect(log).toStrictEqual(["render"])
+
+    act(root, () => tick.write(1))
+
+    expect(log).toStrictEqual(["render", "first:1"])
+
+    act(root, () => {
+      selected.write(false)
+      first.write(10)
+      second.write(20)
+    })
+
+    expect(log).toStrictEqual(["render", "first:1"])
+
+    act(root, () => tick.write(2))
+
+    expect(log).toStrictEqual(["render", "first:1", "second:20"])
+
+    act(root, () => second.write(30))
+
+    expect(log).toStrictEqual(["render", "first:1", "second:20"])
+
+    root.unmount()
+
+    expect(log).toStrictEqual(["render", "first:1", "second:20", "second:30"])
+  })
+})
+
+describe("early-return", () => {
+  it("skips cleanup work without subscribing or preventing the replacement listener", ({
+    monitor,
+  }) => {
+    const log: Array<string> = []
+
+    const tick = Signal(0)
+    const active = Signal(false)
+    const source = Signal(1)
+
+    const Content = () => {
+      log.push("render")
+      useEffect(() => {
+        log.push(`start:${use(tick)}`)
+
+        return () => {
+          expect(use((current) => current)).toBe(monitor)
+
+          if (!use(active)) {
+            log.push("skip")
+            return
+          }
+
+          log.push(`stop:${use(source)}`)
+        }
+      }, [])
+
+      return null
+    }
+
+    const root = mount(<Content />)
+
+    expect(log).toStrictEqual(["render", "start:0"])
+
+    act(root, () => tick.write(1))
+
+    expect(log).toStrictEqual(["render", "start:0", "skip", "start:1"])
+
+    act(root, () => {
+      active.write(true)
+      source.write(2)
+    })
+
+    expect(log).toStrictEqual(["render", "start:0", "skip", "start:1"])
+
+    act(root, () => tick.write(2))
+
+    expect(log).toStrictEqual(["render", "start:0", "skip", "start:1", "stop:2", "start:2"])
+
+    root.unmount()
+  })
+})
+
+describe("unkeyed-loop", () => {
+  it("never creates cleanup work from a rejected duplicate registration", () => {
+    const log: Array<string> = []
+
+    const Content = () => {
+      for (const _value of [1, 2]) {
+        useEffect(
+          () => () => {
+            log.push("stop")
+          },
+          [],
+        )
+      }
+
+      return null
+    }
+
+    expect(() => mount(<Content />)).toThrow()
+    expect(log).toStrictEqual([])
+  })
+
+  it("keeps repeated cleanup reads untracked and does not repeat work after disposal", () => {
+    const log: Array<unknown> = []
+
+    const tick = Signal(0)
+    const first = Signal(1)
+    const second = Signal(2)
+    const sources = Signal<ReadonlyArray<Signal<number>>>([first, second])
+
+    const Content = () => {
+      log.push("render")
+      useEffect(() => {
+        use(tick)
+
+        return () => {
+          for (const source of use(sources)) {
+            log.push(use(source))
+          }
+        }
+      }, [])
+
+      return null
+    }
+
+    const root = mount(<Content />)
+
+    expect(log).toStrictEqual(["render"])
+
+    act(root, () => {
+      first.write(10)
+      second.write(20)
+      sources.write([second, first])
+    })
+
+    expect(log).toStrictEqual(["render"])
+
+    act(root, () => tick.write(1))
+
+    expect(log).toStrictEqual(["render", 20, 10])
+
+    act(root, () => first.write(11))
+
+    expect(log).toStrictEqual(["render", 20, 10])
+
+    root.unmount()
+
+    expect(log).toStrictEqual(["render", 20, 10, 20, 11])
+
+    root.unmount()
+
+    expect(log).toStrictEqual(["render", 20, 10, 20, 11])
+  })
+})
+
+describe("keyed-loop", () => {
+  it("cleans only the conditionally omitted hook inside a retained item", () => {
+    const log: Array<string> = []
+
+    const active = Signal(true)
+    const items = [
+      { id: "first", active },
+      { id: "second", active: Signal(true) },
+    ]
+
+    const Content = () => {
+      for (const item of items) {
+        keyed(item.id, () => {
+          if (use(item.active)) {
+            useEffect(
+              () => () => {
+                log.push(item.id)
+              },
+              [],
+            )
+          }
+        })
+      }
+
+      return null
+    }
+
+    const root = mount(<Content />)
+
+    expect(log).toStrictEqual([])
+
+    act(root, () => active.write(false))
+
+    expect(log).toStrictEqual(["first"])
+
+    act(root, () => active.write(true))
+
+    expect(log).toStrictEqual(["first"])
+
+    act(root, () => active.write(false))
+
+    expect(log).toStrictEqual(["first", "first"])
+
+    root.unmount()
   })
 })

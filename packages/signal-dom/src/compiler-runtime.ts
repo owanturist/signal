@@ -2,7 +2,7 @@ import type { Key } from "./node"
 import { runInScope } from "./owner"
 
 /**
- * Generated helper calls evaluate their arguments before entering the helper's scope.
+ * Custom hook calls evaluate their arguments before entering the hook's scope.
  * This also preserves await/yield in arguments and avoids a pending global identity.
  */
 function scopeHook<TArgs extends Array<unknown>, TResult>(
@@ -14,7 +14,7 @@ function scopeHook<TArgs extends Array<unknown>, TResult>(
 
 /**
  * Resolves the receiver and its method once, before evaluating the call's arguments.
- * Scoping a helper only affects hooks; it never assigns a key to a returned node.
+ * Scoping a custom hook only affects hooks; it never assigns a key to a returned node.
  */
 function scopeMethod(id: Key, receiver: object, property: PropertyKey) {
   const hook = Reflect.get(receiver, property)
