@@ -38,3 +38,20 @@ it("tracks every source read without subscribing the component", ({ monitor }) =
 
   root.unmount()
 })
+
+it("propagates reader failures and restores the outside monitor", ({ monitor }) => {
+  const failure = new Error("reader failed")
+
+  const Content = () => {
+    useEffect(() => {
+      use(() => {
+        throw failure
+      })
+    }, [])
+
+    return null
+  }
+
+  expect(() => mount(<Content />)).toThrow(failure)
+  expect(use((current) => current)).toBe(monitor)
+})

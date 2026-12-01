@@ -4,7 +4,9 @@
 
 ## Focused assertions
 
-Keep each test focused on the behavior it names. Include only the components, hooks, and setup needed to exercise it.
+Each test verifies one matrix cell's responsibility. Other APIs may provide setup or act as probes for that responsibility; do not reassert their independent contracts. Rely on their owning cells for those checks.
+
+Use multiple assertions or transitions when they establish that one responsibility. Split a test when its assertions belong to different cells. Include only the components, hooks, and setup needed to exercise the owning cell.
 
 Name tests after the behavior verified by their matrix cell. Let the spec path identify the operation and execution context; include those details in the title only when needed to distinguish scenarios within the file.
 
@@ -16,6 +18,7 @@ Similar tests can protect different ownership, timing, or lifecycle behavior. Co
 
 - Prefer logs for execution and lifecycle order. Define the log first, followed by a blank line, then other constants. Separate component definitions and leave a blank line before mounting.
 - Prefer straight-line tests. Put scenario differences in `it.each` data instead of branches or loops in the test body, unless that control flow is itself under test.
+- Inline callbacks unless their value or identity needs to be asserted, or they are used in more than one place.
 - Use the monitor from test context when reading signals or checking supplied monitors. Keep explicit untracked-monitor assertions when untracked behavior is the contract under test.
 - Use `expect` assertions instead of throwing diagnostic errors. Prefer combined matchers such as `toHaveBeenCalledExactlyOnceWith` over separate count and argument assertions.
 

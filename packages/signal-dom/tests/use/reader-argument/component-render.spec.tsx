@@ -1,7 +1,7 @@
 import { type Monitor, Signal } from "@owanturist/signal"
 import { act, mount, use } from "@owanturist/signal-dom"
 
-import { text } from "../../helpers"
+import { render, text } from "../../helpers"
 
 it("supplies a reactive monitor and tracks every source read", ({ monitor }) => {
   const log: Array<number> = []
@@ -44,4 +44,16 @@ it("supplies a reactive monitor and tracks every source read", ({ monitor }) => 
   expect(log).toStrictEqual([3, 5, 7])
 
   root.unmount()
+})
+
+it("propagates reader failures and restores the outside monitor", ({ monitor }) => {
+  const failure = new Error("reader failed")
+
+  const Content = () =>
+    use(() => {
+      throw failure
+    })
+
+  expect(() => render(<Content />)).toThrow(failure)
+  expect(use((current) => current)).toBe(monitor)
 })

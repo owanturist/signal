@@ -5,3 +5,9 @@ it("rejects reads without a rendering component", () => {
 
   expect(() => use(promise)).toThrow("use can only be called while a component renders")
 })
+
+it("rejects a tagged available value without a rendering component", () => {
+  const promise = Object.assign(Promise.resolve("ready"), { status: "fulfilled", value: "ready" })
+
+  expect(() => use(promise)).toThrow("use can only be called while a component renders")
+})

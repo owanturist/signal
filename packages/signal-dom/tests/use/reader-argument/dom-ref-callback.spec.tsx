@@ -71,3 +71,46 @@ it("keeps nested reads untracked on attach and detach", ({ monitor }) => {
   expect(screen.queryByText("ready")).not.toBeInTheDocument()
   expect(log).toStrictEqual(["render", monitor, 1, monitor, 2])
 })
+
+it("restores untracked reads after a caught nested reader failure", ({ monitor }) => {
+  const log: Array<unknown> = []
+
+  const source = Signal(1)
+  const failure = new Error("reader failed")
+  const ref = () => {
+    expect(() =>
+      use(() =>
+        use(() => {
+          throw failure
+        }),
+      ),
+    ).toThrow(failure)
+    log.push(
+      use((current) => {
+        expect(current).toBe(monitor)
+        return source.read(current)
+      }),
+    )
+  }
+
+  const Content = () => {
+    log.push("render")
+    return <p ref={ref}>ready</p>
+  }
+
+  const { act, unmount } = render(<Content />)
+
+  expect(screen.getByText("ready")).toBeInTheDocument()
+  expect(log).toStrictEqual(["render", 1])
+
+  act(() => {
+    source.write(2)
+  })
+
+  expect(log).toStrictEqual(["render", 1])
+
+  unmount()
+
+  expect(log).toStrictEqual(["render", 1, 2])
+  expect(use((current) => current)).toBe(monitor)
+})
