@@ -18,6 +18,7 @@ export default defineProject({
   },
 
   test: {
+    environment: "happy-dom",
     globals: true,
     isolate: true,
     setupFiles: "./setup-tests.ts",

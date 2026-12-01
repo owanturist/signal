@@ -1,0 +1,62 @@
+import { type ReadableSignal, Signal } from "@owanturist/signal"
+import type { Child } from "@owanturist/signal-dom"
+import { screen } from "@testing-library/dom"
+
+import { render } from "../../../../helpers"
+
+it("follows nested signals and replaces the inner subscription", () => {
+  const log: Array<string> = []
+
+  const first = Signal("first")
+  const second = Signal("second")
+  const firstChild: ReadableSignal<string> = {
+    read(monitor) {
+      log.push("first")
+
+      return first.read(monitor)
+    },
+  }
+  const secondChild: ReadableSignal<string> = {
+    read(monitor) {
+      log.push("second")
+
+      return second.read(monitor)
+    },
+  }
+  const source = Signal<Child>()
+
+  source.write(firstChild)
+
+  const { act } = render(<output aria-label="Value">{source}</output>)
+
+  expect(screen.getByRole("status", { name: "Value" })).toHaveTextContent("first")
+  expect(log).toStrictEqual(["first"])
+
+  act(() => {
+    first.write("updated")
+  })
+
+  expect(screen.getByRole("status", { name: "Value" })).toHaveTextContent("updated")
+  expect(log).toStrictEqual(["first", "first"])
+
+  act(() => {
+    source.write(secondChild)
+  })
+
+  expect(screen.getByRole("status", { name: "Value" })).toHaveTextContent("second")
+  expect(log).toStrictEqual(["first", "first", "second"])
+
+  act(() => {
+    first.write("stale")
+  })
+
+  expect(screen.getByRole("status", { name: "Value" })).toHaveTextContent("second")
+  expect(log).toStrictEqual(["first", "first", "second"])
+
+  act(() => {
+    second.write("latest")
+  })
+
+  expect(screen.getByRole("status", { name: "Value" })).toHaveTextContent("latest")
+  expect(log).toStrictEqual(["first", "first", "second", "second"])
+})
