@@ -1,7 +1,58 @@
 // @vitest-environment node
 
 import { Signal } from "@owanturist/signal"
-import { act, mount, snapshot, use, useRef } from "@owanturist/signal-dom"
+import { type Child, act, mount, snapshot, use, useRef } from "@owanturist/signal-dom"
+
+describe("construction", () => {
+  it("preserves spread values without executing the component", () => {
+    const log: Array<unknown> = []
+
+    const model = { value: 1 }
+    const props = { title: "title", model, enabled: false }
+
+    const Content = (values: typeof props) => {
+      log.push(values)
+
+      return values.title
+    }
+
+    const node = <Content {...props} />
+
+    expect(node.props).toStrictEqual(props)
+    expect(node.props.model).toBe(model)
+    expect(log).toStrictEqual([])
+  })
+})
+
+describe("children", () => {
+  it("passes JSX children through the component props", () => {
+    const log: Array<Child> = []
+
+    const Content = ({ children }: { children?: Child }) => {
+      log.push(children)
+
+      return children
+    }
+
+    const first = <span>first</span>
+    const second = <span>second</span>
+
+    const root = mount(
+      <Content>
+        {first}
+        {second}
+      </Content>,
+    )
+
+    expect(snapshot(root)).toStrictEqual([
+      { tag: "span", props: {}, children: ["first"] },
+      { tag: "span", props: {}, children: ["second"] },
+    ])
+    expect(log).toStrictEqual([[first, second]])
+
+    root.unmount()
+  })
+})
 
 describe("public-types", () => {
   it("checks component props while allowing primitive and array component outputs", () => {
