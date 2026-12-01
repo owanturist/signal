@@ -1,5 +1,5 @@
 import { Signal } from "@owanturist/signal"
-import { keyed, use, useRef } from "@owanturist/signal-dom"
+import { keyed, use, useEffect, useRef } from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 import userEvent from "@testing-library/user-event"
 
@@ -70,5 +70,62 @@ describe("reorder", () => {
     expect(text(root)).toBe("b:1a:0")
 
     unmount()
+  })
+})
+
+describe("removal", () => {
+  it("cancels a removed item's queued render and effect rerun", () => {
+    const log: Array<string> = []
+
+    const labels = Signal(["a", "b"])
+    const value = Signal(0)
+
+    const Item = ({ label }: { label: string }) => {
+      log.push(`render:${label}:${use(value)}`)
+
+      useEffect(() => {
+        const current = use(value)
+
+        log.push(`start:${label}:${current}`)
+
+        return () => {
+          log.push(`stop:${label}:${current}`)
+        }
+      }, [label])
+
+      return <button type="button">{label}</button>
+    }
+
+    const App = () => (
+      <div>{use(labels).map((label) => keyed(label, () => <Item label={label} />))}</div>
+    )
+
+    const { act } = render(<App />)
+
+    expect(screen.getAllByRole("button").map((element) => element.textContent)).toStrictEqual([
+      "a",
+      "b",
+    ])
+    expect(log).toStrictEqual(["render:a:0", "render:b:0", "start:a:0", "start:b:0"])
+
+    const survivor = screen.getByRole("button", { name: "b" })
+
+    act(() => {
+      value.write(1)
+      labels.write(["b"])
+    })
+
+    expect(screen.queryByRole("button", { name: "a" })).not.toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "b" })).toBe(survivor)
+    expect(log).toStrictEqual([
+      "render:a:0",
+      "render:b:0",
+      "start:a:0",
+      "start:b:0",
+      "render:b:1",
+      "stop:a:0",
+      "stop:b:0",
+      "start:b:1",
+    ])
   })
 })
