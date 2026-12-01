@@ -2,8 +2,8 @@ import type { ReadableSignal } from "@owanturist/signal"
 import { MonitorFactory } from "@owanturist/signal/monitor-factory"
 
 import type { ErrorHandler } from "./error-handler"
+import { runWithMonitor } from "./monitor"
 import { runAsOwner } from "./owner"
-import { runWithMonitor } from "./read"
 import type { Scheduler } from "./scheduler"
 
 type Patch = (previous: unknown, value: unknown) => void

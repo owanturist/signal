@@ -1,5 +1,5 @@
 import { Signal } from "@owanturist/signal"
-import { act, mount, read, snapshot, useEffect } from "@owanturist/signal-dom"
+import { act, mount, snapshot, use, useEffect } from "@owanturist/signal-dom"
 
 import { text } from "./helpers"
 
@@ -10,11 +10,11 @@ it("flushes only its own renders and effects when roots share signals", () => {
   const source = Signal(0)
 
   const Counter = ({ label }: { label: string }) => {
-    const value = read(count)
+    const value = use(count)
 
     log.push(`render:${label}:${value}`)
     useEffect(() => {
-      const current = read(source)
+      const current = use(source)
 
       log.push(`start:${label}:${value}:${current}`)
 
@@ -101,7 +101,7 @@ it("updates independent roots automatically in microtasks", async () => {
   const count = Signal(0)
 
   const Counter = ({ label }: { label: string }) => {
-    const value = read(count)
+    const value = use(count)
 
     useEffect(() => {
       log.push(`${label}:${value}`)
@@ -142,11 +142,11 @@ it("unmounts pending renders and effects without affecting another root", async 
   const source = Signal(0)
 
   const Counter = ({ label }: { label: string }) => {
-    const value = read(count)
+    const value = use(count)
 
     log.push(`render:${label}:${value}`)
     useEffect(() => {
-      const current = read(source)
+      const current = use(source)
 
       log.push(`start:${label}:${current}`)
 
@@ -206,7 +206,7 @@ it("keeps another root's pending work when one root exceeds the update limit", (
   const count = Signal(0)
 
   const Broken = () => {
-    const value = read(runaway)
+    const value = use(runaway)
 
     if (value > 0) {
       runaway.write(value + 1)
@@ -217,10 +217,10 @@ it("keeps another root's pending work when one root exceeds the update limit", (
 
   const Counter = () => {
     useEffect(() => {
-      log.push(read(count))
+      log.push(use(count))
     }, [])
 
-    return <div>{read(count)}</div>
+    return <div>{use(count)}</div>
   }
 
   const broken = mount(<Broken />)

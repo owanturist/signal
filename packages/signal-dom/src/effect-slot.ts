@@ -1,8 +1,8 @@
 import type { Destructor } from "@owanturist/signal"
 import { MonitorFactory } from "@owanturist/signal/monitor-factory"
 
+import { runWithMonitor } from "./monitor"
 import { runAsOwner } from "./owner"
-import { runWithMonitor } from "./read"
 import type { Scheduler } from "./scheduler"
 
 /**

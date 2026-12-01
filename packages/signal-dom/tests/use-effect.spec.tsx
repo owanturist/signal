@@ -1,5 +1,5 @@
 import { type Monitor, Signal, untracked } from "@owanturist/signal"
-import { act, keyed, mount, read, useEffect, useRef } from "@owanturist/signal-dom"
+import { act, keyed, mount, use, useEffect, useRef } from "@owanturist/signal-dom"
 
 import { text } from "./helpers"
 
@@ -11,7 +11,7 @@ it("calls its listener without arguments on initial and signal-driven runs", () 
   const App = () => {
     useEffect((...args: Array<unknown>) => {
       log.push(args)
-      read(source)
+      use(source)
     }, [])
 
     return null
@@ -40,8 +40,8 @@ it("tracks custom readers and multiple signals through its own monitor", ({ moni
   const App = () => {
     log.push("render")
     useEffect(() => {
-      expect(read((current) => current)).not.toBe(monitor)
-      log.push(`effect:${read(sum)}`)
+      expect(use((current) => current)).not.toBe(monitor)
+      log.push(`effect:${use(sum)}`)
     }, [])
 
     return null
@@ -75,11 +75,11 @@ it("keeps cleanup reads untracked", ({ monitor }) => {
   const App = () => {
     log.push("render")
     useEffect(() => {
-      log.push(`start:${read(source)}`)
+      log.push(`start:${use(source)}`)
 
       return () => {
-        expect(read((current) => current)).toBe(monitor)
-        log.push(`stop:${read(cleanupSource)}`)
+        expect(use((current) => current)).toBe(monitor)
+        log.push(`stop:${use(cleanupSource)}`)
       }
     }, [])
 
@@ -114,7 +114,7 @@ it("restores its monitor after mounting another root", () => {
   const outer = Signal(10)
 
   const Inner = () => {
-    log.push(`inner:${read(inner)}`)
+    log.push(`inner:${use(inner)}`)
 
     return null
   }
@@ -124,7 +124,7 @@ it("restores its monitor after mounting another root", () => {
     useEffect(() => {
       const nested = mount(<Inner />)
 
-      log.push(`outer:${read(outer)}`)
+      log.push(`outer:${use(outer)}`)
 
       return () => nested.unmount()
     }, [])
@@ -152,7 +152,7 @@ it("restores the untracked monitor when an effect throws", ({ monitor }) => {
 
   const App = () => {
     useEffect(() => {
-      const value = read(source)
+      const value = use(source)
 
       if (value > 0) {
         throw new Error("effect failed")
@@ -167,7 +167,7 @@ it("restores the untracked monitor when an effect throws", ({ monitor }) => {
   const root = mount(<App />)
 
   expect(log).toStrictEqual([0])
-  expect(read((current) => current)).toBe(monitor)
+  expect(use((current) => current)).toBe(monitor)
 
   expect(() =>
     act(root, () => {
@@ -175,8 +175,8 @@ it("restores the untracked monitor when an effect throws", ({ monitor }) => {
     }),
   ).toThrow("effect failed")
   expect(log).toStrictEqual([0])
-  expect(read((current) => current)).toBe(monitor)
-  expect(read(source)).toBe(1)
+  expect(use((current) => current)).toBe(monitor)
+  expect(use(source)).toBe(1)
 
   root.unmount()
 })
@@ -188,14 +188,14 @@ it("keeps reads after await untracked while synchronous reads subscribe", async 
   const later = Signal(10)
   const readLater = async () => {
     await Promise.resolve()
-    expect(read((current) => current)).toBe(monitor)
-    log.push(`later:${read(later)}`)
+    expect(use((current) => current)).toBe(monitor)
+    log.push(`later:${use(later)}`)
   }
 
   const App = () => {
     log.push("render")
     useEffect(() => {
-      log.push(`effect:${read(source)}`)
+      log.push(`effect:${use(source)}`)
       readLater()
     }, [])
 
@@ -240,11 +240,11 @@ it("keeps reads in timers untracked while synchronous reads subscribe", ({ monit
   const App = () => {
     log.push("render")
     useEffect(() => {
-      log.push(`effect:${read(source)}`)
+      log.push(`effect:${use(source)}`)
 
       const timer = setTimeout(() => {
-        expect(read((current) => current)).toBe(monitor)
-        log.push(`timer:${read(later)}`)
+        expect(use((current) => current)).toBe(monitor)
+        log.push(`timer:${use(later)}`)
       }, 0)
 
       return () => clearTimeout(timer)
@@ -322,9 +322,9 @@ it("lives while its branch renders", () => {
   const tick = Signal(0)
 
   const App = () => {
-    read(tick)
+    use(tick)
 
-    if (read(active)) {
+    if (use(active)) {
       useEffect(() => {
         log.push("start")
 
@@ -369,12 +369,12 @@ it("cleans up when an early return skips it and starts fresh when called again",
   const source = Signal(0)
 
   const App = () => {
-    if (!read(active)) {
+    if (!use(active)) {
       return <div>closed</div>
     }
 
     useEffect(() => {
-      const value = read(source)
+      const value = use(source)
 
       log.push(`start:${value}`)
 
@@ -437,10 +437,10 @@ it("re-runs when a dependency changes, with the latest closure", () => {
   const tick = Signal(0)
 
   const App = () => {
-    read(tick)
+    use(tick)
 
-    const current = read(label)
-    const value = read(source)
+    const current = use(label)
+    const value = use(source)
 
     useEffect(() => {
       log.push(`${current}:${value}`)
@@ -475,7 +475,7 @@ it("re-runs after rendering and cleans up the previous dependency value first", 
   const count = Signal(0)
 
   const App = () => {
-    const value = read(count)
+    const value = use(count)
 
     log.push(`render:${value}`)
     useEffect(() => {
@@ -506,11 +506,11 @@ it("does not re-run when the same write makes the render drop it", () => {
   const value = Signal("on")
 
   const App = () => {
-    const current = read(value)
+    const current = use(value)
 
     if (current) {
       useEffect(() => {
-        log.push(`start:${read(value)}`)
+        log.push(`start:${use(value)}`)
 
         return () => {
           log.push("stop")
@@ -540,7 +540,7 @@ it("re-renders after it writes to a signal the component reads", () => {
       count.write(1)
     }, [])
 
-    return <div>{read(count)}</div>
+    return <div>{use(count)}</div>
   }
 
   const root = mount(<App />)
@@ -557,7 +557,7 @@ it("runs after every render when dependencies are undefined", () => {
   const tick = Signal(0)
 
   const App = () => {
-    read(tick)
+    use(tick)
     useEffect(
       () => {
         log.push("start")
@@ -594,7 +594,7 @@ it("does not subscribe to untracked signal reads inside the effect body", () => 
   const tick = Signal(0)
 
   const App = () => {
-    read(tick)
+    use(tick)
     useEffect(() => {
       log.push(untracked(source))
     }, [])
@@ -624,10 +624,10 @@ it("tracks signals with an empty dependency array and disconnects on unmount", (
   const tick = Signal(0)
 
   const App = () => {
-    read(tick)
+    use(tick)
     log.push("render")
     useEffect(() => {
-      const value = read(source)
+      const value = use(source)
 
       log.push(`start:${value}`)
 
@@ -668,10 +668,10 @@ it("combines signal and dependency triggers into one re-run with the latest clos
   const tick = Signal(0)
 
   const App = () => {
-    const current = read(label)
+    const current = use(label)
 
     useEffect(() => {
-      const value = read(source)
+      const value = use(source)
 
       log.push(`start:${current}:${value}`)
 
@@ -680,7 +680,7 @@ it("combines signal and dependency triggers into one re-run with the latest clos
       }
     }, [current])
 
-    return read(tick)
+    return use(tick)
   }
 
   const root = mount(<App />)
@@ -717,10 +717,10 @@ it("replaces signal subscriptions when explicit dependencies select a different 
   const selection = Signal(true)
 
   const App = () => {
-    const source = read(selection) ? first : second
+    const source = use(selection) ? first : second
 
     useEffect(() => {
-      log.push(read(source))
+      log.push(use(source))
     }, [source])
 
     return null
@@ -756,9 +756,9 @@ it("refreshes signal subscriptions on signal-driven re-runs", () => {
 
   const App = () => {
     useEffect(() => {
-      const source = read(selection) ? first : second
+      const source = use(selection) ? first : second
 
-      log.push(read(source))
+      log.push(use(source))
     }, [])
 
     return null
@@ -792,9 +792,9 @@ it("compares dependencies with Object.is", () => {
   const tick = Signal(0)
 
   const App = () => {
-    read(tick)
+    use(tick)
 
-    const current = read(value)
+    const current = use(value)
 
     useEffect(() => {
       log.push(current)
@@ -829,7 +829,7 @@ it("re-runs when the dependency array grows without changing existing values", (
   const dependencies = Signal<ReadonlyArray<number>>([])
 
   const App = () => {
-    const current = read(dependencies)
+    const current = use(dependencies)
 
     useEffect(
       () => {
@@ -877,7 +877,7 @@ it("re-runs when the dependency array shrinks without changing remaining values"
   const dependencies = Signal<ReadonlyArray<number>>([1, 2])
 
   const App = () => {
-    const current = read(dependencies)
+    const current = use(dependencies)
 
     useEffect(
       () => {
@@ -935,7 +935,7 @@ it("keeps effects with keyed loop items and cleans up removed items", () => {
   }
 
   const App = () => {
-    for (const item of read(items)) {
+    for (const item of use(items)) {
       keyed(item, () => {
         useItem(item)
       })
@@ -967,7 +967,7 @@ it("cancels a queued re-run when a later render restores the last-run dependenci
   const value = Signal(0)
 
   const App = () => {
-    const current = read(value)
+    const current = use(value)
 
     if (current === 1) {
       value.write(0)
@@ -997,7 +997,7 @@ it("disposes a queued effect when a later render drops its branch", () => {
   const value = Signal(0)
 
   const App = () => {
-    const current = read(value)
+    const current = use(value)
 
     if (current === 1) {
       value.write(2)
@@ -1033,7 +1033,7 @@ it("does not start a newly created effect if a pending render drops it", () => {
   const value = Signal(0)
 
   const App = () => {
-    const current = read(value)
+    const current = use(value)
 
     if (current === 1) {
       value.write(2)
@@ -1072,8 +1072,8 @@ it("keeps lifetimes independent for refs and effects", () => {
   const hasEffect = Signal(true)
 
   const App = () => {
-    const current = read(value)
-    const retained = read(hasRef)
+    const current = use(value)
+    const retained = use(hasRef)
       ? useRef(() => {
           log.push(`init:${current}`)
 
@@ -1081,7 +1081,7 @@ it("keeps lifetimes independent for refs and effects", () => {
         })
       : "empty"
 
-    if (read(hasEffect)) {
+    if (use(hasEffect)) {
       useEffect(() => {
         log.push(`start:${current}`)
 
@@ -1163,7 +1163,7 @@ it("runs after every render when the dependency array is omitted", () => {
   const tick = Signal(0)
 
   const App = () => {
-    const value = read(tick)
+    const value = use(tick)
 
     useEffect(() => {
       log.push(value)

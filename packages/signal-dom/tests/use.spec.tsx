@@ -1,18 +1,265 @@
 // @vitest-environment happy-dom
 
-import { Signal } from "@owanturist/signal"
+import { type Monitor, Signal } from "@owanturist/signal"
 import {
   ErrorBoundary,
   SuspenseBoundary,
+  act,
   mount,
-  read,
   use,
   useEffect,
   useRef,
 } from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
+import userEvent from "@testing-library/user-event"
 
-import { type Deferred, deferred, render } from "./helpers"
+import { type Deferred, deferred, render, text } from "./helpers"
+
+it("reads current signal values outside reactive work", () => {
+  const source = Signal(1)
+
+  expect(use(source)).toBe(1)
+  expectTypeOf(use(source)).toEqualTypeOf<number>()
+
+  source.write(2)
+
+  expect(use(source)).toBe(2)
+})
+
+it.for([{ value: undefined }, { value: null }, { value: "metadata" }])(
+  "reads a custom readable with a noncallable then property of $value",
+  ({ value: then }, { monitor }) => {
+    const log: Array<Monitor> = []
+
+    const source = {
+      then,
+      read(current: Monitor) {
+        log.push(current)
+
+        return 42
+      },
+    }
+    const value = use(source)
+
+    expect(value).toBe(42)
+    expectTypeOf(value).toEqualTypeOf<number>()
+    expect(log).toStrictEqual([monitor])
+  },
+)
+
+it.each([
+  {
+    source: "signal",
+    create: (promise: Promise<string>) => Signal(promise),
+  },
+  {
+    source: "reader",
+    create: (promise: Promise<string>) => () => promise,
+  },
+])("returns a promise stored in a $source without suspending", ({ create }) => {
+  const value = deferred<string>()
+  const source = create(value.promise)
+  const result = use(source)
+
+  expect(result).toBe(value.promise)
+  expectTypeOf(result).toEqualTypeOf<Promise<string>>()
+  expect(result).not.toHaveProperty("status")
+})
+
+it.for([{ value: undefined }, { value: null }, { value: "metadata" }])(
+  "supplies the untracked monitor to a reader with a noncallable then property of $value",
+  ({ value: then }, { monitor }) => {
+    const first = Signal(1)
+    const second = Signal(2)
+    const sum = Object.assign((monitor: Monitor) => first.read(monitor) + second.read(monitor), {
+      then,
+    })
+
+    expect(use((current) => current)).toBe(monitor)
+    expect(use(sum)).toBe(3)
+    expectTypeOf(use(sum)).toEqualTypeOf<number>()
+
+    first.write(3)
+    second.write(4)
+
+    expect(use(sum)).toBe(7)
+  },
+)
+
+it("tracks custom readers and multiple signals during render", ({ monitor }) => {
+  const log: Array<number> = []
+
+  const first = Signal(1)
+  const second = Signal(2)
+  const sum = {
+    read: (monitor: Monitor) => first.read(monitor) + second.read(monitor),
+  }
+
+  const App = () => {
+    const value = use((current) => {
+      expect(current).not.toBe(monitor)
+
+      return sum.read(current)
+    })
+
+    log.push(value)
+
+    return <div>{value}</div>
+  }
+
+  const root = mount(<App />)
+
+  expect(text(root)).toBe("3")
+  expect(log).toStrictEqual([3])
+
+  act(root, () => {
+    first.write(3)
+  })
+
+  expect(text(root)).toBe("5")
+  expect(log).toStrictEqual([3, 5])
+
+  act(root, () => {
+    second.write(4)
+  })
+
+  expect(text(root)).toBe("7")
+  expect(log).toStrictEqual([3, 5, 7])
+
+  root.unmount()
+})
+
+it("reads in event handlers without subscribing the component", async ({ monitor }) => {
+  const log: Array<string> = []
+
+  const user = userEvent.setup()
+  const source = Signal(1)
+
+  const App = () => {
+    log.push("render")
+
+    return (
+      <button
+        type="button"
+        onClick={() => {
+          expect(use((current) => current)).toBe(monitor)
+          log.push(`click:${use(source)}`)
+        }}
+      >
+        read
+      </button>
+    )
+  }
+
+  const { act, root, unmount } = render(<App />)
+
+  expect(text(root)).toBe("read")
+  expect(log).toStrictEqual(["render"])
+
+  await user.click(screen.getByRole("button", { name: "read" }))
+
+  expect(log).toStrictEqual(["render", "click:1"])
+
+  act(() => {
+    source.write(2)
+  })
+
+  expect(log).toStrictEqual(["render", "click:1"])
+
+  await user.click(screen.getByRole("button", { name: "read" }))
+
+  expect(log).toStrictEqual(["render", "click:1", "click:2"])
+
+  unmount()
+})
+
+it("leaves reads in promises created during render untracked", async ({ monitor }) => {
+  const log: Array<string> = []
+
+  const source = Signal(1)
+  const tick = Signal(0)
+
+  const App = () => {
+    log.push(`render:${use(tick)}`)
+    Promise.resolve().then(() => {
+      expect(use((current) => current)).toBe(monitor)
+      log.push(`promise:${use(source)}`)
+    })
+
+    return null
+  }
+
+  const root = mount(<App />)
+
+  expect(log).toStrictEqual(["render:0"])
+
+  await Promise.resolve()
+
+  expect(log).toStrictEqual(["render:0", "promise:1"])
+
+  act(root, () => {
+    source.write(2)
+  })
+
+  expect(log).toStrictEqual(["render:0", "promise:1"])
+
+  act(root, () => {
+    tick.write(1)
+  })
+  await Promise.resolve()
+
+  expect(log).toStrictEqual(["render:0", "promise:1", "render:1", "promise:2"])
+
+  root.unmount()
+})
+
+it("leaves reads in timers created during render untracked", ({ monitor }) => {
+  const log: Array<string> = []
+
+  vi.useFakeTimers()
+
+  const source = Signal(1)
+
+  const App = () => {
+    log.push("render")
+    setTimeout(() => {
+      expect(use((current) => current)).toBe(monitor)
+      log.push(`timer:${use(source)}`)
+    }, 0)
+
+    return null
+  }
+
+  const root = mount(<App />)
+
+  expect(log).toStrictEqual(["render"])
+
+  vi.runAllTimers()
+
+  expect(log).toStrictEqual(["render", "timer:1"])
+
+  act(root, () => {
+    source.write(2)
+  })
+
+  expect(log).toStrictEqual(["render", "timer:1"])
+
+  root.unmount()
+  vi.useRealTimers()
+})
+
+it("restores the untracked monitor when a render throws", ({ monitor }) => {
+  const source = Signal(1)
+
+  const App = () => {
+    use(source)
+    throw new Error("render failed")
+  }
+
+  expect(() => mount(<App />)).toThrow("render failed")
+  expect(use((current) => current)).toBe(monitor)
+  expect(use(source)).toBe(1)
+})
 
 it.each(["ready", 0, false, null, undefined])(
   "reads an externally fulfilled value %s on the first render without suspending",
@@ -85,7 +332,7 @@ it.each([
     const promise = Object.assign(value.promise, { status: "pending" })
 
     const Content = () => {
-      read(tick)
+      use(tick)
       log.push(promise.status)
 
       return <p>{use(promise)}</p>
@@ -153,12 +400,20 @@ it.each(["ready", undefined])(
 it.each([new Error("request failed"), null, undefined])(
   "publishes an ordinary promise's rejection reason %s",
   async (reason) => {
+    const log: Array<string> = []
+
     const value = deferred<string>()
 
     const Content = () => <p>{use(value.promise)}</p>
 
+    const Fallback = () => {
+      log.push("fallback")
+
+      return <p>failed</p>
+    }
+
     const { act } = render(
-      <ErrorBoundary fallback={<p>failed</p>}>
+      <ErrorBoundary fallback={<Fallback />}>
         <SuspenseBoundary fallback={<p>loading</p>}>
           <Content />
         </SuspenseBoundary>
@@ -166,6 +421,7 @@ it.each([new Error("request failed"), null, undefined])(
     )
 
     expect(screen.getByText("loading")).toBeInTheDocument()
+    expect(log).toStrictEqual([])
     expect(value.promise).toHaveProperty("status", "pending")
     expect(value.promise).not.toHaveProperty("value")
     expect(value.promise).not.toHaveProperty("reason")
@@ -176,6 +432,8 @@ it.each([new Error("request failed"), null, undefined])(
     })
 
     expect(screen.getByText("failed")).toBeInTheDocument()
+    expect(screen.queryByText("loading")).not.toBeInTheDocument()
+    expect(log).toStrictEqual(["fallback"])
     expect(value.promise).toHaveProperty("status", "rejected")
     expect(value.promise).toHaveProperty("reason", reason)
     expect(value.promise).not.toHaveProperty("value")
@@ -243,7 +501,7 @@ it("reads promises in branches and loops while preserving the render context", a
   const promises = [first.promise, second.promise]
 
   const Content = () => {
-    if (!read(active)) {
+    if (!use(active)) {
       return <p>inactive</p>
     }
 
@@ -257,7 +515,7 @@ it("reads promises in branches and loops while preserving the render context", a
 
     return (
       <p>
-        {label}: {sum + read(count)}
+        {label}: {sum + use(count)}
       </p>
     )
   }
@@ -291,12 +549,25 @@ it("reads promises in branches and loops while preserving the render context", a
   expect(screen.getByText("sum: 6")).toBeInTheDocument()
 })
 
-it("reads a promise-like value", async () => {
+it.each([
+  {
+    kind: "object",
+    create: (promise: Promise<string>) => ({
+      // biome-ignore lint/suspicious/noThenProperty: intentionally exercises the PromiseLike API
+      then: promise.then.bind(promise),
+    }),
+  },
+  {
+    kind: "callable",
+    create: (promise: Promise<string>) =>
+      Object.assign(() => "called as a reader", {
+        // biome-ignore lint/suspicious/noThenProperty: a callable thenable must be read as a promise
+        then: promise.then.bind(promise),
+      }),
+  },
+])("reads a promise-like $kind", async ({ create }) => {
   const value = deferred<string>()
-  const thenable: PromiseLike<string> = {
-    // biome-ignore lint/suspicious/noThenProperty: intentionally exercises the PromiseLike API
-    then: value.promise.then.bind(value.promise),
-  }
+  const thenable = create(value.promise)
 
   const Content = () => <p>{use(thenable)}</p>
 
@@ -322,7 +593,7 @@ it("reads a promise-like value", async () => {
   expect(thenable).not.toHaveProperty("reason")
 })
 
-it("requires a rendering component", () => {
+it("requires a rendering component to read promises", () => {
   const promise = Promise.resolve(1)
 
   expect(() => use(promise)).toThrow("use can only be called while a component renders")
@@ -346,7 +617,7 @@ it("reads a fulfilled promise in a ref initializer and retains its value", () =>
 
     return (
       <p>
-        {value}:{read(tick)}
+        {value}:{use(tick)}
       </p>
     )
   }
@@ -379,7 +650,7 @@ it("suspends for a pending promise in a ref initializer and retries initializati
 
     return (
       <p>
-        {result}:{read(tick)}
+        {result}:{use(tick)}
       </p>
     )
   }

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 
 import { type Monitor, Signal } from "@owanturist/signal"
-import { act, mount, read, useEffect, useRef } from "@owanturist/signal-dom"
+import { act, mount, use, useEffect, useRef } from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 import userEvent from "@testing-library/user-event"
 
@@ -13,7 +13,7 @@ it("keeps a lazily initialized value across re-renders", async () => {
   const init = vi.fn(() => Signal(0))
 
   const App = () => {
-    read(tick)
+    use(tick)
 
     const count = useRef(init)
 
@@ -21,7 +21,7 @@ it("keeps a lazily initialized value across re-renders", async () => {
 
     return (
       <button type="button" onClick={() => count.write((value) => value + 1)}>
-        count:{read(count)}
+        count:{use(count)}
       </button>
     )
   }
@@ -53,7 +53,7 @@ it("passes one untracked monitor to the initializer without subscribing the rend
   const init = vi.fn((monitor: Monitor) => source.read(monitor))
 
   const App = () => {
-    read(tick)
+    use(tick)
     onRender()
 
     const value = useRef(init)
@@ -95,13 +95,13 @@ it("keeps initializer reads untracked and restores render tracking afterwards", 
 
   const App = () => {
     const value = useRef(() => {
-      expect(read((current) => current)).toBe(monitor)
-      log.push(`init:${read(source)}`)
+      expect(use((current) => current)).toBe(monitor)
+      log.push(`init:${use(source)}`)
 
-      return read(source)
+      return use(source)
     })
 
-    log.push(`render:${read(tick)}`)
+    log.push(`render:${use(tick)}`)
 
     return <div>{value}</div>
   }
@@ -136,22 +136,22 @@ it("retains refs before an early return and reinitializes refs after it", () => 
   const tick = Signal(0)
 
   const App = () => {
-    read(tick)
+    use(tick)
 
     const retained = useRef(() => {
       log.push("retained")
 
-      return read(input)
+      return use(input)
     })
 
-    if (!read(active)) {
+    if (!use(active)) {
       return <div>{retained}</div>
     }
 
     const conditional = useRef(() => {
       log.push("conditional")
 
-      return read(input)
+      return use(input)
     })
 
     return (
@@ -203,7 +203,7 @@ it("keeps an explicitly mutable object across re-renders", () => {
   const refs: Array<{ current: number }> = []
 
   const App = () => {
-    read(tick)
+    use(tick)
 
     const ref = useRef({ current: 0 })
 
@@ -238,7 +238,7 @@ it.each([0, false, "", null, undefined, 42])(
     const values: Array<unknown> = []
 
     const App = () => {
-      values.push(useRef(read(input)))
+      values.push(useRef(use(input)))
 
       return null
     }
@@ -261,7 +261,7 @@ it("does not call an initializer again when its saved value is undefined", () =>
   const init = vi.fn(() => undefined)
 
   const App = () => {
-    read(tick)
+    use(tick)
     expect(useRef(init)).toBeUndefined()
 
     return null
@@ -287,7 +287,7 @@ it("retains a function returned by an initializer without calling the saved func
   const init = vi.fn(() => callback)
 
   const App = () => {
-    read(tick)
+    use(tick)
 
     const saved = useRef(init)
 
@@ -320,7 +320,7 @@ it("starts fresh when a branch switches between refs and effects", () => {
   const input = Signal("first")
 
   const App = () => {
-    if (read(isEffect)) {
+    if (use(isEffect)) {
       useEffect(() => {
         log.push("start")
 
@@ -332,7 +332,7 @@ it("starts fresh when a branch switches between refs and effects", () => {
       return <div>effect</div>
     }
 
-    const current = read(input)
+    const current = use(input)
     const value = useRef(() => {
       log.push(`init:${current}`)
 

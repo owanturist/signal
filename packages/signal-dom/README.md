@@ -40,7 +40,7 @@ import { Signal } from "@owanturist/signal"
 import {
   keyed,
   mount,
-  read,
+  use,
   useEffect,
   useRef,
 } from "@owanturist/signal-dom"
@@ -49,7 +49,7 @@ const Counter = ({ label }: { label: string }) => {
   const count = useRef(() => Signal(0))
   const running = useRef(() => Signal(false))
 
-  if (read(running)) {
+  if (use(running)) {
     useEffect(() => {
       const timer = setInterval(() => count.write((value) => value + 1), 1000)
 
@@ -63,7 +63,7 @@ const Counter = ({ label }: { label: string }) => {
       onClick={() => running.write((value) => !value)}
       aria-pressed={running}
     >
-      {label}: {read(count)}
+      {label}: {use(count)}
     </button>
   )
 }
@@ -79,7 +79,7 @@ const App = () => {
       >
         reverse
       </button>
-      {read(labels).map((label) => keyed(label, () => <Counter label={label} />))}
+      {use(labels).map((label) => keyed(label, () => <Counter label={label} />))}
     </div>
   )
 }
@@ -115,15 +115,15 @@ DOM attributes and properties also accept readable signals directly, such as `<i
 - **Each mount is independent.** Its renders and effect re-runs batch into a microtask. A synchronous `act(root, fn)` settles only that root, and unmounting cancels its pending work. Shared signals can schedule multiple roots without coupling their queues.
 - **Prepare before committing.** Component functions run synchronously. The renderer prepares their output before changing DOM or committed hooks; suspended attempts are discarded. Replacement ref initializers run during preparation, before the previous component's cleanup. Children currently re-render with their parent; memoization is not implemented.
 
-### Reads and effects
+### Signals and effects
 
-`read(signal)` tracks the rendering component or running effect. Reads in ref initializers, cleanup, event handlers, and other code are untracked. Tracking lasts only for the synchronous call; promises, timers, and code after `await` read untracked.
+`use(signal)` returns the signal's value and tracks the rendering component or running effect. Signal reads in ref initializers, cleanup, event handlers, and other code are untracked. Tracking lasts only for the synchronous call; signal reads in promise callbacks, timers, and code after `await` are untracked. Reading a signal that holds a promise returns that promise; use it separately during render to suspend.
 
-`read((monitor) => result)` supplies the same contextual monitor for custom readers or multiple reads. Use `untracked(signal)` or `untracked((monitor) => result)` from the signal package to explicitly bypass tracking.
+`use((monitor) => result)` supplies the same contextual monitor for custom readers or multiple reads. Use `untracked(signal)` or `untracked((monitor) => result)` from the signal package to explicitly bypass tracking.
 
 `useEffect(listener, dependencies?)` first runs synchronously after the complete rendered tree has updated the DOM and assigned refs, children before parents. Explicit dependencies are compared by length and `Object.is`; their number can change. `[]` skips render-driven re-runs, while omitted dependencies or `undefined` request a run after every render.
 
-Listeners receive no arguments; signals read with `read()` can also trigger re-runs, independently of the array. Each run replaces those subscriptions and uses the latest render's closure. Pending renders settle before effect re-runs, and cleanup runs before a re-run, when the hook becomes inactive, or on unmount.
+Listeners receive no arguments; signals read with `use(signal)` can also trigger re-runs, independently of the array. Each run replaces those subscriptions and uses the latest render's closure. Pending renders settle before effect re-runs, and cleanup runs before a re-run, when the hook becomes inactive, or on unmount.
 
 ### Promises and boundaries
 
@@ -175,7 +175,7 @@ The [tests](./tests) cover these contracts. DOM tests use Testing Library querie
 
 ## Roadmap
 
-**Unified `use`.** Merge `read(signal)` into `use(signal)` and remove `read`. Infer the returned value from the signal or promise argument. Signal reads remain tracked during render and effects, and untracked outside those contexts. Promise reads remain restricted to render. Keep `untracked` for explicitly untracked reads, and extend `use` to context when providers are introduced.
+**Biome hook configuration.** Configure `useExhaustiveDependencies` specifically for signal-dom, with `useEffect`'s callback at index 0 and dependencies at index 1, and `useRef` marked with `stableResult: true`. Verify that effects can capture retained ref values without listing them as dependencies, while changing render values still require dependencies.
 
 **Typed DOM props.** Add element-specific attribute and property definitions accepting `Bindable<T> = T | ReadableSignal<T>` so TypeScript checks signal value types.
 
@@ -185,7 +185,11 @@ The [tests](./tests) cover these contracts. DOM tests use Testing Library querie
 
 **Error boundary context (after context).** Expose the closest boundary's `{ error, reset }` through `use(ErrorBoundary)`, including inside fallback descendants, and introduce fallback render functions without arguments. Add explicit `reset()` alongside automatic recovery when child inputs change. Errors in a fallback must still reach an enclosing boundary.
 
+**Portals.** Render children into a separate DOM container while preserving their place in the component tree, including context, lifecycle ownership, boundaries, and scheduling within the originating root. Support updates and cleanup when the portal is removed or its target changes. Decide event propagation semantics explicitly, including how portals interact with any future event delegation.
+
 ## Test coverage roadmap
+
+**Nested `use` calls.** Cover `use(monitor => use(source))` with signals, custom readers, and promises, plus context once implemented. Verify that nested signal reads share the callback's monitor and track the executing render or effect, while untracked callers remain untracked. Nested promise reads should preserve render-only access, suspension, rejection, and boundary handling; returning a promise from a reader without passing it to `use` should still return the promise unchanged. Verify that nesting preserves ownership and restores the surrounding monitor after errors or suspension, and that future nested context reads resolve the closest provider.
 
 **Render callback tracking.** Add coverage for rendering functions passed through props or children that read model-level signals or signals retained by a parent's `useRef`. Verify that the executing child subscribes, while a parent that only passes the function does not. Include forwarding through intermediate components, sharing a callback between children, and conditional calls or changing signal dependencies. Check that the same callback tracks an effect when called there, and reads untracked in ref initializers, cleanup, event handlers, timers, and after `await`.
 
@@ -193,7 +197,9 @@ The [tests](./tests) cover these contracts. DOM tests use Testing Library querie
 
 After completing the feature and test coverage roadmaps, establish repeatable performance benchmarks and a baseline. Evaluate each optimization against that baseline for rendering time and allocations, retaining changes with measured benefits.
 
-**Lazy render monitors.** Defer creating and connecting a component's render monitor until its first tracked `read()`. Components without tracked reads should avoid this allocation, including those that only use lifecycle hooks. Preserve callback ownership, dependency cleanup, and suspended-render behavior. Benchmark static components and components with tracked reads.
+**Lazy render monitors.** Defer creating and connecting a component's render monitor until its first tracked signal read through `use`. Components without tracked reads should avoid this allocation, including those that only use lifecycle hooks. Preserve callback ownership, dependency cleanup, and suspended-render behavior. Benchmark static components and components with tracked reads.
+
+**Event delegation.** Consider sharing native event listeners within each mounted root. Benchmark listener setup, updates, teardown, memory, and dispatch time against the current direct listeners. Account for propagation, capture, non-bubbling events, `currentTarget`, and independent roots before deciding whether the gains justify the added complexity.
 
 ## Open questions
 

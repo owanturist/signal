@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 
 import { Signal } from "@owanturist/signal"
-import { keyed, mount, read, useRef } from "@owanturist/signal-dom"
+import { keyed, mount, use, useRef } from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 import userEvent from "@testing-library/user-event"
 
@@ -25,13 +25,13 @@ it("keeps per-item state when the list reorders", async () => {
 
   const App = () => (
     <div>
-      {read(items).map((item) =>
+      {use(items).map((item) =>
         keyed(item.id, () => {
           const count = useRef(() => Signal(0))
 
           return (
             <button type="button" onClick={() => count.write((value) => value + 1)}>
-              {item.name}:{read(count)}
+              {item.name}:{use(count)}
             </button>
           )
         }),
@@ -77,10 +77,10 @@ it("keeps separate state for two calls of the same helper", async () => {
     return (
       <div>
         <button type="button" onClick={menu.increment}>
-          menu:{read(menu.count)}
+          menu:{use(menu.count)}
         </button>
         <button type="button" onClick={dialog.increment}>
-          dialog:{read(dialog.count)}
+          dialog:{use(dialog.count)}
         </button>
       </div>
     )
@@ -110,13 +110,13 @@ it("lets helpers call helpers", async () => {
     return (
       <div>
         <button type="button" onClick={left.increment}>
-          left:{read(left.count)}
+          left:{use(left.count)}
         </button>
         <button type="button" onClick={right.increment}>
-          right:{read(right.count)}
+          right:{use(right.count)}
         </button>
         <button type="button" onClick={other.increment}>
-          other:{read(other.count)}
+          other:{use(other.count)}
         </button>
       </div>
     )
@@ -144,7 +144,7 @@ it("re-keys a node that a helper already keyed", async () => {
 
     return (
       <button type="button" onClick={() => count.write((value) => value + 1)}>
-        {label}:{read(count)}
+        {label}:{use(count)}
       </button>
     )
   }
@@ -153,7 +153,7 @@ it("re-keys a node that a helper already keyed", async () => {
     return keyed("row", () => <Row label={label} />)
   }
 
-  const App = () => <div>{read(labels).map((label) => keyed(label, () => useRow(label)))}</div>
+  const App = () => <div>{use(labels).map((label) => keyed(label, () => useRow(label)))}</div>
 
   const { act, root, unmount } = render(<App />)
 

@@ -1,3 +1,6 @@
+import type { Monitor, ReadableSignal } from "@owanturist/signal"
+
+import { getMonitor } from "./monitor"
 import { getOwner } from "./owner"
 
 interface PendingPromise {
@@ -109,9 +112,22 @@ function recordPromise(promise: PromiseLike<unknown>): PromiseRecord {
   return record
 }
 
+function isPromiseLike<TValue>(
+  source: ReadableSignal<TValue> | ((monitor: Monitor) => TValue) | PromiseLike<TValue>,
+): source is PromiseLike<TValue> {
+  return "then" in source && typeof source.then === "function"
+}
+
 /**
- * Reads a promise during render. Pending promises suspend the nearest SuspenseBoundary;
- * rejected promises throw their reason to the nearest ErrorBoundary.
+ * Reads a signal, custom reader, or promise without requiring the hooks compiler.
+ *
+ * Signals use the active render or effect monitor, or read untracked elsewhere.
+ * A reader callback receives that same monitor for custom types or multiple reads.
+ * Tracking lasts only for synchronous execution; signal reads in ref initializers,
+ * cleanup, event handlers, timers, and code after await are untracked.
+ *
+ * Promises can only be read during render. Pending promises suspend the nearest
+ * SuspenseBoundary; rejected promises throw their reason to the nearest ErrorBoundary.
  *
  * The caller owns promise creation, caching, and invalidation. Reuse the same
  * promise across retries. Calls can appear in branches and loops, without an id
@@ -122,10 +138,16 @@ function recordPromise(promise: PromiseLike<unknown>): PromiseRecord {
  * Do not swallow suspension with try/catch; handle rejection on the promise or
  * with an ErrorBoundary.
  */
-function use<TValue>(promise: PromiseLike<TValue>): TValue {
+function use<TValue>(
+  source: ReadableSignal<TValue> | ((monitor: Monitor) => TValue) | PromiseLike<TValue>,
+): TValue {
+  if (!isPromiseLike(source)) {
+    return typeof source === "function" ? source(getMonitor()) : source.read(getMonitor())
+  }
+
   getOwner("use")
 
-  const record = recordPromise(promise)
+  const record = recordPromise(source)
   const { state } = record
 
   if (state.status === "pending") {

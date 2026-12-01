@@ -7,7 +7,7 @@ import {
   ErrorBoundary,
   SuspenseBoundary,
   lazy,
-  read,
+  use,
   useEffect,
   useRef,
 } from "@owanturist/signal-dom"
@@ -32,7 +32,7 @@ it("loads on first render and shares its promise across instances, roots, and re
 
   const App = () => (
     <SuspenseBoundary fallback={<p>loading first</p>}>
-      {read(active) && <LazyContent label="first" />}
+      {use(active) && <LazyContent label="first" />}
     </SuspenseBoundary>
   )
 
@@ -115,7 +115,7 @@ it("forwards props and children while preserving the loaded component's hooks", 
     return (
       <section aria-label={label}>
         <button type="button" onClick={() => count.write((value) => value + 1)}>
-          {label}:{read(count)}
+          {label}:{use(count)}
         </button>
         {children}
       </section>
@@ -126,7 +126,7 @@ it("forwards props and children while preserving the loaded component's hooks", 
 
   const App = () => (
     <SuspenseBoundary fallback={<p>loading</p>}>
-      <LazyContent label={read(label)}>
+      <LazyContent label={use(label)}>
         <p>details</p>
       </LazyContent>
     </SuspenseBoundary>
@@ -183,7 +183,7 @@ it("retains a rejected load instead of invoking the loader again", async () => {
   const App = () => (
     <ErrorBoundary fallback={<p>failed</p>}>
       <SuspenseBoundary fallback={<p>loading</p>}>
-        <LazyContent version={read(version)} />
+        <LazyContent version={use(version)} />
       </SuspenseBoundary>
     </ErrorBoundary>
   )

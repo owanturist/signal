@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 
 import { Signal } from "@owanturist/signal"
-import { act, keyed, mount, read, useEffect, useRef } from "@owanturist/signal-dom"
+import { act, keyed, mount, use, useEffect, useRef } from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 import userEvent from "@testing-library/user-event"
 
@@ -103,7 +103,7 @@ it("throws when renders keep writing to a signal they read", () => {
   const count = Signal(0)
 
   const App = () => {
-    count.write(read(count) + 1)
+    count.write(use(count) + 1)
 
     return <div />
   }

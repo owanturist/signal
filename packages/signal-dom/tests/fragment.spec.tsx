@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 
 import { Signal } from "@owanturist/signal"
-import { keyed, read, snapshot, useEffect, useRef } from "@owanturist/signal-dom"
+import { keyed, snapshot, use, useEffect, useRef } from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 import userEvent from "@testing-library/user-event"
 
@@ -45,7 +45,7 @@ it("moves keyed fragments as groups and preserves their component state", async 
 
     return (
       <button type="button" onClick={() => count.write((value) => value + 1)}>
-        {label}:{read(count)}
+        {label}:{use(count)}
       </button>
     )
   }
@@ -53,7 +53,7 @@ it("moves keyed fragments as groups and preserves their component state", async 
   const App = () => (
     <>
       <span>before|</span>
-      {read(labels).map((label) =>
+      {use(labels).map((label) =>
         keyed(label, () => (
           <>
             <Counter label={label} />
@@ -99,7 +99,7 @@ it("moves keyed fragments as groups and preserves their component state", async 
 it("preserves an empty fragment's position when it becomes visible", () => {
   const active = Signal(false)
 
-  const Middle = () => <>{read(active) && <span>middle</span>}</>
+  const Middle = () => <>{use(active) && <span>middle</span>}</>
 
   const { act, container, unmount } = render(
     <div>

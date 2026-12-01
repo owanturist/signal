@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 
 import { Signal } from "@owanturist/signal"
-import { act, h, keyed, mount, read, snapshot, useEffect, useRef } from "@owanturist/signal-dom"
+import { act, h, keyed, mount, snapshot, use, useEffect, useRef } from "@owanturist/signal-dom"
 import { fireEvent, screen } from "@testing-library/dom"
 import userEvent from "@testing-library/user-event"
 
@@ -38,7 +38,7 @@ it("renders elements and escaped text while retaining snapshots", () => {
 it("retains elements and text nodes across batched reactive updates", () => {
   const count = Signal(0)
 
-  const App = () => <div title={String(read(count))}>count:{read(count)}</div>
+  const App = () => <div title={String(use(count))}>count:{use(count)}</div>
 
   const { act, container, unmount } = render(<App />)
 
@@ -72,7 +72,7 @@ it.for([
   const active = Signal(true)
 
   const App = () => {
-    if (read(active)) {
+    if (use(active)) {
       return key === undefined ? <div>active</div> : keyed(key, () => <div>active</div>)
     }
 
@@ -108,7 +108,7 @@ it("replaces an element across branches that return the same tag with different 
   const active = Signal(true)
 
   const App = () => {
-    if (read(active)) {
+    if (use(active)) {
       return keyed("active", () => <div>active</div>)
     }
 
@@ -150,7 +150,7 @@ it("replaces an element across branches that return the same tag with different 
 it("updates the DOM automatically in a microtask", async () => {
   const count = Signal(0)
 
-  const App = () => read(count)
+  const App = () => use(count)
 
   const { container, unmount } = render(<App />)
 
@@ -173,13 +173,13 @@ it("moves keyed elements while preserving their state and native listeners", asy
 
   const App = () => (
     <div>
-      {read(items).map((item) =>
+      {use(items).map((item) =>
         keyed(item, () => {
           const count = useRef(() => Signal(0))
 
           return (
             <button type="button" onClick={() => count.write((value) => value + 1)}>
-              {item}:{read(count)}
+              {item}:{use(count)}
             </button>
           )
         }),
@@ -245,7 +245,7 @@ it("moves keyed component ranges and cleans up only removed components", () => {
 
   const Row = ({ label }: { label: string }) => <Content label={label} />
 
-  const App = () => <div>{read(items).map((item) => keyed(item, () => <Row label={item} />))}</div>
+  const App = () => <div>{use(items).map((item) => keyed(item, () => <Row label={item} />))}</div>
 
   const { act, container, unmount } = render(<App />)
 
@@ -286,14 +286,14 @@ it("keeps unkeyed component state and DOM nodes at their positions", async () =>
 
     return (
       <button type="button" onClick={() => count.write((value) => value + 1)}>
-        {label}:{read(count)}
+        {label}:{use(count)}
       </button>
     )
   }
 
   const App = () => (
     <div>
-      {read(items).map((item) => (
+      {use(items).map((item) => (
         <Row label={item} />
       ))}
     </div>
@@ -327,7 +327,7 @@ it("keeps an empty component's position when it appears without a parent render"
   const mode = Signal(0)
 
   const Middle = () => {
-    const value = read(mode)
+    const value = use(mode)
 
     return value === 0 ? null : value === 1 ? "middle" : <span>middle</span>
   }
@@ -379,9 +379,9 @@ it("moves empty keyed components before they become visible", () => {
   const items = Signal(["a", "b"])
   const active = Signal(false)
 
-  const Row = ({ label }: { label: string }) => (read(active) ? <span>{label}</span> : null)
+  const Row = ({ label }: { label: string }) => (use(active) ? <span>{label}</span> : null)
 
-  const App = () => <div>{read(items).map((item) => keyed(item, () => <Row label={item} />))}</div>
+  const App = () => <div>{use(items).map((item) => keyed(item, () => <Row label={item} />))}</div>
 
   const { act, container, unmount } = render(<App />)
 
@@ -406,7 +406,7 @@ it("replaces an element when its tag or key changes", () => {
   const tag = Signal("div")
   const identity = Signal("first")
 
-  const App = () => keyed(read(identity), () => h(read(tag), {}, ["content"]))
+  const App = () => keyed(use(identity), () => h(use(tag), {}, ["content"]))
 
   const { act, unmount } = render(<App />)
 
@@ -443,7 +443,7 @@ it("updates and removes attributes and reflected properties", () => {
   const App = () => (
     <button
       type="button"
-      {...(read(active)
+      {...(use(active)
         ? {
             id: "send",
             className: "primary",
@@ -522,9 +522,9 @@ it("updates event callbacks without replacing native listeners", async () => {
   const tick = Signal(0)
 
   const App = () => {
-    read(tick)
+    use(tick)
 
-    const current = read(label)
+    const current = use(label)
 
     return (
       <button type="button" onClick={current === null ? undefined : () => log.push(current)}>
@@ -601,7 +601,7 @@ it("updates capture and bubbling callbacks while preserving native event order a
   const label = Signal("first")
 
   const App = () => {
-    const current = read(label)
+    const current = use(label)
 
     return (
       // biome-ignore lint/a11y/noNoninteractiveElementInteractions lint/a11y/useKeyWithClickEvents: verifies native event propagation through a parent element.
@@ -705,8 +705,8 @@ it("keeps event reads untracked even when an effect dispatches the event", ({ mo
         type="button"
         ref={ref}
         onClick={() => {
-          expect(read((current) => current)).toBe(monitor)
-          log.push(read(source))
+          expect(use((current) => current)).toBe(monitor)
+          log.push(use(source))
         }}
       >
         click
@@ -740,7 +740,7 @@ it("updates style objects, CSS text, custom properties, and removed styles", () 
     "--color": "blue",
   })
 
-  const App = () => <section aria-label="Preview" style={read(style)} />
+  const App = () => <section aria-label="Preview" style={use(style)} />
 
   const { act, unmount } = render(<App />)
 
@@ -790,7 +790,7 @@ it("restores controlled values and checked state even when the props did not cha
   const tick = Signal(0)
 
   const App = () => {
-    read(tick)
+    use(tick)
 
     return (
       <div>
@@ -835,7 +835,7 @@ it("applies select values after creating and updating option children", () => {
   const value = Signal("b")
 
   const App = () => (
-    <select aria-label="Choice" value={read(value)}>
+    <select aria-label="Choice" value={use(value)}>
       <option value="a">A</option>
       <option value="b">B</option>
     </select>
@@ -868,7 +868,7 @@ it("publishes signal refs before effects and clears replaced and unmounted refs"
   const selected = Signal(true)
 
   const App = () => {
-    const ref = read(selected) ? first : second
+    const ref = use(selected) ? first : second
 
     useEffect(() => {
       log.push(ref.read(monitor)?.textContent ?? "missing")
@@ -946,7 +946,7 @@ it("runs effect re-runs after DOM updates and cancels work on unmount", () => {
   const count = Signal(0)
 
   const App = () => {
-    const value = read(count)
+    const value = use(count)
 
     useEffect(() => {
       log.push(`start:${value}:${container.textContent}`)
@@ -983,7 +983,7 @@ it("runs effect re-runs after DOM updates and cancels work on unmount", () => {
 it("keeps DOM roots and their flush queues independent", () => {
   const count = Signal(0)
 
-  const App = () => <div>{read(count)}</div>
+  const App = () => <div>{use(count)}</div>
 
   const first = render(<App />)
 
@@ -1045,7 +1045,7 @@ it("replaces existing container children and supports empty root output", () => 
   const container = document.createElement("main")
   const mode = Signal(0)
 
-  const App = () => (read(mode) === 0 ? null : read(mode) === 1 ? "hello" : <div>hello</div>)
+  const App = () => (use(mode) === 0 ? null : use(mode) === 1 ? "hello" : <div>hello</div>)
 
   container.append(document.createElement("aside"))
 
@@ -1084,7 +1084,7 @@ it("creates SVG descendants and HTML inside foreignObject", () => {
 
   const App = () => (
     <svg role="img" aria-label="Shapes" viewBox="0 0 10 10">
-      <circle aria-label="Circle" cx={5} cy={5} r={4} fill={read(color)} />
+      <circle aria-label="Circle" cx={5} cy={5} r={4} fill={use(color)} />
       <use aria-label="Reference" {...{ "xlink:href": "#shape" }} />
       <foreignObject>
         <div>html</div>
@@ -1191,7 +1191,7 @@ it("unmounts an existing root before mounting another in the same container", ()
 
     return (
       <div>
-        {label}:{read(count)}
+        {label}:{use(count)}
       </div>
     )
   }
@@ -1239,7 +1239,7 @@ it("cleans up partial mounts when a later sibling fails to render", async ({ mon
       log.push("effect")
     }, [])
 
-    return <div ref={ref}>{read(count)}</div>
+    return <div ref={ref}>{use(count)}</div>
   }
 
   const Broken = () => {
@@ -1287,7 +1287,7 @@ it("cleans up the mounted DOM if an initial effect throws", async ({ monitor }) 
       throw new Error("effect failed")
     }, [])
 
-    return <div ref={ref}>{read(count)}</div>
+    return <div ref={ref}>{use(count)}</div>
   }
 
   expect(() => mount(<App />, container)).toThrow("effect failed")
@@ -1306,7 +1306,7 @@ it("keeps a mounted fragment reactive after it is inserted into an element", () 
   const fragment = document.createDocumentFragment()
   const active = Signal(false)
 
-  const App = () => (read(active) ? <div>visible</div> : null)
+  const App = () => (use(active) ? <div>visible</div> : null)
 
   const root = mount(<App />, fragment)
 
@@ -1341,7 +1341,7 @@ it("passes native input events and keeps uncontrolled values through renders", a
   const value = Signal("")
 
   const App = () => {
-    read(tick)
+    use(tick)
 
     return (
       <input
@@ -1387,16 +1387,16 @@ it("waits for pending sibling renders before starting a newly active effect", ()
   const label = Signal("old")
 
   const First = () => {
-    if (read(active)) {
+    if (use(active)) {
       useEffect(() => {
         log.push(container.textContent ?? "")
       }, [])
     }
 
-    return <span>{read(active) ? "open" : "closed"}</span>
+    return <span>{use(active) ? "open" : "closed"}</span>
   }
 
-  const Second = () => <span>{read(label)}</span>
+  const Second = () => <span>{use(label)}</span>
 
   const App = () => (
     <div>

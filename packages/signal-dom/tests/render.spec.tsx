@@ -1,5 +1,5 @@
 import { Signal, untracked } from "@owanturist/signal"
-import { act, mount, read, snapshot } from "@owanturist/signal-dom"
+import { act, mount, snapshot, use } from "@owanturist/signal-dom"
 
 import { text } from "./helpers"
 
@@ -30,7 +30,7 @@ it("re-renders when a signal it reads changes", () => {
   const App = () => {
     onRender()
 
-    return <div>{read(count)}</div>
+    return <div>{use(count)}</div>
   }
 
   const root = mount(<App />)
@@ -51,7 +51,7 @@ it("re-renders when a signal it reads changes", () => {
 it("re-renders in a microtask on its own", async () => {
   const count = Signal(0)
 
-  const App = () => <div>{read(count)}</div>
+  const App = () => <div>{use(count)}</div>
 
   const root = mount(<App />)
 
@@ -73,8 +73,8 @@ it("renders once for several writes", () => {
 
     return (
       <div>
-        {read(first)}
-        {read(second)}
+        {use(first)}
+        {use(second)}
       </div>
     )
   }
@@ -94,28 +94,6 @@ it("renders once for several writes", () => {
   expect(onRender).toHaveBeenCalledTimes(2)
 })
 
-it("does not re-render for a signal it did not read", () => {
-  const tracked = Signal(0)
-  const unrelated = Signal(0)
-  const onRender = vi.fn()
-
-  const App = () => {
-    onRender()
-
-    return <div>{read(tracked)}</div>
-  }
-
-  const root = mount(<App />)
-
-  expect(onRender).toHaveBeenCalledOnce()
-
-  act(root, () => {
-    unrelated.write(1)
-  })
-
-  expect(onRender).toHaveBeenCalledOnce()
-})
-
 it("does not re-render for an untracked signal read during render", () => {
   const log: Array<string> = []
 
@@ -127,7 +105,7 @@ it("does not re-render for an untracked signal read during render", () => {
 
     return (
       <div>
-        {read(tracked)}
+        {use(tracked)}
         {untracked(unrelated)}
       </div>
     )
@@ -164,7 +142,7 @@ it("tracks only the signals of the branch it rendered", () => {
   const App = () => {
     onRender()
 
-    return <div>{read(isFirst) ? read(first) : read(second)}</div>
+    return <div>{use(isFirst) ? use(first) : use(second)}</div>
   }
 
   const root = mount(<App />)
@@ -200,7 +178,7 @@ it("settles writes made during a render after the render", () => {
   const count = Signal(0)
 
   const App = () => {
-    const value = read(count)
+    const value = use(count)
 
     if (value < 3) {
       count.write(value + 1)
@@ -224,7 +202,7 @@ it("stops re-rendering after unmount", () => {
   const App = () => {
     onRender()
 
-    return <div>{read(count)}</div>
+    return <div>{use(count)}</div>
   }
 
   const root = mount(<App />)

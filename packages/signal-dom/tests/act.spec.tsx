@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 
 import { Signal } from "@owanturist/signal"
-import { act, mount, read, useEffect } from "@owanturist/signal-dom"
+import { act, mount, use, useEffect } from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 
 import { render, text } from "./helpers"
@@ -12,7 +12,7 @@ it("awaits an asynchronous action before settling its updates", async () => {
   const count = Signal(0)
 
   const App = () => {
-    const value = read(count)
+    const value = use(count)
 
     log.push(`render:${value}`)
     useEffect(() => {
@@ -58,7 +58,7 @@ it.each(["synchronous", "asynchronous"])("propagates a failed %s action", async 
   const failure = new Error("action failed")
   const count = Signal(0)
 
-  const App = () => <div>{read(count)}</div>
+  const App = () => <div>{use(count)}</div>
 
   const fail = () => {
     log.push("action")
@@ -98,7 +98,7 @@ it.each(["render", "effect"])(
     const count = Signal(0)
 
     const App = () => {
-      const value = read(count)
+      const value = use(count)
 
       log.push(`render:${value}`)
 
@@ -140,7 +140,7 @@ it.each(["render", "effect"])(
 it("keeps rendering while an asynchronous action is pending", async () => {
   const count = Signal(0)
 
-  const App = () => <div>{read(count)}</div>
+  const App = () => <div>{use(count)}</div>
 
   const { act } = render(<App />)
 
@@ -167,7 +167,7 @@ it("keeps capturing errors for a pending action after an overlapping action comp
   })
 
   const App = () => {
-    if (read(count) === 1) {
+    if (use(count) === 1) {
       throw failure
     }
 

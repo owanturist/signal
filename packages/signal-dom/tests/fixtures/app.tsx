@@ -1,4 +1,4 @@
-import { type Container, mount, read } from "@owanturist/signal-dom"
+import { type Container, mount, use } from "@owanturist/signal-dom"
 
 import { useCounter } from "./hooks"
 
@@ -8,7 +8,7 @@ const App = () => {
 
   return (
     <button type="button" onClick={first.increment} title={first.count}>
-      {read(first.count)}:{read(second.count)}
+      {use(first.count)}:{use(second.count)}
     </button>
   )
 }

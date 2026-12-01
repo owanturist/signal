@@ -7,9 +7,9 @@ import {
   patchBinding,
 } from "./dom-bindings"
 import type { ErrorHandler } from "./error-handler"
+import { runWithMonitor } from "./monitor"
 import type { Props } from "./node"
 import { runAsOwner } from "./owner"
-import { runWithMonitor } from "./read"
 import type { Scheduler } from "./scheduler"
 
 interface Handler {

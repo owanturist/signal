@@ -3,7 +3,7 @@
 import { Signal } from "@owanturist/signal"
 // biome-ignore lint/performance/noNamespaceImport: verifies compiled namespace imports
 import * as dom from "@owanturist/signal-dom"
-import { act, mount, read, useEffect, useRef } from "@owanturist/signal-dom"
+import { act, mount, use, useEffect, useRef } from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 import userEvent from "@testing-library/user-event"
 
@@ -20,7 +20,7 @@ it("preserves refs and effect dependencies supplied through spread arguments", a
   const initial = [() => Signal(1)] as const
 
   const App = () => {
-    const value = read(tick)
+    const value = use(tick)
     const count = useRef(...initial)
     const effect = [
       () => {
@@ -33,7 +33,7 @@ it("preserves refs and effect dependencies supplied through spread arguments", a
 
     return (
       <button type="button" onClick={() => count.write(2)}>
-        {read(count)}
+        {use(count)}
       </button>
     )
   }
@@ -67,13 +67,13 @@ it("gives separate scopes to imported aliases and nested custom helpers", async 
     return (
       <div>
         <button type="button" onClick={left.increment}>
-          left:{read(left.count)}
+          left:{use(left.count)}
         </button>
         <button type="button" onClick={middle.increment}>
-          middle:{read(middle.count)}
+          middle:{use(middle.count)}
         </button>
         <button type="button" onClick={right.increment}>
-          right:{read(right.count)}
+          right:{use(right.count)}
         </button>
       </div>
     )
@@ -96,7 +96,7 @@ it("supports namespace imports of hooks and custom helpers", () => {
   const tick = Signal(0)
 
   const App = () => {
-    read(tick)
+    use(tick)
 
     const label = dom.useRef("count")
     const count = hooks.useCounter(1)
@@ -106,7 +106,7 @@ it("supports namespace imports of hooks and custom helpers", () => {
 
     return (
       <div>
-        {label}:{read(count.count)}:{read(other.count)}
+        {label}:{use(count.count)}:{use(other.count)}
       </div>
     )
   }
@@ -133,7 +133,7 @@ it("scopes helper hooks without keying their returned nodes", async () => {
 
     return (
       <button type="button" onClick={() => count.write((value) => value + 1)}>
-        {label}:{read(count)}
+        {label}:{use(count)}
       </button>
     )
   }
@@ -172,12 +172,12 @@ it("keeps nested built-in and helper arguments independent", () => {
   }
 
   const App = () => {
-    const first = useRef(useValue(read(input)))
-    const second = useValue(useValue(read(input)))
+    const first = useRef(useValue(use(input)))
+    const second = useValue(useValue(use(input)))
 
     return (
       <div>
-        {first}:{second}:{read(input)}
+        {first}:{second}:{use(input)}
       </div>
     )
   }
@@ -221,7 +221,7 @@ it("preserves method receivers and evaluates the callee before arguments exactly
   function argument() {
     log.push("argument")
 
-    return read(input)
+    return use(input)
   }
 
   const App = () => <div>{receiver().useValue(argument())}</div>
@@ -268,7 +268,7 @@ it("gives helper effects independent lifetimes", () => {
   const App = () => {
     useLog("a")
 
-    if (read(active)) {
+    if (use(active)) {
       useLog("b")
     }
 
@@ -306,7 +306,7 @@ it("restores helper scopes after a caught error", () => {
   }
 
   const App = () => {
-    if (read(active)) {
+    if (use(active)) {
       try {
         useBroken()
       } catch {

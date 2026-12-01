@@ -1,5 +1,5 @@
 import { Signal } from "@owanturist/signal"
-import { act, h, keyed, mount, read, snapshot, useRef } from "@owanturist/signal-dom"
+import { act, h, keyed, mount, snapshot, use, useRef } from "@owanturist/signal-dom"
 
 it("creates component nodes from functions without calling them", () => {
   const log: Array<string> = []
@@ -11,7 +11,7 @@ it("creates component nodes from functions without calling them", () => {
 
     const suffix = useRef("!")
 
-    return h("span", {}, [prefix, read(label), suffix])
+    return h("span", {}, [prefix, use(label), suffix])
   }
 
   const node = h(App, { prefix: "hello " })

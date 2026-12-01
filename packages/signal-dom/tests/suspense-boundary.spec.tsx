@@ -6,7 +6,6 @@ import {
   SuspenseBoundary,
   act,
   mount,
-  read,
   use,
   useEffect,
   useRef,
@@ -156,13 +155,13 @@ it("retains committed DOM, refs, and hooks while suspended and keeps committed e
 
       return Signal(0)
     })
-    const name = read(label)
+    const name = use(label)
 
     useEffect(() => {
-      log.push(`effect:${name}:${read(effectTick)}`)
+      log.push(`effect:${name}:${use(effectTick)}`)
     }, [name])
 
-    const value = use(read(promise))
+    const value = use(use(promise))
 
     useEffect(() => {
       log.push("start")
@@ -174,7 +173,7 @@ it("retains committed DOM, refs, and hooks while suspended and keeps committed e
 
     return (
       <button ref={element} type="button" onClick={() => count.write((value) => value + 1)}>
-        {value}:{read(count)}
+        {value}:{use(count)}
       </button>
     )
   }
@@ -256,9 +255,9 @@ it("does not commit an earlier sibling's DOM changes when a later sibling suspen
   const promise = Signal(value.promise)
   const label = Signal("first")
 
-  const Sibling = () => <p>{read(label)}</p>
+  const Sibling = () => <p>{use(label)}</p>
 
-  const Content = () => <p>{use(read(promise))}</p>
+  const Content = () => <p>{use(use(promise))}</p>
 
   const { act } = render(
     <SuspenseBoundary fallback={<p>loading</p>}>
@@ -340,7 +339,7 @@ it("tracks signal reads from suspended attempts so a different promise can repla
   const Content = () => {
     log.push("render")
 
-    return <p>{use(read(promise))}</p>
+    return <p>{use(use(promise))}</p>
   }
 
   const { act } = render(
@@ -379,13 +378,13 @@ it("tracks signal reads from suspended attempts so a different promise can repla
 it.each([
   {
     source: "props",
-    selectProp: (selected: Signal<"ready" | "pending">) => read(selected),
+    selectProp: (selected: Signal<"ready" | "pending">) => use(selected),
     selectKey: (id: "ready" | "pending") => id,
   },
   {
     source: "signal",
     selectProp: () => "ready" as const,
-    selectKey: (_id: "ready" | "pending", selected: Signal<"ready" | "pending">) => read(selected),
+    selectKey: (_id: "ready" | "pending", selected: Signal<"ready" | "pending">) => use(selected),
   },
 ])(
   "switches from ready to pending and back to a cached result when $source change",
@@ -456,13 +455,13 @@ it.each([
 it.each([
   {
     source: "props",
-    selectProp: (selected: Signal<"ready" | "pending">) => read(selected),
+    selectProp: (selected: Signal<"ready" | "pending">) => use(selected),
     selectKey: (id: "ready" | "pending") => id,
   },
   {
     source: "signal",
     selectProp: () => "pending" as const,
-    selectKey: (_id: "ready" | "pending", selected: Signal<"ready" | "pending">) => read(selected),
+    selectKey: (_id: "ready" | "pending", selected: Signal<"ready" | "pending">) => use(selected),
   },
 ])(
   "replaces an initially suspended promise with an externally fulfilled result when $source change",
@@ -599,9 +598,9 @@ it("applies conditional hook cleanup only when a retry commits", async () => {
   const active = Signal(true)
 
   const Content = () => {
-    const value = use(read(promise))
+    const value = use(use(promise))
 
-    if (read(active)) {
+    if (use(active)) {
       useEffect(() => {
         log.push("start")
 
@@ -659,7 +658,7 @@ it("cleans up retained content and its fallback when unmounted while suspended",
   const element = Signal<Element | null>(null)
 
   const Content = () => {
-    const value = use(read(promise))
+    const value = use(use(promise))
 
     useEffect(() => {
       log.push("start:content")

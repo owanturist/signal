@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 
 import { type ReadableSignal, Signal } from "@owanturist/signal"
-import { read, useEffect } from "@owanturist/signal-dom"
+import { use, useEffect } from "@owanturist/signal-dom"
 import { screen, within } from "@testing-library/dom"
 import userEvent from "@testing-library/user-event"
 
@@ -110,7 +110,7 @@ it("replaces bindings before processing pending writes from the previous signal"
     },
   }
 
-  const App = () => <section aria-label="Preview" title={read(active) ? firstTitle : secondTitle} />
+  const App = () => <section aria-label="Preview" title={use(active) ? firstTitle : secondTitle} />
 
   const { act, unmount } = render(<App />)
 
@@ -150,7 +150,7 @@ it("switches between signals, plain values, and removed props", () => {
   const title = Signal("bound")
 
   const App = () => {
-    const current = read(mode)
+    const current = use(mode)
 
     log.push(current)
 
@@ -215,7 +215,7 @@ it("settles bound properties before running effects", () => {
     log.push("render")
 
     useEffect(() => {
-      read(title)
+      use(title)
       log.push(screen.getByRole("region", { name: "Preview" }).title ?? "")
     }, [])
 
@@ -250,7 +250,7 @@ it("disposes pending bindings when their element leaves a branch", () => {
     },
   }
 
-  const App = () => (read(active) ? <section aria-label="Preview" title={title} /> : null)
+  const App = () => (use(active) ? <section aria-label="Preview" title={title} /> : null)
 
   const { act, unmount } = render(<App />)
 
@@ -358,7 +358,7 @@ it("patches bound styles using their previously resolved values", () => {
     width: 10,
   })
 
-  const App = () => <section aria-label="Preview" style={read(bound) ? style : { height: 5 }} />
+  const App = () => <section aria-label="Preview" style={use(bound) ? style : { height: 5 }} />
 
   const { act, unmount } = render(<App />)
 
@@ -405,7 +405,7 @@ it("binds form controls one way and restores their values on render", async ({ m
   const ref = Signal<HTMLInputElement | null>(null)
 
   const App = () => {
-    read(tick)
+    use(tick)
     log.push("render")
 
     return (

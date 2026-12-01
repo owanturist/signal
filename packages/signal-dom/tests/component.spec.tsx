@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 
 import { Signal } from "@owanturist/signal"
-import { type Child, act, keyed, mount, read, useEffect, useRef } from "@owanturist/signal-dom"
+import { type Child, act, keyed, mount, use, useEffect, useRef } from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 import userEvent from "@testing-library/user-event"
 
@@ -12,7 +12,7 @@ const Counter = ({ label }: { label: string }) => {
 
   return (
     <button type="button" onClick={() => count.write((value) => value + 1)}>
-      {label}:{read(count)}
+      {label}:{use(count)}
     </button>
   )
 }
@@ -79,10 +79,10 @@ it("renders children passed to a component only when it includes them in its out
     open ? <div>{children}</div> : null
 
   const App = () => {
-    read(tick)
+    use(tick)
 
     return (
-      <Conditional open={read(isOpen)}>
+      <Conditional open={use(isOpen)}>
         <Content />
       </Conditional>
     )
@@ -129,7 +129,7 @@ it("keeps a child's state when the parent re-renders", async () => {
 
   const App = () => (
     <div>
-      <Counter label={read(label)} />
+      <Counter label={use(label)} />
     </div>
   )
 
@@ -180,7 +180,7 @@ it.each([
   }
 
   const App = () => {
-    if (read(active)) {
+    if (use(active)) {
       return key === undefined ? (
         <Child label="active" />
       ) : (
@@ -267,7 +267,7 @@ it.each([
     }
 
     const App = () => {
-      if (read(active)) {
+      if (use(active)) {
         return firstKey === undefined ? <First /> : keyed(firstKey, () => <First />)
       }
 
@@ -352,7 +352,7 @@ it("restarts the lifecycle when branches return the same component with differen
   }
 
   const App = () => {
-    if (read(active)) {
+    if (use(active)) {
       return keyed("active", () => <Child label="active" />)
     }
 
@@ -414,7 +414,7 @@ it("keeps unkeyed children's state at their index within the same type", async (
 
   const App = () => (
     <div>
-      {read(labels).map((label) => (
+      {use(labels).map((label) => (
         <Counter label={label} />
       ))}
     </div>
@@ -456,7 +456,7 @@ it("keeps unkeyed children of different types when their array positions change"
 
   const App = () => (
     <div>
-      {read(isReversed)
+      {use(isReversed)
         ? [<OtherCounter label="other" />, "|", <Counter label="count" />]
         : [<Counter label="count" />, "|", <OtherCounter label="other" />]}
     </div>
@@ -496,7 +496,7 @@ it("keeps keyed children's state when they reorder", async () => {
   const labels = Signal(["a", "b"])
 
   const App = () => (
-    <div>{read(labels).map((label) => keyed(label, () => <Counter label={label} />))}</div>
+    <div>{use(labels).map((label) => keyed(label, () => <Counter label={label} />))}</div>
   )
 
   const { act, root, unmount } = render(<App />)
@@ -521,7 +521,7 @@ it("keeps the components inside keyed host nodes when they reorder", async () =>
 
   const App = () => (
     <div>
-      {read(labels).map((label) =>
+      {use(labels).map((label) =>
         keyed(label, () => (
           <div>
             <Counter label={label} />
@@ -560,7 +560,7 @@ it("remounts a child when its key changes", async () => {
 
   const App = () => (
     <div>
-      {keyed(read(id), () => (
+      {keyed(use(id), () => (
         <Child />
       ))}
     </div>
@@ -589,7 +589,7 @@ it("re-renders a child on its own signals without the parent", () => {
   const count = Signal(0)
   const onParentRender = vi.fn()
 
-  const Child = () => <div>{read(count)}</div>
+  const Child = () => <div>{use(count)}</div>
 
   const App = () => {
     onParentRender()
@@ -620,12 +620,12 @@ it("renders a child once when the parent and the child read the same signal", ()
   const Child = () => {
     onChildRender()
 
-    return <span>{read(count)}</span>
+    return <span>{use(count)}</span>
   }
 
   const App = () => (
     <div>
-      {read(count)}:<Child />
+      {use(count)}:<Child />
     </div>
   )
 

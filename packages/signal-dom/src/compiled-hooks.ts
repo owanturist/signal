@@ -1,8 +1,8 @@
 import type { Destructor, Monitor } from "@owanturist/signal"
 
 import { EffectSlot } from "./effect-slot"
+import { getMonitor, runWithMonitor } from "./monitor"
 import { getOwner, identify } from "./owner"
-import { read, runWithMonitor } from "./read"
 
 function isInitializer<TValue>(
   initial: TValue | ((monitor: Monitor) => TValue),
@@ -20,7 +20,7 @@ function useRef<TValue>(id: string, initial: TValue | ((monitor: Monitor) => TVa
     return slot.value as TValue
   }
 
-  const value = isInitializer(initial) ? runWithMonitor(null, () => read(initial)) : initial
+  const value = isInitializer(initial) ? runWithMonitor(null, () => initial(getMonitor())) : initial
 
   owner.instance.store(identity, { kind: "ref", value })
 

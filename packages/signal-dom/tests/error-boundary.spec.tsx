@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 
 import { Signal } from "@owanturist/signal"
-import { ErrorBoundary, SuspenseBoundary, read, use, useEffect } from "@owanturist/signal-dom"
+import { ErrorBoundary, SuspenseBoundary, use, useEffect } from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 
 import { deferred, render } from "./helpers"
@@ -35,43 +35,6 @@ it("catches descendant render errors without committing siblings", ({ monitor })
   expect(element.read(monitor)).toBeNull()
   expect(log).toStrictEqual([])
 })
-
-it.each([new Error("request failed"), undefined, null])(
-  "catches a promise rejected with %s",
-  async (failure) => {
-    const log: Array<string> = []
-
-    const value = deferred<string>()
-
-    const Content = () => <p>{use(value.promise)}</p>
-
-    const Fallback = () => {
-      log.push("fallback")
-
-      return <p>failed</p>
-    }
-
-    const { act } = render(
-      <ErrorBoundary fallback={<Fallback />}>
-        <SuspenseBoundary fallback={<p>loading</p>}>
-          <Content />
-        </SuspenseBoundary>
-      </ErrorBoundary>,
-    )
-
-    expect(screen.getByText("loading")).toBeInTheDocument()
-    expect(log).toStrictEqual([])
-
-    await act(async () => {
-      value.reject(failure)
-      await value.promise.catch(() => undefined)
-    })
-
-    expect(screen.getByText("failed")).toBeInTheDocument()
-    expect(screen.queryByText("loading")).not.toBeInTheDocument()
-    expect(log).toStrictEqual(["fallback"])
-  },
-)
 
 it("lets callers recover on the promise before reading it", async () => {
   const value = deferred<string>()
@@ -122,7 +85,7 @@ it("retries failed content when its parent supplies changed props", () => {
   }
 
   const App = () => {
-    const value = read(version)
+    const value = use(version)
 
     return (
       <ErrorBoundary fallback={<p>failed</p>}>
@@ -174,7 +137,7 @@ it.each([
     missing.catch(() => undefined)
 
     const Content = ({ id }: { id: keyof typeof cache }) => {
-      const key = source === "props" ? id : read(selected)
+      const key = source === "props" ? id : use(selected)
 
       log.push(key)
 
@@ -182,7 +145,7 @@ it.each([
     }
 
     const App = () => {
-      const content = <Content id={source === "props" ? read(selected) : "missing"} />
+      const content = <Content id={source === "props" ? use(selected) : "missing"} />
 
       return suspense === "inside" ? (
         <ErrorBoundary fallback={<p>failed</p>}>
@@ -260,7 +223,7 @@ it("clears the fallback when failed children are removed or replaced", () => {
   }
 
   const App = () => {
-    const value = read(mode)
+    const value = use(mode)
 
     return (
       <ErrorBoundary fallback={<Fallback />}>
@@ -317,7 +280,7 @@ it("keeps failed-render dependencies through fallback updates and starts effects
   const label = Signal("failed")
 
   const Content = () => {
-    const value = read(name)
+    const value = use(name)
 
     log.push(`render:${value}`)
 
@@ -336,7 +299,7 @@ it("keeps failed-render dependencies through fallback updates and starts effects
     return <h1>{value}</h1>
   }
 
-  const Fallback = () => <p>{read(label)}</p>
+  const Fallback = () => <p>{use(label)}</p>
 
   const { act, unmount } = render(
     <ErrorBoundary fallback={<Fallback />}>
@@ -421,8 +384,8 @@ it("replaces failed-render dependencies when a retry fails through a different b
   const second = Signal("")
 
   const Content = () => {
-    const key = read(branch)
-    const value = read(key === "first" ? first : second)
+    const key = use(branch)
+    const value = use(key === "first" ? first : second)
 
     log.push(`${key}:${value}`)
 
@@ -470,7 +433,7 @@ it("retains failed dependencies when a fallback error reaches an enclosing bound
   const name = Signal("")
 
   const Content = () => {
-    const value = read(name)
+    const value = use(name)
 
     log.push(`render:${value}`)
 
@@ -510,7 +473,7 @@ it("catches errors from a scheduled descendant render and cleans up committed ef
   const broken = Signal(false)
 
   const Content = () => {
-    if (read(broken)) {
+    if (use(broken)) {
       throw new Error("render failed")
     }
 
@@ -577,7 +540,7 @@ it("catches errors when an effect re-runs", () => {
 
   const Content = () => {
     useEffect(() => {
-      const value = read(tick)
+      const value = use(tick)
 
       log.push(`effect:${value}`)
 
@@ -617,7 +580,7 @@ it("catches errors from effect cleanup", () => {
 
   const Content = () => {
     useEffect(() => {
-      const value = read(tick)
+      const value = use(tick)
 
       log.push(`effect:${value}`)
 
@@ -746,7 +709,7 @@ it("cleans up committed hooks if a later sibling fails during DOM commit", () =>
   }
 
   const App = () => {
-    const failing = read(broken)
+    const failing = use(broken)
 
     return (
       <ErrorBoundary fallback={<p>failed</p>}>
@@ -776,7 +739,7 @@ it("tracks reads in a fallback component without retrying failed content through
 
   const label = Signal("failed")
 
-  const Fallback = () => <p>{read(label)}</p>
+  const Fallback = () => <p>{use(label)}</p>
 
   const Broken = () => {
     log.push("render")

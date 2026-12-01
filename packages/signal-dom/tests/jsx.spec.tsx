@@ -1,5 +1,5 @@
 import { Signal } from "@owanturist/signal"
-import { Fragment, act, keyed, mount, read, snapshot, useRef } from "@owanturist/signal-dom"
+import { Fragment, act, keyed, mount, snapshot, use, useRef } from "@owanturist/signal-dom"
 import { jsxDEV } from "@owanturist/signal-dom/jsx-dev-runtime"
 import { jsx, jsxs } from "@owanturist/signal-dom/jsx-runtime"
 
@@ -25,7 +25,7 @@ it.each(["explicit", "spread", "before spread", "after spread"] as const)(
     }
 
     const App = () => {
-      const key = read(value)
+      const key = use(value)
       const props = {}
 
       switch (mode) {

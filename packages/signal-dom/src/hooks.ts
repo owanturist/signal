@@ -13,7 +13,7 @@ function requireCompiler(hook: string, ..._args: ReadonlyArray<unknown>): never 
  * Requires the signal-dom hooks compiler. Enclosing keys and helper scopes define its identity.
  *
  * A function is a lazy initializer, called once with an untracked monitor.
- * Reads through `read()` inside it are also untracked. To retain a function,
+ * Reads through `use(signal)` inside it are also untracked. To retain a function,
  * return it from an initializer. Later initial arguments do not replace the saved value.
  *
  * The first committed render that skips this hook drops the value.
@@ -32,7 +32,7 @@ function useRef<TValue>(initial: TValue | ((monitor: Monitor) => TValue)): TValu
  * An empty array skips render-driven re-runs. Omitted or undefined dependencies
  * request a run after every render.
  *
- * The listener receives no arguments. Synchronous signals read through `read()`
+ * The listener receives no arguments. Synchronous signals read through `use(signal)`
  * also trigger re-runs, independently of the dependency array. Each run replaces
  * those subscriptions. Reads in promises, timers, and code after await are untracked.
  *
