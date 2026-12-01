@@ -1,4 +1,17 @@
-import { type Attributes, type Component, type Props, type VNode, h } from "./node"
+import {
+  type Attributes,
+  type Component,
+  type ElementForTag,
+  type HostAttributes,
+  type Props,
+  type VNode,
+  h,
+} from "./node"
+
+type NativeElements = {
+  [TTag in keyof HTMLElementTagNameMap | keyof SVGElementTagNameMap]: Props &
+    HostAttributes<ElementForTag<TTag>>
+}
 
 // biome-ignore lint/style/noNamespace: TypeScript discovers JSX types through this namespace
 // biome-ignore lint/style/useNamingConvention: JSX is the namespace required by TypeScript
@@ -10,7 +23,7 @@ declare namespace JSX {
     children: unknown
   }
 
-  interface IntrinsicElements {
+  interface IntrinsicElements extends NativeElements {
     [tag: string]: Props & Attributes
   }
 }

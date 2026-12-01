@@ -1,6 +1,5 @@
-import type { WritableSignal } from "@owanturist/signal"
-
 import { CONTROLLED_PROPERTIES, disposeBindings, patchBinding } from "./dom-bindings"
+import { writeRef } from "./dom-refs"
 import type { ErrorHandler } from "./error-handler"
 import { runWithMonitor } from "./monitor"
 import type { Props } from "./node"
@@ -302,33 +301,6 @@ function patchControlledProperties(
   }
 }
 
-function isRef(value: unknown): value is WritableSignal<Element | null> {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "write" in value &&
-    typeof value.write === "function"
-  )
-}
-
-function writeRef(ref: unknown, element: Element | null): void {
-  if (ref == null) {
-    return
-  }
-
-  if (!isRef(ref)) {
-    throw new TypeError("ref must be a writable signal.")
-  }
-
-  runAsOwner(null, () => runWithMonitor(null, () => ref.write(element)))
-}
-
-function validateRef(ref: unknown): void {
-  if (ref != null && !isRef(ref)) {
-    throw new TypeError("ref must be a writable signal.")
-  }
-}
-
 function patchRef(element: Element, previous: unknown, next: unknown): void {
   if (!Object.is(previous, next)) {
     try {
@@ -362,4 +334,4 @@ function disposeProps(element: Element, props: Props): void {
   }
 }
 
-export { disposeProps, patchProps, patchRef, validateRef }
+export { disposeProps, patchProps, patchRef }

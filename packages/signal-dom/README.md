@@ -133,7 +133,9 @@ For tests, `act(root, () => count.write(1))` runs an action and settles that roo
 
 Props use DOM properties and attributes, including `class`/`className`, `for`/`htmlFor`, and `data-*`/`aria-*`. `onClick`, `onInput`, and other `on*` handlers receive native events; a `Capture` suffix enables capture. Updating a handler keeps its DOM listener attached and replaces only the callback. Controlled `value`, `checked`, and `selected` are restored on each render.
 
-`style` accepts CSS text or an object. Numeric lengths use `px`; unitless properties and CSS custom properties retain raw numbers. `ref` accepts a writable signal, which receives the element before effects run and `null` when detached. SVG elements and HTML inside `foreignObject` use their respective namespaces.
+`style` accepts CSS text or an object. Numeric lengths use `px`; unitless properties and CSS custom properties retain raw numbers. SVG elements and HTML inside `foreignObject` use their respective namespaces.
+
+An element's `ref` accepts a callback or a writable signal. Callbacks receive the DOM element as their first argument before effects run, and `null` when detached or replaced. Passing a signal is shorthand for a callback that writes the received value into it. Reusing the same ref skips reassignment on re-render; changing it clears the old ref before assigning the new one. Signal reads through `use` in ref callbacks are untracked, and JSX infers the element type for built-in tags. Custom components receive `ref` as an ordinary prop.
 
 ### Signals first, updates stay local
 
@@ -233,8 +235,6 @@ The [tests](./tests) cover these contracts. DOM tests use Testing Library querie
 
 **Typed DOM props.** Add element-specific attribute and property definitions accepting `Bindable<T> = T | ReadableSignal<T>` so TypeScript checks signal value types.
 
-**Callback refs.** Allow an element's `ref` to accept `(element: TElement | null) => void` alongside a writable signal. Pass the DOM element as the callback's first argument after attachment, before effects run, and `null` when detached or replaced. Passing a signal remains shorthand for writing that same value into it. Infer the element type from the JSX tag and preserve ref error handling through error boundaries.
-
 **Context.** Introduce typed context providers and `use(context)` to read the closest provider's value during rendering. Complete this before adding contextual error boundary access.
 
 **Error boundary context (after context).** Expose the closest boundary's `{ error, reset }` through `use(ErrorBoundary)`, including inside fallback descendants, and introduce fallback render functions without arguments. Add explicit `reset()` alongside automatic recovery when child inputs change. Errors in a fallback must still reach an enclosing boundary.
@@ -250,6 +250,10 @@ The [tests](./tests) cover these contracts. DOM tests use Testing Library querie
 ## Optimization roadmap
 
 After completing the feature and test coverage roadmaps, establish repeatable performance benchmarks and a baseline. Evaluate each optimization against that baseline for rendering time and allocations, retaining changes with measured benefits.
+
+**Internal property mangling.** Apply the repository's underscore naming convention to all internal properties, fields, and methods so the shared [production build configuration](../../tsdown.config.mjs) can shorten them with Terser. Preserve public API names and externally defined properties, including DOM and promise status fields. Verify consistent mangling across build chunks and compare minified and gzip bundle sizes before and after.
+
+**Shared internal helpers.** Audit signal-dom for common utilities already provided by [`@owanturist/internals`](../internals/src) and reuse those helpers instead of duplicating them locally. Keep shared behavior defined in one place; the build bundles these source-only helpers into each package without a runtime dependency on the internals package.
 
 **Lazy render monitors.** Defer creating and connecting a component's render monitor until its first tracked signal read through `use`. Components without tracked reads should avoid this allocation, including those that only use lifecycle hooks. Preserve callback ownership, dependency cleanup, and suspended-render behavior. Benchmark static components and components with tracked reads.
 

@@ -1,5 +1,7 @@
 import type { ReadableSignal } from "@owanturist/signal"
 
+import type { Ref } from "./dom-refs"
+
 /**
  * Identifies a node among its siblings, or a scope created with `keyed`.
  */
@@ -30,6 +32,18 @@ type Component<TProps = Props> = (props: TProps) => Child
 interface Attributes {
   readonly children?: Child
 }
+
+interface HostAttributes<TElement extends Element = Element> extends Attributes {
+  readonly ref?: Ref<TElement> | null
+}
+
+type ElementForTag<TTag extends string> = TTag extends keyof HTMLElementTagNameMap
+  ? HTMLElementTagNameMap[TTag]
+  : TTag extends keyof SVGElementTagNameMap
+    ? SVGElementTagNameMap[TTag]
+    : string extends TTag
+      ? Element
+      : HTMLElement
 
 interface HostVNode {
   readonly kind: "host"
@@ -70,9 +84,9 @@ function isVNode(value: unknown): value is VNode {
  * Creates a virtual node from an HTML tag or a component function.
  * Component functions run when the renderer includes their node in the output.
  */
-function h(
-  tag: string,
-  props?: (Props & Attributes) | null,
+function h<TTag extends string>(
+  tag: TTag,
+  props?: (Props & HostAttributes<ElementForTag<TTag>>) | null,
   ...children: ReadonlyArray<Child>
 ): HostVNode
 function h(component: () => Child): ComponentVNode
@@ -121,17 +135,37 @@ function isChildArray(child: Child): child is ReadonlyArray<Child> {
  */
 const Fragment = ({ children }: { readonly children?: Child }): Child => children
 
-function div(props?: Props & Attributes, children?: ReadonlyArray<Child>): HostVNode {
+function div(
+  props?: Props & HostAttributes<HTMLDivElement>,
+  children?: ReadonlyArray<Child>,
+): HostVNode {
   return h("div", props, children)
 }
 
-function span(props?: Props & Attributes, children?: ReadonlyArray<Child>): HostVNode {
+function span(
+  props?: Props & HostAttributes<HTMLSpanElement>,
+  children?: ReadonlyArray<Child>,
+): HostVNode {
   return h("span", props, children)
 }
 
-function button(props?: Props & Attributes, children?: ReadonlyArray<Child>): HostVNode {
+function button(
+  props?: Props & HostAttributes<HTMLButtonElement>,
+  children?: ReadonlyArray<Child>,
+): HostVNode {
   return h("button", props, children)
 }
 
-export type { Attributes, Child, Component, ComponentVNode, HostVNode, Key, Props, VNode }
+export type {
+  Attributes,
+  Child,
+  Component,
+  ComponentVNode,
+  ElementForTag,
+  HostAttributes,
+  HostVNode,
+  Key,
+  Props,
+  VNode,
+}
 export { Fragment, button, div, h, isChildArray, isVNode, span }

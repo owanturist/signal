@@ -1,5 +1,6 @@
 import { type DomScope, createElement, insert, placeChildren, remove } from "./dom"
-import { disposeProps, patchProps, patchRef, validateRef } from "./dom-props"
+import { disposeProps, patchProps, patchRef } from "./dom-props"
+import { validateRef } from "./dom-refs"
 import { captureError } from "./error-handler"
 import type { Instance, RenderContext } from "./instance"
 import type { HostVNode, Props } from "./node"

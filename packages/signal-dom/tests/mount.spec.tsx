@@ -3,6 +3,24 @@ import { act, mount, snapshot, use, useEffect } from "@owanturist/signal-dom"
 
 import { text } from "./helpers"
 
+it("does not call DOM ref callbacks in headless mode", () => {
+  const log: Array<Element | null> = []
+
+  const root = mount(
+    <div
+      ref={(element) => {
+        log.push(element)
+      }}
+    />,
+  )
+
+  expect(log).toStrictEqual([])
+
+  root.unmount()
+
+  expect(log).toStrictEqual([])
+})
+
 it("flushes only its own renders and effects when roots share signals", () => {
   const log: Array<string> = []
 

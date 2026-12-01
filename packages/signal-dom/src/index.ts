@@ -6,6 +6,7 @@ export type {
 } from "./boundaries"
 export { ErrorBoundary, SuspenseBoundary, SuspenseBoundary as Suspense } from "./boundaries"
 export type { Container } from "./dom"
+export type { Ref } from "./dom-refs"
 export { useEffect, useRef } from "./hooks"
 export { lazy } from "./lazy"
 export { mount } from "./mount"

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 
-import { type Monitor, Signal } from "@owanturist/signal"
+import { type Monitor, type ReadableSignal, Signal } from "@owanturist/signal"
 import {
   ErrorBoundary,
   SuspenseBoundary,
@@ -597,6 +597,126 @@ it("requires a rendering component to read promises", () => {
   const promise = Promise.resolve(1)
 
   expect(() => use(promise)).toThrow("use can only be called while a component renders")
+})
+
+it.for([
+  {
+    kind: "signal",
+    read: (source: ReadableSignal<number>) => use(source),
+  },
+  {
+    kind: "reader",
+    read: (source: ReadableSignal<number>) => use((monitor) => source.read(monitor)),
+  },
+  {
+    kind: "nested reader",
+    read: (source: ReadableSignal<number>) => use(() => use(source)),
+  },
+])("reads a $kind untracked in a DOM ref callback", ({ read }, { monitor }) => {
+  const log: Array<unknown> = []
+
+  const source = Signal(1)
+  const ref = () => {
+    log.push(
+      use((current) => current),
+      read(source),
+    )
+  }
+
+  const Content = () => {
+    log.push("render")
+
+    return <p ref={ref}>ready</p>
+  }
+
+  const { act, unmount } = render(<Content />)
+
+  expect(screen.getByText("ready")).toBeInTheDocument()
+  expect(log).toStrictEqual(["render", monitor, 1])
+
+  act(() => {
+    source.write(2)
+  })
+
+  expect(log).toStrictEqual(["render", monitor, 1])
+
+  unmount()
+
+  expect(screen.queryByText("ready")).not.toBeInTheDocument()
+  expect(log).toStrictEqual(["render", monitor, 1, monitor, 2])
+})
+
+it("does not inherit an enclosing effect's monitor in a separate root's ref callback", ({
+  monitor,
+}) => {
+  const log: Array<unknown> = []
+
+  const source = Signal(0)
+
+  const App = () => {
+    useEffect(() => {
+      log.push("effect")
+
+      const { unmount } = render(
+        <p
+          ref={() => {
+            log.push(
+              use((current) => current),
+              use(source),
+            )
+          }}
+        >
+          ready
+        </p>,
+      )
+
+      return unmount
+    }, [])
+
+    return null
+  }
+
+  const { act, unmount } = render(<App />)
+
+  expect(screen.getByText("ready")).toBeInTheDocument()
+  expect(log).toStrictEqual(["effect", monitor, 0])
+
+  act(() => {
+    source.write(1)
+  })
+
+  expect(log).toStrictEqual(["effect", monitor, 0])
+
+  unmount()
+
+  expect(log).toStrictEqual(["effect", monitor, 0, monitor, 1])
+})
+
+it.each([
+  { status: "pending", fields: {} },
+  { status: "fulfilled", fields: { status: "fulfilled", value: "ready" } },
+  { status: "rejected", fields: { status: "rejected", reason: new Error("request failed") } },
+])("rejects $status promise reads in a DOM ref callback on attach and detach", ({ fields }) => {
+  const log: Array<HTMLParagraphElement | null> = []
+
+  const value = deferred<string>()
+  const promise = Object.assign(value.promise, fields)
+  const ref = (element: HTMLParagraphElement | null) => {
+    expect(() => use(promise)).toThrow("use can only be called while a component renders")
+
+    log.push(element)
+  }
+
+  const { unmount } = render(<p ref={ref}>ready</p>)
+
+  const element = screen.getByText("ready")
+
+  expect(log).toStrictEqual([element])
+
+  unmount()
+
+  expect(screen.queryByText("ready")).not.toBeInTheDocument()
+  expect(log).toStrictEqual([element, null])
 })
 
 it("reads a fulfilled promise in a ref initializer and retains its value", () => {

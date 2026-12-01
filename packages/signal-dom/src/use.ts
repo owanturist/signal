@@ -124,7 +124,7 @@ function isPromiseLike<TValue>(
  * Signals use the active render or effect monitor, or read untracked elsewhere.
  * A reader callback receives that same monitor for custom types or multiple reads.
  * Tracking lasts only for synchronous execution; signal reads in ref initializers,
- * cleanup, event handlers, timers, and code after await are untracked.
+ * DOM ref callbacks, cleanup, event handlers, timers, and code after await are untracked.
  *
  * Promises can only be read during render. Pending promises suspend the nearest
  * SuspenseBoundary; rejected promises throw their reason to the nearest ErrorBoundary.

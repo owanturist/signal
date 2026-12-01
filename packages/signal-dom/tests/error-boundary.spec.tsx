@@ -848,17 +848,18 @@ it("catches errors while updating a signal-bound DOM property", () => {
   expect(log).toStrictEqual(["start", "stop"])
 })
 
-it("catches errors from queued DOM ref assignments", () => {
+it.each([
+  { kind: "signal", create: (write: (value: Element | null) => void) => ({ write }) },
+  { kind: "callback", create: (write: (value: Element | null) => void) => write },
+])("catches errors from queued DOM $kind ref assignments", ({ create }) => {
   const log: Array<string> = []
 
   const failure = new Error("ref failed")
-  const element = {
-    write(value: Element | null) {
-      if (value !== null) {
-        throw failure
-      }
-    },
-  }
+  const element = create((value) => {
+    if (value !== null) {
+      throw failure
+    }
+  })
 
   const Fallback = () => {
     log.push("fallback")
@@ -879,4 +880,41 @@ it("catches errors from queued DOM ref assignments", () => {
 
   expect(screen.getByText("failed")).toBeInTheDocument()
   expect(log).toStrictEqual(["fallback"])
+})
+
+it.each([
+  { kind: "signal", create: (write: (value: Element | null) => void) => ({ write }) },
+  { kind: "callback", create: (write: (value: Element | null) => void) => write },
+])("catches errors when a DOM $kind ref is detached", ({ create }) => {
+  const log: Array<Element | null> = []
+
+  const active = Signal(true)
+  const ref = create((element) => {
+    log.push(element)
+
+    if (element === null) {
+      throw new Error("detach failed")
+    }
+  })
+
+  const Content = () => use(active) && <p ref={ref}>ready</p>
+
+  const { act } = render(
+    <ErrorBoundary fallback={<p>failed</p>}>
+      <Content />
+    </ErrorBoundary>,
+  )
+
+  const element = screen.getByText("ready")
+
+  expect(screen.queryByText("failed")).not.toBeInTheDocument()
+  expect(log).toStrictEqual([element])
+
+  act(() => {
+    active.write(false)
+  })
+
+  expect(screen.getByText("failed")).toBeInTheDocument()
+  expect(screen.queryByText("ready")).not.toBeInTheDocument()
+  expect(log).toStrictEqual([element, null])
 })
