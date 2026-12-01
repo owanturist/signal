@@ -1,0 +1,22 @@
+name: Contract links
+
+on:
+  pull_request:
+    paths:
+      - "packages/signal-dom/**"
+      - ".github/workflows/contracts.yml"
+  push:
+    paths:
+      - "packages/signal-dom/**"
+      - ".github/workflows/contracts.yml"
+
+jobs:
+  contract-links:
+    name: Check contract file links
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Check contract file links
+        run: node packages/signal-dom/scripts/check-contract-links.mjs

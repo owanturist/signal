@@ -2,6 +2,8 @@
 
 [CONTRACTS.md](./CONTRACTS.md) defines behavior, coverage status, and spec paths. This document describes how to write and review the tests.
 
+Run `pnpm check:contracts` to verify that local file links in `CONTRACTS.md` exist. CI runs this check when signal-dom files change.
+
 ## Focused assertions
 
 Each test verifies one matrix cell's responsibility. Other APIs may provide setup or act as probes for that responsibility; do not reassert their independent contracts. Rely on their owning cells for those checks.

@@ -13,6 +13,7 @@
     "./vite": "./compiler/vite.ts"
   },
   "scripts": {
+    "check:contracts": "node scripts/check-contract-links.mjs",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
