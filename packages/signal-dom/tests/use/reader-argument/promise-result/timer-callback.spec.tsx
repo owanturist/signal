@@ -10,12 +10,10 @@ it("returns the promise without unwrapping or instrumenting it", () => {
   const source = Signal(promise)
   vi.useFakeTimers()
 
-  const read = () => {
-    log.push(use((monitor) => source.read(monitor)))
-  }
-
   const Content = () => {
-    setTimeout(read, 0)
+    setTimeout(() => {
+      log.push(use((monitor) => source.read(monitor)))
+    }, 0)
 
     return null
   }

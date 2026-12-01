@@ -10,18 +10,21 @@ it("reads current sources without subscribing the component", async ({ monitor }
 
   const source = Signal(1)
   const user = userEvent.setup()
-  const onClick = () =>
-    log.push(
-      use((current) => {
-        expect(current).toBe(monitor)
-        return source.read(current)
-      }),
-    )
 
   const Content = () => {
     log.push("render")
     return (
-      <button type="button" onClick={onClick}>
+      <button
+        type="button"
+        onClick={() =>
+          log.push(
+            use((current) => {
+              expect(current).toBe(monitor)
+              return source.read(current)
+            }),
+          )
+        }
+      >
         Read
       </button>
     )

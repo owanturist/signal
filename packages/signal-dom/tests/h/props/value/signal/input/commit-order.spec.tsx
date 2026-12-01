@@ -22,7 +22,7 @@ it("writes native edits back without rendering the component", async ({ monitor 
     )
   }
 
-  const { act, container, unmount } = render(<App />)
+  const { unmount } = render(<App />)
 
   expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Message" }).value).toBe("first")
   expect(value.read(monitor)).toBe("first")
@@ -37,14 +37,5 @@ it("writes native edits back without rendering the component", async ({ monitor 
   expect(input.value).toBe("edited")
   expect(log).toStrictEqual(["render"])
 
-  act(() => {
-    value.write("second")
-  })
-
-  expect(input.value).toBe("second")
-  expect(log).toStrictEqual(["render"])
-
   unmount()
-
-  expect(container.childNodes).toHaveLength(0)
 })

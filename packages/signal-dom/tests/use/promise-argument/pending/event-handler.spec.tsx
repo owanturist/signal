@@ -10,13 +10,15 @@ it("rejects promise access outside component rendering", async () => {
   const promise = new Promise<string>(() => undefined)
 
   const user = userEvent.setup()
-  const onClick = () => {
-    log.push("event")
-    expect(() => use(promise)).toThrow("use can only be called while a component renders")
-  }
 
   const Content = () => (
-    <button type="button" onClick={onClick}>
+    <button
+      type="button"
+      onClick={() => {
+        log.push("event")
+        expect(() => use(promise)).toThrow("use can only be called while a component renders")
+      }}
+    >
       Read
     </button>
   )

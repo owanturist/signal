@@ -8,6 +8,13 @@ import { text } from "../../helpers"
 
 const options = { filename: "/project/src/app.ts", root: "/project" }
 
+it.each(["useValue?.()", "class Child extends Parent { run() { return super.useValue() } }"])(
+  "retains source locations in production compiler errors: %s",
+  (source) => {
+    expect(() => transformHooks(source, { ...options, production: true })).toThrow("src/app.ts:1:")
+  },
+)
+
 it("restores helper scopes after a caught error", () => {
   const log: Array<string> = []
 

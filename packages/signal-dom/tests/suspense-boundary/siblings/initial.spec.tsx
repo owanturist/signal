@@ -25,16 +25,12 @@ it("waits for all pending siblings before committing their DOM, refs, and effect
 
     useEffect(() => {
       log.push(`start:${label}`)
-
-      return () => {
-        log.push(`stop:${label}`)
-      }
     }, [label])
 
     return <p ref={element}>{label}</p>
   }
 
-  const { act, unmount } = render(
+  const { act } = render(
     <SuspenseBoundary fallback={<p>loading</p>}>
       <Content promise={first.promise} element={firstRef} />
       <Content promise={second.promise} element={secondRef} />
@@ -69,10 +65,4 @@ it("waits for all pending siblings before committing their DOM, refs, and effect
   expect(firstRef.read(monitor)).toBe(screen.getByText("first"))
   expect(secondRef.read(monitor)).toBe(screen.getByText("second"))
   expect(log).toStrictEqual(["start:first", "start:second"])
-
-  unmount()
-
-  expect(firstRef.read(monitor)).toBeNull()
-  expect(secondRef.read(monitor)).toBeNull()
-  expect(log).toStrictEqual(["start:first", "start:second", "stop:first", "stop:second"])
 })

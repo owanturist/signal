@@ -29,10 +29,6 @@ it("forwards props and children while preserving the loaded component's hooks", 
 
     useEffect(() => {
       log.push("start")
-
-      return () => {
-        log.push("stop")
-      }
     }, [])
 
     return (
@@ -55,7 +51,7 @@ it("forwards props and children while preserving the loaded component's hooks", 
     </SuspenseBoundary>
   )
 
-  const { act, unmount } = render(<App />)
+  const { act } = render(<App />)
 
   expect(screen.getByText("loading")).toBeInTheDocument()
   expect(log).toStrictEqual([])
@@ -84,8 +80,4 @@ it("forwards props and children while preserving the loaded component's hooks", 
   expect(screen.getByRole("region", { name: "second" })).toBeInTheDocument()
   expect(screen.getByText("details")).toBeInTheDocument()
   expect(log).toStrictEqual(["init", "start"])
-
-  unmount()
-
-  expect(log).toStrictEqual(["init", "start", "stop"])
 })

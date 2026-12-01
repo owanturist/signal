@@ -15,11 +15,7 @@ it("returns the available value", () => {
     return <p>{value}</p>
   }
 
-  const Parent = () => {
-    const read = () => use(promise)
-
-    return <Content read={read} />
-  }
+  const Parent = () => <Content read={() => use(promise)} />
 
   render(<Parent />)
 

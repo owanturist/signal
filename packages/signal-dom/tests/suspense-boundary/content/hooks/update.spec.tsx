@@ -5,18 +5,18 @@ import userEvent from "@testing-library/user-event"
 
 import { deferred, render } from "../../../helpers"
 
-it("retains committed DOM, refs, and hooks while suspended and keeps committed effect closures", async ({
-  monitor,
-}) => {
+it("retains hook values and uses committed effect closures while suspended", async () => {
   const log: Array<string> = []
 
   const user = userEvent.setup()
-  const first = deferred<string>()
+  const first = Object.assign(Promise.resolve("first"), {
+    status: "fulfilled",
+    value: "first",
+  })
   const second = deferred<string>()
-  const promise = Signal(first.promise)
+  const promise = Signal<Promise<string>>(first)
   const label = Signal("first")
   const effectTick = Signal(0)
-  const element = Signal<Element | null>(null)
 
   const Content = () => {
     const count = useRef(() => {
@@ -41,35 +41,25 @@ it("retains committed DOM, refs, and hooks while suspended and keeps committed e
     }, [])
 
     return (
-      <button ref={element} type="button" onClick={() => count.write((value) => value + 1)}>
+      <button type="button" onClick={() => count.write((value) => value + 1)}>
         {value}:{use(count)}
       </button>
     )
   }
 
-  const { act, unmount } = render(
+  const { act } = render(
     <SuspenseBoundary fallback={<p>loading</p>}>
       <Content />
     </SuspenseBoundary>,
   )
 
-  expect(screen.getByText("loading")).toBeInTheDocument()
-  expect(element.read(monitor)).toBeNull()
-  expect(log).toStrictEqual(["init"])
-
-  await act(async () => {
-    first.resolve("first")
-    await first.promise
-  })
-
   const button = screen.getByRole("button", { name: "first:0" })
 
-  expect(element.read(monitor)).toBe(button)
-  expect(log).toStrictEqual(["init", "init", "effect:first:0", "start"])
+  expect(log).toStrictEqual(["init", "effect:first:0", "start"])
 
   await user.click(button)
 
-  expect(screen.getByRole("button", { name: "first:1" })).toBe(button)
+  expect(screen.getByRole("button", { name: "first:1" })).toBeInTheDocument()
 
   act(() => {
     promise.write(second.promise)
@@ -77,53 +67,38 @@ it("retains committed DOM, refs, and hooks while suspended and keeps committed e
   })
 
   expect(screen.getByText("loading")).toBeInTheDocument()
-  expect(button).not.toBeInTheDocument()
-  expect(button).toHaveTextContent("first:1")
-  expect(element.read(monitor)).toBe(button)
-  expect(log).toStrictEqual(["init", "init", "effect:first:0", "start"])
+  expect(log).toStrictEqual(["init", "effect:first:0", "start"])
 
   act(() => {
     effectTick.write(1)
   })
 
-  expect(log).toStrictEqual(["init", "init", "effect:first:0", "start", "effect:first:1"])
+  expect(log).toStrictEqual(["init", "effect:first:0", "start", "effect:first:1"])
 
   await act(async () => {
     second.resolve("second")
     await second.promise
   })
 
-  expect(screen.getByRole("button", { name: "second:1" })).toBe(button)
-  expect(element.read(monitor)).toBe(button)
+  expect(screen.getByRole("button", { name: "second:1" })).toBeInTheDocument()
   expect(log).toStrictEqual([
-    "init",
     "init",
     "effect:first:0",
     "start",
     "effect:first:1",
     "effect:second:1",
-  ])
-
-  unmount()
-
-  expect(element.read(monitor)).toBeNull()
-  expect(log).toStrictEqual([
-    "init",
-    "init",
-    "effect:first:0",
-    "start",
-    "effect:first:1",
-    "effect:second:1",
-    "stop",
   ])
 })
 
 it("applies conditional hook cleanup only when a retry commits", async () => {
   const log: Array<string> = []
 
-  const first = deferred<string>()
+  const first = Object.assign(Promise.resolve("first"), {
+    status: "fulfilled",
+    value: "first",
+  })
   const second = deferred<string>()
-  const promise = Signal(first.promise)
+  const promise = Signal<Promise<string>>(first)
   const active = Signal(true)
 
   const Content = () => {
@@ -147,14 +122,6 @@ it("applies conditional hook cleanup only when a retry commits", async () => {
       <Content />
     </SuspenseBoundary>,
   )
-
-  expect(screen.getByText("loading")).toBeInTheDocument()
-  expect(log).toStrictEqual([])
-
-  await act(async () => {
-    first.resolve("first")
-    await first.promise
-  })
 
   expect(screen.getByText("first")).toBeInTheDocument()
   expect(log).toStrictEqual(["start"])

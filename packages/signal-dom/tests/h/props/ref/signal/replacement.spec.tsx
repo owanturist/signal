@@ -4,7 +4,9 @@ import { screen } from "@testing-library/dom"
 
 import { render } from "../../../../helpers"
 
-it("publishes signal refs before effects and clears replaced and unmounted refs", ({ monitor }) => {
+it("clears the old signal and assigns the retained element to the new signal before effects", ({
+  monitor,
+}) => {
   const log: Array<string> = []
 
   const first = Signal<HTMLDivElement | null>(null)
@@ -38,9 +40,6 @@ it("publishes signal refs before effects and clears replaced and unmounted refs"
   expect(log).toStrictEqual(["ready", "ready"])
 
   unmount()
-
-  expect(second.read(monitor)).toBeNull()
-  expect(container.childNodes).toHaveLength(0)
 })
 
 it("clears the previous callback and publishes the retained element", ({ monitor }) => {

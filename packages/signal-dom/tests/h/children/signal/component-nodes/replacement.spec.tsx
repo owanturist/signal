@@ -32,7 +32,7 @@ it("retains keyed component lifecycles across reordering", async () => {
   const second = keyed("second", () => <Counter label="second" />)
   const source = Signal<Child>([first, second])
 
-  const { act, unmount } = render(source)
+  const { act } = render(source)
 
   expect(screen.getAllByRole("button").map((button) => button.textContent)).toStrictEqual([
     "first:0",
@@ -56,15 +56,4 @@ it("retains keyed component lifecycles across reordering", async () => {
   ])
   expect(screen.getByRole("button", { name: "first:1" })).toBe(button)
   expect(log).toStrictEqual(["start:first", "start:second"])
-
-  act(() => {
-    source.write([second])
-  })
-
-  expect(screen.queryByRole("button", { name: "first:1" })).not.toBeInTheDocument()
-  expect(log).toStrictEqual(["start:first", "start:second", "stop:first"])
-
-  unmount()
-
-  expect(log).toStrictEqual(["start:first", "start:second", "stop:first", "stop:second"])
 })

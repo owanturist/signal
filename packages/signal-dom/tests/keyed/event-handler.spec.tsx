@@ -8,12 +8,14 @@ it("keys the returned node", async () => {
   const log: Array<unknown> = []
 
   const user = userEvent.setup()
-  const work = () => {
-    log.push(keyed("node", () => <p />).key)
-  }
 
   const Content = () => (
-    <button type="button" onClick={work}>
+    <button
+      type="button"
+      onClick={() => {
+        log.push(keyed("node", () => <p />).key)
+      }}
+    >
       key node
     </button>
   )

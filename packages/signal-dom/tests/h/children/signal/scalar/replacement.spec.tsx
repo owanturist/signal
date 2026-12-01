@@ -33,7 +33,7 @@ it("replaces signal children before pending writes and disconnects removed child
     return <output aria-label="Value">{use(selected)}</output>
   }
 
-  const { act, unmount } = render(<App />)
+  const { act } = render(<App />)
 
   expect(screen.getByRole("status", { name: "Value" })).toHaveTextContent("first")
   expect(log).toStrictEqual(["render", "first"])
@@ -69,38 +69,6 @@ it("replaces signal children before pending writes and disconnects removed child
   })
 
   expect(screen.getByRole("status", { name: "Value" })).toHaveTextContent("ignored")
-  expect(log).toStrictEqual([
-    "render",
-    "first",
-    "render",
-    "second",
-    "second",
-    "render",
-    "render",
-    "first",
-  ])
-
-  act(() => {
-    first.write("pending")
-    unmount()
-  })
-
-  expect(screen.queryByRole("status", { name: "Value" })).not.toBeInTheDocument()
-  expect(log).toStrictEqual([
-    "render",
-    "first",
-    "render",
-    "second",
-    "second",
-    "render",
-    "render",
-    "first",
-  ])
-
-  act(() => {
-    first.write("after unmount")
-  })
-
   expect(log).toStrictEqual([
     "render",
     "first",

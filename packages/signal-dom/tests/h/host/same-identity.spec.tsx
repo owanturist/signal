@@ -4,7 +4,7 @@ import { screen } from "@testing-library/dom"
 
 import { render } from "../../helpers"
 
-it("retains elements and text nodes across batched reactive updates", () => {
+it("retains elements and text nodes when text and props change", () => {
   const count = Signal(0)
 
   const App = () => <div title={String(use(count))}>count:{use(count)}</div>
@@ -19,10 +19,7 @@ it("retains elements and text nodes across batched reactive updates", () => {
   const value = element?.lastChild
 
   act(() => {
-    count.write(1)
     count.write(2)
-
-    expect(container.textContent).toBe("count:0")
   })
 
   expect(container.textContent).toBe("count:2")

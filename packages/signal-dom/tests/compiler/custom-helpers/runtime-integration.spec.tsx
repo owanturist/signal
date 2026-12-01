@@ -1,23 +1,12 @@
 import { Signal } from "@owanturist/signal"
 import { act, mount, use, useRef } from "@owanturist/signal-dom"
-import { screen } from "@testing-library/dom"
-import userEvent from "@testing-library/user-event"
 
 import { render, text } from "../../helpers"
 
-it("scopes helper hooks without keying their returned nodes", async () => {
+it("scopes helper hooks without keying their returned nodes", () => {
   const log: Array<number | string | undefined> = []
 
-  const user = userEvent.setup()
-  const Row = ({ label }: { label: string }) => {
-    const count = useRef(() => Signal(0))
-
-    return (
-      <button type="button" onClick={() => count.write((value) => value + 1)}>
-        {label}:{use(count)}
-      </button>
-    )
-  }
+  const Row = ({ label }: { label: string }) => <button type="button">{label}</button>
 
   function useRow(label: string) {
     useRef(label)
@@ -35,12 +24,8 @@ it("scopes helper hooks without keying their returned nodes", async () => {
 
   const { root, unmount } = render(<App />)
 
-  expect(text(root)).toBe("a:0b:0")
+  expect(text(root)).toBe("ab")
   expect(log).toStrictEqual([undefined, undefined])
-
-  await user.click(screen.getByRole("button", { name: "b:0" }))
-
-  expect(text(root)).toBe("a:0b:1")
 
   unmount()
 })

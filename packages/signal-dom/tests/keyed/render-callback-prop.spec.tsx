@@ -4,7 +4,7 @@ import { screen } from "@testing-library/dom"
 
 import { render } from "../helpers"
 
-it("scopes retained values in the executing child without subscribing the parent", () => {
+it("scopes independent retained values in the executing child", () => {
   const log: Array<string> = []
 
   const source = Signal(0)
@@ -20,22 +20,17 @@ it("scopes retained values in the executing child without subscribing the parent
     )
   }
 
-  const Parent = () => {
-    log.push("parent")
-    const read = (key: string, value: number) => keyed(key, () => useRef(value))
-
-    return <Content read={read} />
-  }
+  const Parent = () => <Content read={(key, value) => keyed(key, () => useRef(value))} />
 
   const { act } = render(<Parent />)
 
   expect(screen.getByText("0:10:0")).toBeInTheDocument()
-  expect(log).toStrictEqual(["parent", "child"])
+  expect(log).toStrictEqual(["child"])
 
   act(() => {
     source.write(1)
   })
 
   expect(screen.getByText("0:10:1")).toBeInTheDocument()
-  expect(log).toStrictEqual(["parent", "child", "child"])
+  expect(log).toStrictEqual(["child", "child"])
 })

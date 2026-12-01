@@ -16,11 +16,7 @@ it("suspends the caller until the promise is fulfilled", async () => {
     return <p>{value}</p>
   }
 
-  const Parent = () => {
-    const read = () => use(promise)
-
-    return <Content read={read} />
-  }
+  const Parent = () => <Content read={() => use(promise)} />
 
   const { act } = render(
     <SuspenseBoundary fallback={<p>loading</p>}>

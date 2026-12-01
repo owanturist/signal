@@ -8,15 +8,17 @@ it("rejects calls outside component rendering", async () => {
   const log: Array<string> = []
 
   const user = userEvent.setup()
-  const onClick = () => {
-    log.push("event")
-    expect(() => useEffect(() => undefined, [])).toThrow(
-      "useEffect can only be called while a component renders",
-    )
-  }
 
   const Content = () => (
-    <button type="button" onClick={onClick}>
+    <button
+      type="button"
+      onClick={() => {
+        log.push("event")
+        expect(() => useEffect(() => undefined, [])).toThrow(
+          "useEffect can only be called while a component renders",
+        )
+      }}
+    >
       Read
     </button>
   )

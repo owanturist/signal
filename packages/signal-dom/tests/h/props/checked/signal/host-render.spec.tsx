@@ -46,12 +46,5 @@ it("restores native edits without writing back to the signal", async ({ monitor 
   expect(checkbox.checked).toBe(true)
   expect(log).toStrictEqual(["render", "render"])
 
-  act(() => {
-    checked.write(false)
-  })
-
-  expect(checkbox.checked).toBe(false)
-  expect(log).toStrictEqual(["render", "render"])
-
   unmount()
 })

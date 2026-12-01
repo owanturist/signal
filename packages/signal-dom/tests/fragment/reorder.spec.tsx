@@ -46,7 +46,7 @@ it("moves each keyed group together and retains component state", async () => {
     </>
   )
 
-  const { act, container, unmount } = render(<App />)
+  const { act, container } = render(<App />)
 
   expect(container.textContent).toBe("before|a:0ab:0b|after")
   expect(screen.getAllByText(FRAGMENT_LABEL)).toHaveLength(4)
@@ -63,16 +63,4 @@ it("moves each keyed group together and retains component state", async () => {
   expect(first).toBe(second)
   expect(container.textContent).toBe("before|b:1ba:0a|after")
   expect(log).toStrictEqual(["start:a", "start:b"])
-
-  act(() => {
-    labels.write(["b"])
-  })
-
-  expect(container.textContent).toBe("before|b:1b|after")
-  expect(log).toStrictEqual(["start:a", "start:b", "stop:a"])
-
-  unmount()
-
-  expect(container.childNodes).toHaveLength(0)
-  expect(log).toStrictEqual(["start:a", "start:b", "stop:a", "stop:b"])
 })

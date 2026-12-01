@@ -10,21 +10,22 @@ it("owns the registered effect in the executing child", () => {
 
   const Content = ({ renderContent }: { renderContent: () => Child }) => renderContent()
 
-  const App = () => {
-    const renderContent = () => {
-      useEffect(() => {
-        log.push("start")
+  const App = () =>
+    use(visible) && (
+      <Content
+        renderContent={() => {
+          useEffect(() => {
+            log.push("start")
 
-        return () => {
-          log.push("stop")
-        }
-      }, [])
+            return () => {
+              log.push("stop")
+            }
+          }, [])
 
-      return null
-    }
-
-    return use(visible) && <Content renderContent={renderContent} />
-  }
+          return null
+        }}
+      />
+    )
 
   const { act } = render(<App />)
 

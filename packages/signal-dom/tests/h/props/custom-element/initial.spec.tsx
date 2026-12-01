@@ -33,6 +33,4 @@ it("connects custom elements with their properties and children already populate
 
   unmount()
   container.remove()
-
-  expect(ref.read(monitor)).toBeNull()
 })

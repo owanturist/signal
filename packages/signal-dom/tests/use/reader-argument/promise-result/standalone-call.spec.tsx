@@ -4,8 +4,7 @@ import { deferred } from "../../../helpers"
 
 it("returns the promise unchanged without suspending or assigning status", () => {
   const value = deferred<string>()
-  const source = () => value.promise
-  const result = use(source)
+  const result = use(() => value.promise)
 
   expect(result).toBe(value.promise)
   expectTypeOf(result).toEqualTypeOf<Promise<string>>()

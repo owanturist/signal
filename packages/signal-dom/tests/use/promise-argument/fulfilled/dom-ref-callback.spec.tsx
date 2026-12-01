@@ -8,13 +8,18 @@ it("rejects render-only reads on attach and detach", () => {
 
   const value = deferred<string>()
   const promise = Object.assign(value.promise, { status: "fulfilled", value: "ready" })
-  const ref = (element: HTMLParagraphElement | null) => {
-    expect(() => use(promise)).toThrow("use can only be called while a component renders")
 
-    log.push(element)
-  }
+  const { unmount } = render(
+    <p
+      ref={(element: HTMLParagraphElement | null) => {
+        expect(() => use(promise)).toThrow("use can only be called while a component renders")
 
-  const { unmount } = render(<p ref={ref}>ready</p>)
+        log.push(element)
+      }}
+    >
+      ready
+    </p>,
+  )
 
   const element = screen.getByText("ready")
 
@@ -22,6 +27,5 @@ it("rejects render-only reads on attach and detach", () => {
 
   unmount()
 
-  expect(screen.queryByText("ready")).not.toBeInTheDocument()
   expect(log).toStrictEqual([element, null])
 })

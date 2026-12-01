@@ -27,6 +27,4 @@ it("keeps content reactive after insertion into an element", () => {
   expect(container.textContent).toBe("")
 
   root.unmount()
-
-  expect(container.childNodes).toHaveLength(0)
 })

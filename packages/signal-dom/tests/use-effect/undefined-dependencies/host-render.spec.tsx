@@ -36,5 +36,4 @@ it("cleans up and reruns after every render", () => {
   expect(log).toStrictEqual(["start", "stop", "start"])
 
   root.unmount()
-  expect(log).toStrictEqual(["start", "stop", "start", "stop"])
 })

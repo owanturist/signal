@@ -18,8 +18,7 @@ it("retains values in the executing child and resets them after removal", () => 
 
   const App = () => {
     log.push("parent")
-    const read = (value: number) => useRef(() => value)
-    return use(visible) && <Content read={read} />
+    return use(visible) && <Content read={(value) => useRef(() => value)} />
   }
 
   const { act } = render(<App />)

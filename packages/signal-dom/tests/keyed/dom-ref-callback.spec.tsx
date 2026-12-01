@@ -5,11 +5,13 @@ import { render } from "../helpers"
 it("keys the returned node", () => {
   const log: Array<unknown> = []
 
-  const work = () => {
-    log.push(keyed("node", () => <p />).key)
-  }
-
-  const Content = () => <p ref={work} />
+  const Content = () => (
+    <p
+      ref={() => {
+        log.push(keyed("node", () => <p />).key)
+      }}
+    />
+  )
 
   const { unmount } = render(<Content />)
 

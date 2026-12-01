@@ -6,12 +6,11 @@ it("keys the returned node", async () => {
   const log: Array<unknown> = []
 
   let completion: Promise<void> | undefined
-  const work = () => {
-    log.push(keyed("node", () => <p />).key)
-  }
 
   const Content = () => {
-    completion = Promise.resolve().then(work)
+    completion = Promise.resolve().then(() => {
+      log.push(keyed("node", () => <p />).key)
+    })
 
     return null
   }

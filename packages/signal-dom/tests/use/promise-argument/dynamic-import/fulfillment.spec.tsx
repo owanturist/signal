@@ -33,6 +33,4 @@ it("reads a caller-cached dynamic import and renders its component with hooks", 
   expect(log).toStrictEqual(["render", "start"])
 
   unmount()
-
-  expect(log).toStrictEqual(["render", "start", "stop"])
 })

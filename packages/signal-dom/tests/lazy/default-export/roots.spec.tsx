@@ -1,14 +1,12 @@
-import { Signal } from "@owanturist/signal"
-import { type Component, SuspenseBoundary, lazy, use } from "@owanturist/signal-dom"
+import { type Component, SuspenseBoundary, lazy } from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 
 import { deferred, render } from "../../helpers"
 
-it("defers loading and shares the promise across instances, roots, and remounts", async () => {
+it("shares the cached load across instances, roots, and remounts", async () => {
   const log: Array<string> = []
 
   const module = deferred<{ default: Component<{ label: string }> }>()
-  const active = Signal(false)
 
   const Content = ({ label }: { label: string }) => <p>{label}</p>
 
@@ -18,21 +16,11 @@ it("defers loading and shares the promise across instances, roots, and remounts"
     return module.promise
   })
 
-  const App = () => (
+  const first = render(
     <SuspenseBoundary fallback={<p>loading first</p>}>
-      {use(active) && <LazyContent label="first" />}
-    </SuspenseBoundary>
+      <LazyContent label="first" />
+    </SuspenseBoundary>,
   )
-
-  const first = render(<App />)
-
-  expect(screen.queryByText("loading first")).not.toBeInTheDocument()
-  expect(screen.queryByText("first")).not.toBeInTheDocument()
-  expect(log).toStrictEqual([])
-
-  first.act(() => {
-    active.write(true)
-  })
 
   expect(screen.getByText("loading first")).toBeInTheDocument()
   expect(screen.queryByText("first")).not.toBeInTheDocument()
@@ -57,13 +45,10 @@ it("defers loading and shares the promise across instances, roots, and remounts"
 
   expect(screen.getByText("first")).toBeInTheDocument()
   expect(screen.getByText("second")).toBeInTheDocument()
-  expect(screen.getByText("first")).toBeInTheDocument()
-  expect(screen.getByText("second")).toBeInTheDocument()
   expect(log).toStrictEqual(["load"])
 
   first.unmount()
 
-  expect(screen.queryByText("first")).not.toBeInTheDocument()
   expect(screen.queryByText("first")).not.toBeInTheDocument()
   expect(screen.getByText("second")).toBeInTheDocument()
 

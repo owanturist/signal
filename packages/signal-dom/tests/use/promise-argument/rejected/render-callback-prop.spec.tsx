@@ -13,11 +13,7 @@ it("throws the exact promise rejection reason", async () => {
     return <p>{value}</p>
   }
 
-  const Parent = () => {
-    const read = () => use(promise)
-
-    return <Content read={read} />
-  }
+  const Parent = () => <Content read={() => use(promise)} />
 
   await expect(async () => mount(<Parent />)).rejects.toBe(failure)
 })

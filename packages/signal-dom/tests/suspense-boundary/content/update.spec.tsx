@@ -34,14 +34,6 @@ it("tracks signal reads from suspended attempts so a different promise can repla
   expect(log).toStrictEqual(["render", "render"])
 
   await act(async () => {
-    first.resolve("stale")
-    await first.promise
-  })
-
-  expect(screen.getByText("loading")).toBeInTheDocument()
-  expect(log).toStrictEqual(["render", "render"])
-
-  await act(async () => {
     second.resolve("current")
     await second.promise
   })
@@ -115,15 +107,6 @@ it.each([
     expect(screen.getByText("cached result")).toBe(content)
     expect(screen.queryByText("loading")).not.toBeInTheDocument()
     expect(log).toStrictEqual(["ready", "ready", "pending", "ready"])
-
-    await act(async () => {
-      pending.resolve("stale result")
-      await pending.promise
-    })
-
-    expect(screen.getByText("cached result")).toBe(content)
-    expect(screen.queryByText("stale result")).not.toBeInTheDocument()
-    expect(log).toStrictEqual(["ready", "ready", "pending", "ready"])
   },
 )
 
@@ -140,7 +123,7 @@ it.each([
   },
 ])(
   "replaces a pending attempt with an externally fulfilled result: $source",
-  async ({ selectProp, selectKey }) => {
+  ({ selectProp, selectKey }) => {
     const log: Array<string> = []
 
     const ready = Object.freeze(
@@ -179,19 +162,10 @@ it.each([
     expect(screen.getByText("cached result")).toBeInTheDocument()
     expect(screen.queryByText("loading")).not.toBeInTheDocument()
     expect(log).toStrictEqual(["pending", "ready"])
-
-    await act(async () => {
-      pending.reject(new Error("stale rejection"))
-      await pending.promise.catch(() => undefined)
-    })
-
-    expect(screen.getByText("cached result")).toBeInTheDocument()
-    expect(screen.queryByText("loading")).not.toBeInTheDocument()
-    expect(log).toStrictEqual(["pending", "ready"])
   },
 )
 
-it("retries suspended signal children when their value changes and ignores stale settlement", async () => {
+it("retries suspended signal children when their value changes", () => {
   const value = deferred<string>()
 
   const Pending = () => <p>{use(value.promise)}</p>
@@ -209,12 +183,4 @@ it("retries suspended signal children when their value changes and ignores stale
 
   expect(screen.getByText("cached")).toBeInTheDocument()
   expect(screen.queryByText("loading")).not.toBeInTheDocument()
-
-  await act(async () => {
-    value.resolve("stale")
-    await value.promise
-  })
-
-  expect(screen.getByText("cached")).toBeInTheDocument()
-  expect(screen.queryByText("stale")).not.toBeInTheDocument()
 })

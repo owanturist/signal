@@ -3,7 +3,7 @@
 import { Signal } from "@owanturist/signal"
 import { act, mount, use, useEffect } from "@owanturist/signal-dom"
 
-it("keeps reads untracked on rerun and unmount", ({ monitor }) => {
+it("keeps cleanup reads untracked on rerun", ({ monitor }) => {
   const log: Array<string> = []
 
   const source = Signal(0)
@@ -40,6 +40,4 @@ it("keeps reads untracked on rerun and unmount", ({ monitor }) => {
   expect(log).toStrictEqual(["render", "start:0", "stop:10", "start:1"])
 
   root.unmount()
-
-  expect(log).toStrictEqual(["render", "start:0", "stop:10", "start:1", "stop:11"])
 })

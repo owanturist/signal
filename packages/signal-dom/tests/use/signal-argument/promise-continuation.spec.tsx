@@ -48,17 +48,16 @@ it("keeps reads after await untracked while synchronous reads subscribe", async 
 
   const source = Signal(0)
   const later = Signal(10)
-  const readLater = async () => {
-    await Promise.resolve()
-    expect(use((current) => current)).toBe(monitor)
-    log.push(`later:${use(later)}`)
-  }
 
   const App = () => {
     log.push("render")
     useEffect(() => {
       log.push(`effect:${use(source)}`)
-      readLater()
+      ;(async () => {
+        await Promise.resolve()
+        expect(use((current) => current)).toBe(monitor)
+        log.push(`later:${use(later)}`)
+      })()
     }, [])
 
     return null

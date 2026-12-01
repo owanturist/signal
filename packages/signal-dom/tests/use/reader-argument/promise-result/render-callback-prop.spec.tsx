@@ -9,17 +9,19 @@ it("returns the promise without unwrapping or instrumenting it", () => {
   const promise = new Promise<string>(() => undefined)
   const source = Signal(promise)
 
-  const read = () => {
-    log.push(use((monitor) => source.read(monitor)))
-  }
-
   const Content = ({ readValue }: { readValue: VoidFunction }) => {
     readValue()
 
     return null
   }
 
-  const Parent = () => <Content readValue={read} />
+  const Parent = () => (
+    <Content
+      readValue={() => {
+        log.push(use((monitor) => source.read(monitor)))
+      }}
+    />
+  )
 
   render(<Parent />)
 

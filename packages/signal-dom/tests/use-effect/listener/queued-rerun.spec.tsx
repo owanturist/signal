@@ -38,3 +38,33 @@ it("cancels the rerun and cleans up when a later render removes its registration
 
   root.unmount()
 })
+
+it("cancels a pending rerun when the root unmounts", () => {
+  const log: Array<string> = []
+
+  const source = Signal(0)
+
+  const App = () => {
+    useEffect(() => {
+      const value = use(source)
+      log.push(`start:${value}`)
+
+      return () => {
+        log.push(`stop:${value}`)
+      }
+    }, [])
+
+    return null
+  }
+
+  const root = mount(<App />)
+
+  expect(log).toStrictEqual(["start:0"])
+
+  act(root, () => {
+    source.write(1)
+    root.unmount()
+  })
+
+  expect(log).toStrictEqual(["start:0", "stop:0"])
+})

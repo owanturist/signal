@@ -11,17 +11,17 @@ it("propagates the rejection and allows later actions", async () => {
 
   const App = () => <div>{use(count)}</div>
 
-  const fail = () => {
-    log.push("action")
-    throw failure
-  }
-
   const root = mount(<App />)
 
   expect(text(root)).toBe("0")
   expect(log).toStrictEqual([])
 
-  await expect(act(root, async () => fail())).rejects.toBe(failure)
+  await expect(
+    act(root, () => {
+      log.push("action")
+      return Promise.reject(failure)
+    }),
+  ).rejects.toBe(failure)
 
   expect(text(root)).toBe("0")
   expect(log).toStrictEqual(["action"])

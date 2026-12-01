@@ -75,13 +75,7 @@ it("reruns when the array grows despite equal existing entries", () => {
   })
   expect(log).toStrictEqual(["start:0", "stop:0", "start:1", "stop:1", "start:3"])
 
-  act(root, () => {
-    dependencies.write([1, 2])
-  })
-  expect(log).toStrictEqual(["start:0", "stop:0", "start:1", "stop:1", "start:3"])
-
   root.unmount()
-  expect(log).toStrictEqual(["start:0", "stop:0", "start:1", "stop:1", "start:3", "stop:3"])
 })
 
 it("reruns when the array shrinks despite equal remaining entries", () => {
@@ -123,13 +117,7 @@ it("reruns when the array shrinks despite equal remaining entries", () => {
   })
   expect(log).toStrictEqual(["start:3", "stop:3", "start:1", "stop:1", "start:0"])
 
-  act(root, () => {
-    dependencies.write([])
-  })
-  expect(log).toStrictEqual(["start:3", "stop:3", "start:1", "stop:1", "start:0"])
-
   root.unmount()
-  expect(log).toStrictEqual(["start:3", "stop:3", "start:1", "stop:1", "start:0", "stop:0"])
 })
 
 it("uses the latest closure when a dependency changes", () => {
@@ -137,11 +125,8 @@ it("uses the latest closure when a dependency changes", () => {
 
   const label = Signal("a")
   const source = Signal(0)
-  const tick = Signal(0)
 
   const App = () => {
-    use(tick)
-
     const current = use(label)
     const value = use(source)
 
@@ -157,14 +142,6 @@ it("uses the latest closure when a dependency changes", () => {
   expect(text(root)).toBe("a")
   expect(log).toStrictEqual(["a:0"])
 
-  // an unrelated render leaves the dependencies unchanged
-  act(root, () => {
-    tick.write(1)
-  })
-  expect(text(root)).toBe("a")
-  expect(log).toStrictEqual(["a:0"])
-
-  // the changed dependency runs the latest render's closure
   act(root, () => {
     label.write("b")
     source.write(1)

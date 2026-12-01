@@ -8,8 +8,6 @@ it.each([
   "const broken =",
   'import { useRef } from "@owanturist/signal-dom"; useRef()',
   'import { useRef } from "@owanturist/signal-dom"; useRef(0, "ref")',
-  "useValue?.()",
-  "class Child extends Parent { run() { return super.useValue() } }",
 ])("retains source locations in production compiler errors: %s", (source) => {
   expect(() => transformHooks(source, { ...options, production: true })).toThrow("src/app.ts:1:")
 })

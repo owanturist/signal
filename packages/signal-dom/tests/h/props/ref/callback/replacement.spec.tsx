@@ -8,13 +8,15 @@ it("clears replaced and removed callbacks while retaining the element", () => {
   const log: Array<readonly [string, HTMLParagraphElement | null]> = []
 
   const selected = Signal(0)
-  const first = (element: HTMLParagraphElement | null) => {
-    log.push(["first", element])
-  }
-  const second = (element: HTMLParagraphElement | null) => {
-    log.push(["second", element])
-  }
-  const refs = [first, second, undefined] as const
+  const refs = [
+    (element: HTMLParagraphElement | null) => {
+      log.push(["first", element])
+    },
+    (element: HTMLParagraphElement | null) => {
+      log.push(["second", element])
+    },
+    undefined,
+  ] as const
 
   const App = () => <p ref={refs[use(selected)]}>ready</p>
 

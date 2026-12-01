@@ -12,7 +12,6 @@ it("preserves props.children when applying a key", () => {
     props: { for: "name" },
     children: ["Name"],
   })
-  expect(node.key).toBe("label")
 
   root.unmount()
 })

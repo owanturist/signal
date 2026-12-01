@@ -8,18 +8,20 @@ it("rejects calls without executing the initializer", async () => {
   const log: Array<string> = []
 
   const user = userEvent.setup()
-  const onClick = () => {
-    log.push("event")
-    expect(() =>
-      useRef(() => {
-        log.push("initializer")
-        return 1
-      }),
-    ).toThrow("useRef can only be called while a component renders")
-  }
 
   const Content = () => (
-    <button type="button" onClick={onClick}>
+    <button
+      type="button"
+      onClick={() => {
+        log.push("event")
+        expect(() =>
+          useRef(() => {
+            log.push("initializer")
+            return 1
+          }),
+        ).toThrow("useRef can only be called while a component renders")
+      }}
+    >
       Read
     </button>
   )

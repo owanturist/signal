@@ -12,12 +12,13 @@ it("returns the promise without unwrapping or instrumenting it", async () => {
   const source = Signal(promise)
   const user = userEvent.setup()
 
-  const read = () => {
-    log.push(use((monitor) => source.read(monitor)))
-  }
-
   const Content = () => (
-    <button type="button" onClick={read}>
+    <button
+      type="button"
+      onClick={() => {
+        log.push(use((monitor) => source.read(monitor)))
+      }}
+    >
       read promise
     </button>
   )

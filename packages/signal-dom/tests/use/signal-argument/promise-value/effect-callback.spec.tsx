@@ -9,12 +9,10 @@ it("returns the promise without unwrapping or instrumenting it", () => {
   const promise = new Promise<string>(() => undefined)
   const source = Signal(promise)
 
-  const read = () => {
-    log.push(use(source))
-  }
-
   const Content = () => {
-    useEffect(read, [])
+    useEffect(() => {
+      log.push(use(source))
+    }, [])
 
     return null
   }

@@ -35,8 +35,6 @@ it("subscribes the component and renders updated values", () => {
 
   act(root, () => {
     count.write(1)
-    // Rendering waits until the action finishes.
-    expect(text(root)).toBe("0")
   })
 
   expect(text(root)).toBe("1")

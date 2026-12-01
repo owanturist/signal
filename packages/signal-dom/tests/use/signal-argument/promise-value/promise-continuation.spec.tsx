@@ -10,12 +10,10 @@ it("returns the promise without unwrapping or instrumenting it", async () => {
   const source = Signal(promise)
   let completion: Promise<void> | undefined
 
-  const read = () => {
-    log.push(use(source))
-  }
-
   const Content = () => {
-    completion = Promise.resolve().then(read)
+    completion = Promise.resolve().then(() => {
+      log.push(use(source))
+    })
 
     return null
   }

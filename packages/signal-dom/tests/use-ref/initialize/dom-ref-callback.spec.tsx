@@ -5,17 +5,19 @@ import { render } from "../../helpers"
 it("rejects calls without executing the initializer", () => {
   const log: Array<string> = []
 
-  const ref = () => {
-    log.push("ref")
-    expect(() =>
-      useRef(() => {
-        log.push("initializer")
-        return 1
-      }),
-    ).toThrow("useRef can only be called while a component renders")
-  }
-
-  const Content = () => <p ref={ref} />
+  const Content = () => (
+    <p
+      ref={() => {
+        log.push("ref")
+        expect(() =>
+          useRef(() => {
+            log.push("initializer")
+            return 1
+          }),
+        ).toThrow("useRef can only be called while a component renders")
+      }}
+    />
+  )
 
   const { unmount } = render(<Content />)
 

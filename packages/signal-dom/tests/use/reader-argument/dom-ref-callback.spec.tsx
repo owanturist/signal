@@ -8,17 +8,22 @@ it("keeps reads untracked on attach and detach", ({ monitor }) => {
   const log: Array<unknown> = []
 
   const source = Signal(1)
-  const ref = () => {
-    log.push(
-      use((current) => current),
-      use((monitor) => source.read(monitor)),
-    )
-  }
 
   const Content = () => {
     log.push("render")
 
-    return <p ref={ref}>ready</p>
+    return (
+      <p
+        ref={() => {
+          log.push(
+            use((current) => current),
+            use((monitor) => source.read(monitor)),
+          )
+        }}
+      >
+        ready
+      </p>
+    )
   }
 
   const { act, unmount } = render(<Content />)
@@ -42,17 +47,22 @@ it("keeps nested reads untracked on attach and detach", ({ monitor }) => {
   const log: Array<unknown> = []
 
   const source = Signal(1)
-  const ref = () => {
-    log.push(
-      use((current) => current),
-      use(() => use(source)),
-    )
-  }
 
   const Content = () => {
     log.push("render")
 
-    return <p ref={ref}>ready</p>
+    return (
+      <p
+        ref={() => {
+          log.push(
+            use((current) => current),
+            use(() => use(source)),
+          )
+        }}
+      >
+        ready
+      </p>
+    )
   }
 
   const { act, unmount } = render(<Content />)
@@ -77,25 +87,30 @@ it("restores untracked reads after a caught nested reader failure", ({ monitor }
 
   const source = Signal(1)
   const failure = new Error("reader failed")
-  const ref = () => {
-    expect(() =>
-      use(() =>
-        use(() => {
-          throw failure
-        }),
-      ),
-    ).toThrow(failure)
-    log.push(
-      use((current) => {
-        expect(current).toBe(monitor)
-        return source.read(current)
-      }),
-    )
-  }
 
   const Content = () => {
     log.push("render")
-    return <p ref={ref}>ready</p>
+    return (
+      <p
+        ref={() => {
+          expect(() =>
+            use(() =>
+              use(() => {
+                throw failure
+              }),
+            ),
+          ).toThrow(failure)
+          log.push(
+            use((current) => {
+              expect(current).toBe(monitor)
+              return source.read(current)
+            }),
+          )
+        }}
+      >
+        ready
+      </p>
+    )
   }
 
   const { act, unmount } = render(<Content />)

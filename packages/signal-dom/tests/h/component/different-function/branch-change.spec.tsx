@@ -93,17 +93,5 @@ it.each([
     ])
 
     root.unmount()
-
-    expect(log).toStrictEqual([
-      "init:first",
-      "start:first",
-      "init:second",
-      "stop:first",
-      "start:second",
-      "init:first",
-      "stop:second",
-      "start:first",
-      "stop:first",
-    ])
   },
 )

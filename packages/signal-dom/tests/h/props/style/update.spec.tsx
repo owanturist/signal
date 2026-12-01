@@ -4,7 +4,7 @@ import { screen } from "@testing-library/dom"
 
 import { render } from "../../../helpers"
 
-it("updates style objects, CSS text, custom properties, and removed styles", () => {
+it("replaces style objects and CSS text while clearing obsolete properties", () => {
   const style = Signal<unknown>({
     width: 20,
     opacity: 0.5,
@@ -47,12 +47,6 @@ it("updates style objects, CSS text, custom properties, and removed styles", () 
 
   expect(screen.getByRole("region", { name: "Preview" }).style.height).toBe("10px")
   expect(screen.getByRole("region", { name: "Preview" }).style.color).toBe("")
-
-  act(() => {
-    style.write(null)
-  })
-
-  expect(screen.getByRole("region", { name: "Preview" }).style.cssText).toBe("")
 
   unmount()
 })

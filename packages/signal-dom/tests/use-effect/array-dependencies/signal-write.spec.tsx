@@ -3,51 +3,53 @@
 import { Signal } from "@owanturist/signal"
 import { act, mount, use, useEffect } from "@owanturist/signal-dom"
 
-it("combines signal and dependency triggers into one re-run with the latest closure", () => {
-  const log: Array<string> = []
+it.each([
+  {
+    change: "unrelated host render",
+    invalidate: (_label: Signal<string>, tick: Signal<number>) => tick.write(1),
+    expected: "a",
+  },
+  {
+    change: "dependency change",
+    invalidate: (label: Signal<string>, _tick: Signal<number>) => label.write("b"),
+    expected: "b",
+  },
+])(
+  "runs once with the latest closure when a signal write coincides with $change",
+  ({ invalidate, expected }) => {
+    const log: Array<string> = []
 
-  const label = Signal("a")
-  const source = Signal(0)
-  const tick = Signal(0)
+    const label = Signal("a")
+    const source = Signal(0)
+    const tick = Signal(0)
 
-  const App = () => {
-    const current = use(label)
+    const App = () => {
+      use(tick)
+      const current = use(label)
 
-    useEffect(() => {
-      const value = use(source)
+      useEffect(() => {
+        const value = use(source)
+        log.push(`start:${current}:${value}`)
 
-      log.push(`start:${current}:${value}`)
+        return () => {
+          log.push(`stop:${current}:${value}`)
+        }
+      }, [current])
 
-      return () => {
-        log.push(`stop:${current}:${value}`)
-      }
-    }, [current])
+      return null
+    }
 
-    return use(tick)
-  }
+    const root = mount(<App />)
 
-  const root = mount(<App />)
-  expect(log).toStrictEqual(["start:a:0"])
+    expect(log).toStrictEqual(["start:a:0"])
 
-  // an unrelated render must not cancel a pending signal-driven re-run
-  act(root, () => {
-    source.write(1)
-    tick.write(1)
-  })
-  expect(log).toStrictEqual(["start:a:0", "stop:a:0", "start:a:1"])
+    act(root, () => {
+      source.write(1)
+      invalidate(label, tick)
+    })
 
-  // a dependency change alone also re-runs the effect
-  act(root, () => {
-    label.write("b")
-  })
-  expect(log).toStrictEqual(["start:a:0", "stop:a:0", "start:a:1", "stop:a:1", "start:b:1"])
+    expect(log).toStrictEqual(["start:a:0", "stop:a:0", `start:${expected}:1`])
 
-  log.length = 0
-  act(root, () => {
-    source.write(2)
-    label.write("c")
-  })
-  expect(log).toStrictEqual(["stop:b:1", "start:c:2"])
-
-  root.unmount()
-})
+    root.unmount()
+  },
+)

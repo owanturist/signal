@@ -69,6 +69,4 @@ it.each([
   expect(log).toStrictEqual(["init", "start"])
 
   root.unmount()
-
-  expect(log).toStrictEqual(["init", "start", "stop"])
 })

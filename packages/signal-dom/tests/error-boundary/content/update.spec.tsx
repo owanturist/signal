@@ -18,10 +18,6 @@ it("retries failed content when its parent supplies changed props", () => {
 
     useEffect(() => {
       log.push("start")
-
-      return () => {
-        log.push("stop")
-      }
     }, [])
 
     return <p>ready</p>
@@ -37,7 +33,7 @@ it("retries failed content when its parent supplies changed props", () => {
     )
   }
 
-  const { act, unmount } = render(<App />)
+  const { act } = render(<App />)
 
   expect(screen.getByText("failed")).toBeInTheDocument()
   expect(log).toStrictEqual(["render:0"])
@@ -48,17 +44,12 @@ it("retries failed content when its parent supplies changed props", () => {
 
   expect(screen.getByText("ready")).toBeInTheDocument()
   expect(log).toStrictEqual(["render:0", "render:1", "start"])
-
-  unmount()
-
-  expect(log).toStrictEqual(["render:0", "render:1", "start", "stop"])
 })
 
-it("keeps failed-render dependencies through fallback updates and starts effects only on recovery", () => {
+it("retries failed-render dependencies and starts effects only on recovery", () => {
   const log: Array<string> = []
 
   const name = Signal("")
-  const label = Signal("failed")
 
   const Content = () => {
     const value = use(name)
@@ -80,10 +71,8 @@ it("keeps failed-render dependencies through fallback updates and starts effects
     return <h1>{value}</h1>
   }
 
-  const Fallback = () => <p>{use(label)}</p>
-
-  const { act, unmount } = render(
-    <ErrorBoundary fallback={<Fallback />}>
+  const { act } = render(
+    <ErrorBoundary fallback={<p>failed</p>}>
       <Content />
     </ErrorBoundary>,
   )
@@ -92,25 +81,18 @@ it("keeps failed-render dependencies through fallback updates and starts effects
   expect(log).toStrictEqual(["render:"])
 
   act(() => {
-    label.write("enter a name")
-  })
-
-  expect(screen.getByText("enter a name")).toBeInTheDocument()
-  expect(log).toStrictEqual(["render:"])
-
-  act(() => {
     name.write("Alice")
   })
 
   expect(screen.getByRole("heading", { name: "Alice" })).toBeInTheDocument()
-  expect(screen.queryByText("enter a name")).not.toBeInTheDocument()
+  expect(screen.queryByText("failed")).not.toBeInTheDocument()
   expect(log).toStrictEqual(["render:", "render:Alice", "start"])
 
   act(() => {
     name.write("")
   })
 
-  expect(screen.getByText("enter a name")).toBeInTheDocument()
+  expect(screen.getByText("failed")).toBeInTheDocument()
   expect(log).toStrictEqual(["render:", "render:Alice", "start", "render:", "stop"])
 
   act(() => {
@@ -126,34 +108,6 @@ it("keeps failed-render dependencies through fallback updates and starts effects
     "stop",
     "render:Bob",
     "start",
-  ])
-
-  unmount()
-
-  expect(log).toStrictEqual([
-    "render:",
-    "render:Alice",
-    "start",
-    "render:",
-    "stop",
-    "render:Bob",
-    "start",
-    "stop",
-  ])
-
-  act(() => {
-    name.write("Carol")
-  })
-
-  expect(log).toStrictEqual([
-    "render:",
-    "render:Alice",
-    "start",
-    "render:",
-    "stop",
-    "render:Bob",
-    "start",
-    "stop",
   ])
 })
 

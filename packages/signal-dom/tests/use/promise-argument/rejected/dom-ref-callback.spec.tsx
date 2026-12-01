@@ -11,13 +11,18 @@ it("rejects render-only reads instead of throwing the reason on attach and detac
     status: "rejected",
     reason: new Error("request failed"),
   })
-  const ref = (element: HTMLParagraphElement | null) => {
-    expect(() => use(promise)).toThrow("use can only be called while a component renders")
 
-    log.push(element)
-  }
+  const { unmount } = render(
+    <p
+      ref={(element: HTMLParagraphElement | null) => {
+        expect(() => use(promise)).toThrow("use can only be called while a component renders")
 
-  const { unmount } = render(<p ref={ref}>ready</p>)
+        log.push(element)
+      }}
+    >
+      ready
+    </p>,
+  )
 
   const element = screen.getByText("ready")
 
@@ -25,6 +30,5 @@ it("rejects render-only reads instead of throwing the reason on attach and detac
 
   unmount()
 
-  expect(screen.queryByText("ready")).not.toBeInTheDocument()
   expect(log).toStrictEqual([element, null])
 })

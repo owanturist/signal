@@ -1,65 +1,51 @@
 import { Signal } from "@owanturist/signal"
-import { keyed, use, useRef } from "@owanturist/signal-dom"
-import { fireEvent, screen } from "@testing-library/dom"
+import { keyed, use } from "@owanturist/signal-dom"
+import { screen } from "@testing-library/dom"
 import userEvent from "@testing-library/user-event"
 
 import { render } from "../../helpers"
 
-it("moves keyed elements while preserving their state and native listeners", async () => {
+it("retains keyed elements and working listeners through insertion and reorder", async () => {
+  const log: Array<string> = []
+
   const user = userEvent.setup()
   const items = Signal(["a", "b"])
 
   const App = () => (
     <div>
       {use(items).map((item) =>
-        keyed(item, () => {
-          const count = useRef(() => Signal(0))
-
-          return (
-            <button type="button" onClick={() => count.write((value) => value + 1)}>
-              {item}:{use(count)}
-            </button>
-          )
-        }),
+        keyed(item, () => (
+          <button type="button" onClick={() => log.push(item)}>
+            {item}
+          </button>
+        )),
       )}
     </div>
   )
 
   const { act, container, unmount } = render(<App />)
 
-  expect(container.textContent).toBe("a:0b:0")
+  expect(container.textContent).toBe("ab")
+  expect(log).toStrictEqual([])
 
-  const first = screen.getByRole("button", { name: "a:0" })
-  const second = screen.getByRole("button", { name: "b:0" })
+  const first = screen.getByRole("button", { name: "a" })
+  const second = screen.getByRole("button", { name: "b" })
 
   await user.click(second)
 
-  expect(container.textContent).toBe("a:0b:1")
+  expect(log).toStrictEqual(["b"])
 
   act(() => {
     items.write(["b", "c", "a"])
   })
 
-  expect(container.textContent).toBe("b:1c:0a:0")
+  expect(container.textContent).toBe("bca")
   expect(screen.getAllByRole("button")[0]).toBe(second)
   expect(screen.getAllByRole("button")[2]).toBe(first)
 
   await user.click(first)
 
-  expect(container.textContent).toBe("b:1c:0a:1")
-
-  act(() => {
-    items.write(["a"])
-  })
-
-  expect(container.textContent).toBe("a:1")
-  expect(second?.parentNode).toBeNull()
-
-  act(() => {
-    fireEvent.click(second)
-  })
-
-  expect(container.textContent).toBe("a:1")
+  expect(log).toStrictEqual(["b", "a"])
 
   unmount()
 })

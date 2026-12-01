@@ -4,7 +4,7 @@ import { screen } from "@testing-library/dom"
 
 import { render } from "../../helpers"
 
-it("replaces the element despite matching tags across branches", () => {
+it("replaces the element across branches with different keys", () => {
   const active = Signal(true)
 
   const App = () => {

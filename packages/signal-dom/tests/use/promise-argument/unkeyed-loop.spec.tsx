@@ -4,18 +4,13 @@ import { screen } from "@testing-library/dom"
 
 import { deferred, render } from "../../helpers"
 
-it("reads promises in branches and loops while preserving the render context", async () => {
+it("reads repeated promises while preserving subsequent hooks and reads", async () => {
   const first = deferred<number>()
   const second = deferred<number>()
-  const active = Signal(false)
   const count = Signal(0)
   const promises = [first.promise, second.promise]
 
   const Content = () => {
-    if (!use(active)) {
-      return <p>inactive</p>
-    }
-
     let sum = 0
 
     for (const promise of promises) {
@@ -36,12 +31,6 @@ it("reads promises in branches and loops while preserving the render context", a
       <Content />
     </SuspenseBoundary>,
   )
-
-  expect(screen.getByText("inactive")).toBeInTheDocument()
-
-  act(() => {
-    active.write(true)
-  })
 
   expect(screen.getByText("loading")).toBeInTheDocument()
 

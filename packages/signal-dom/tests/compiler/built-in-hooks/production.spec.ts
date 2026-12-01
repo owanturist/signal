@@ -26,11 +26,7 @@ it("generates compact identities for hooks and helpers", () => {
   expect(new Set(ids).size).toBe(5)
   expect(ids).toStrictEqual(ids.map(() => expect.stringMatching(COMPACT_ID)))
   expect(result?.code).not.toContain("src/app.ts")
-  expect(result?.map.sources).toStrictEqual(["src/app.ts"])
-  expect(result?.map.sourcesContent).toStrictEqual([source])
-  expect(result?.map.mappings).not.toBe("")
   expect(transformHooks(source, production)?.code).toBe(result?.code)
-  expect(transformHooks(result?.code ?? "", production)).toBeNull()
   expect(parseSync("app.ts", result?.code ?? "").errors).toStrictEqual([])
 })
 

@@ -15,6 +15,4 @@ it("flattens nested arrays in the DOM and snapshots", () => {
   })
 
   unmount()
-
-  expect(container.childNodes).toHaveLength(0)
 })

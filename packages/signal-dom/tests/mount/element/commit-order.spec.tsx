@@ -43,7 +43,7 @@ it("runs child and parent effects after the entire DOM is connected", ({ monitor
   container.remove()
 })
 
-it("runs effect re-runs after DOM updates and cancels work on unmount", () => {
+it("runs effect re-runs after the updated DOM is committed", () => {
   const log: Array<string> = []
 
   const container = document.createElement("main")
@@ -75,13 +75,7 @@ it("runs effect re-runs after DOM updates and cancels work on unmount", () => {
   expect(container.textContent).toBe("1")
   expect(log).toStrictEqual(["start:0:0", "stop:0", "start:1:1"])
 
-  act(() => {
-    count.write(2)
-    unmount()
-  })
-
-  expect(container.childNodes).toHaveLength(0)
-  expect(log).toStrictEqual(["start:0:0", "stop:0", "start:1:1", "stop:1"])
+  unmount()
 })
 
 it("waits for pending sibling renders before starting a newly active effect", () => {

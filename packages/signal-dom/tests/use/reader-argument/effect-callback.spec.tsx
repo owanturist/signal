@@ -1,6 +1,6 @@
 // @vitest-environment node
 
-import { type Monitor, Signal } from "@owanturist/signal"
+import { Signal } from "@owanturist/signal"
 import { act, mount, use, useEffect } from "@owanturist/signal-dom"
 
 it("tracks every source read without subscribing the component", ({ monitor }) => {
@@ -8,13 +8,12 @@ it("tracks every source read without subscribing the component", ({ monitor }) =
 
   const first = Signal(1)
   const second = Signal(2)
-  const sum = (monitor: Monitor) => first.read(monitor) + second.read(monitor)
 
   const App = () => {
     log.push("render")
     useEffect(() => {
       expect(use((current) => current)).not.toBe(monitor)
-      log.push(`effect:${use(sum)}`)
+      log.push(`effect:${use((monitor) => first.read(monitor) + second.read(monitor))}`)
     }, [])
 
     return null

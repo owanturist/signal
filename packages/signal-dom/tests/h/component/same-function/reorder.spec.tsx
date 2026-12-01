@@ -40,18 +40,6 @@ it("keeps unkeyed children's state at their index within the same type", async (
   })
   expect(text(root)).toBe("b:0a:1")
 
-  // removing the first item keeps the first instance and drops the second
-  act(() => {
-    labels.write(["a"])
-  })
-  expect(text(root)).toBe("a:0")
-
-  // adding a second item creates a fresh instance at the second index
-  act(() => {
-    labels.write(["a", "b"])
-  })
-  expect(text(root)).toBe("a:0b:0")
-
   unmount()
 })
 

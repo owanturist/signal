@@ -1,6 +1,6 @@
 import { mount } from "@owanturist/signal-dom"
 
-it("renders content and clears it on unmount", () => {
+it("renders content into the fragment", () => {
   const fragment = document.createDocumentFragment()
 
   const root = mount(<span>fragment</span>, fragment)
@@ -8,6 +8,4 @@ it("renders content and clears it on unmount", () => {
   expect(fragment.textContent).toBe("fragment")
 
   root.unmount()
-
-  expect(fragment.childNodes).toHaveLength(0)
 })

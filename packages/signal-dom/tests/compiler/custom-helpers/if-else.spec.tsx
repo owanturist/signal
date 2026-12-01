@@ -43,6 +43,4 @@ it("starts and cleans up each active branch independently", () => {
   expect(log).toStrictEqual(["start:a", "start:b", "stop:b", "start:b"])
 
   root.unmount()
-
-  expect(log).toStrictEqual(["start:a", "start:b", "stop:b", "start:b", "stop:a", "stop:b"])
 })

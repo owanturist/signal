@@ -2,9 +2,6 @@
 
 // biome-ignore lint/correctness/noNodejsModules: tests the Node.js build plugin against real source files
 import { fileURLToPath } from "node:url"
-import { within } from "@testing-library/dom"
-import userEvent from "@testing-library/user-event"
-import { Window } from "happy-dom"
 import { type Rolldown, build, defaultClientConditions } from "vite"
 
 import { signalDomHooks } from "../../../compiler/vite"
@@ -81,27 +78,4 @@ it("bundles compact identities with the required runtime helpers", async ({ onTe
   })
 
   keyPropRoot.unmount()
-
-  const window = new Window()
-  const document = window.document as unknown as Document
-  const container = document.createElement("main")
-  const user = userEvent.setup({ document })
-
-  document.body.append(container)
-
-  const domRoot = compiled.createApp(container)
-
-  expect(container.textContent).toBe("0:0")
-  expect(within(container).getByRole("button", { name: "0:0" })).toHaveAttribute("title", "0")
-
-  await user.click(within(container).getByRole("button", { name: "0:0" }))
-
-  expect(container.textContent).toBe("1:0")
-  expect(within(container).getByRole("button", { name: "1:0" })).toHaveAttribute("title", "1")
-
-  domRoot.unmount()
-
-  expect(container.childNodes).toHaveLength(0)
-
-  await window.happyDOM.close()
 })

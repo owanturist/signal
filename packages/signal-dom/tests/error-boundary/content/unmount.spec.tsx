@@ -4,6 +4,58 @@ import { screen } from "@testing-library/dom"
 
 import { render } from "../../helpers"
 
+it("disconnects recovered content's effects and dependencies", () => {
+  const log: Array<string> = []
+
+  const name = Signal("")
+
+  const Content = () => {
+    const value = use(name)
+
+    log.push(`render:${value}`)
+
+    if (value === "") {
+      throw new Error("name required")
+    }
+
+    useEffect(() => {
+      log.push("start")
+
+      return () => {
+        log.push("stop")
+      }
+    }, [])
+
+    return <h1>{value}</h1>
+  }
+
+  const { act, unmount } = render(
+    <ErrorBoundary fallback={<p>failed</p>}>
+      <Content />
+    </ErrorBoundary>,
+  )
+
+  expect(screen.getByText("failed")).toBeInTheDocument()
+  expect(log).toStrictEqual(["render:"])
+
+  act(() => {
+    name.write("Bob")
+  })
+
+  expect(screen.getByRole("heading", { name: "Bob" })).toBeInTheDocument()
+  expect(log).toStrictEqual(["render:", "render:Bob", "start"])
+
+  unmount()
+
+  expect(log).toStrictEqual(["render:", "render:Bob", "start", "stop"])
+
+  act(() => {
+    name.write("Carol")
+  })
+
+  expect(log).toStrictEqual(["render:", "render:Bob", "start", "stop"])
+})
+
 it("clears the fallback when failed children are removed or replaced", () => {
   const log: Array<string> = []
 

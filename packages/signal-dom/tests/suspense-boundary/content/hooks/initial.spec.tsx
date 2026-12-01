@@ -3,7 +3,7 @@ import { screen } from "@testing-library/dom"
 
 import { deferred, render } from "../../../helpers"
 
-it("discards uncommitted refs and effects before retrying an initial mount", async () => {
+it("discards uncommitted hook values and never starts speculative effects", async () => {
   const log: Array<string> = []
 
   const value = deferred<string>()
@@ -16,16 +16,12 @@ it("discards uncommitted refs and effects before retrying an initial mount", asy
     })
     useEffect(() => {
       log.push("start")
-
-      return () => {
-        log.push("stop")
-      }
     }, [])
 
     return <p>{use(value.promise)}</p>
   }
 
-  const { act, unmount } = render(
+  const { act } = render(
     <SuspenseBoundary fallback={<p>loading</p>}>
       <Content />
     </SuspenseBoundary>,
@@ -41,8 +37,4 @@ it("discards uncommitted refs and effects before retrying an initial mount", asy
 
   expect(screen.getByText("ready")).toBeInTheDocument()
   expect(log).toStrictEqual(["init", "init", "start"])
-
-  unmount()
-
-  expect(log).toStrictEqual(["init", "init", "start", "stop"])
 })

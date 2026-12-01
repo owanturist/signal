@@ -5,12 +5,10 @@ import { render } from "../helpers"
 it("keys the returned node", () => {
   const log: Array<unknown> = []
 
-  const work = () => {
-    log.push(keyed("node", () => <p />).key)
-  }
-
   const Content = () => {
-    useEffect(work, [])
+    useEffect(() => {
+      log.push(keyed("node", () => <p />).key)
+    }, [])
 
     return null
   }

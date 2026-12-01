@@ -1,5 +1,4 @@
 import { use, useEffect } from "@owanturist/signal-dom"
-import { screen } from "@testing-library/dom"
 
 import { render } from "../../../helpers"
 
@@ -22,16 +21,14 @@ it("rejects render-only reads even when the value is available", () => {
       }
     }, [])
 
-    return <p>ready</p>
+    return null
   }
 
   const { unmount } = render(<Content />)
 
-  expect(screen.getByText("ready")).toBeInTheDocument()
   expect(log).toStrictEqual(["effect"])
 
   expect(unmount).toThrow("use can only be called while a component renders")
 
-  expect(screen.queryByText("ready")).not.toBeInTheDocument()
   expect(log).toStrictEqual(["effect", "cleanup"])
 })

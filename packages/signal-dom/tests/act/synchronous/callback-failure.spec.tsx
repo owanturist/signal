@@ -11,17 +11,17 @@ it("propagates the error and allows later actions", () => {
 
   const App = () => <div>{use(count)}</div>
 
-  const fail = () => {
-    log.push("action")
-    throw failure
-  }
-
   const root = mount(<App />)
 
   expect(text(root)).toBe("0")
   expect(log).toStrictEqual([])
 
-  expect(() => act(root, fail)).toThrow(failure)
+  expect(() =>
+    act(root, () => {
+      log.push("action")
+      throw failure
+    }),
+  ).toThrow(failure)
 
   expect(text(root)).toBe("0")
   expect(log).toStrictEqual(["action"])

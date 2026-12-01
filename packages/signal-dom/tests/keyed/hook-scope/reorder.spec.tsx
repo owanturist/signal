@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event"
 
 import { render, text } from "../../helpers"
 
-it("retains surviving item state and initializes removed items afresh on return", async () => {
+it("retains item state when items reorder", async () => {
   const user = userEvent.setup()
   const items = Signal([
     { id: 1, name: "a" },
@@ -44,15 +44,6 @@ it("retains surviving item state and initializes removed items afresh on return"
   await user.click(screen.getByRole("button", { name: "a:0" }))
 
   expect(text(root)).toBe("b:1a:1")
-
-  // an item that leaves loses its state
-  act(() => {
-    items.write((current) => current.filter((item) => item.id !== 2))
-  })
-  act(() => {
-    items.write((current) => [...current, { id: 2, name: "b" }])
-  })
-  expect(text(root)).toBe("a:1b:0")
 
   unmount()
 })

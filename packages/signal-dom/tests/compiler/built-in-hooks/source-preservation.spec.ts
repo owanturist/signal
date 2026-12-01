@@ -6,6 +6,24 @@ import { transformHooks } from "../../../compiler/transform"
 
 const options = { filename: "/project/src/app.ts", root: "/project" }
 
+it.each([
+  { mode: "development", production: false },
+  { mode: "production", production: true },
+])("maps transformed code to the original source in $mode", ({ production }) => {
+  const source = [
+    'import { useRef, useEffect } from "@owanturist/signal-dom"',
+    "useRef(0)",
+    "useEffect(() => {}, [])",
+    "useValue()",
+    "useHelpers().useValue()",
+  ].join("\n")
+  const result = transformHooks(source, { ...options, production })
+
+  expect(result?.map.sources).toStrictEqual(["src/app.ts"])
+  expect(result?.map.sourcesContent).toStrictEqual([source])
+  expect(result?.map.mappings).not.toBe("")
+})
+
 it("places generated identities before spread arguments", () => {
   const source = [
     'import { useRef, useEffect } from "@owanturist/signal-dom"',

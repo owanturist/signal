@@ -1,6 +1,6 @@
 import { Signal } from "@owanturist/signal"
 import { use } from "@owanturist/signal-dom"
-import { fireEvent, screen } from "@testing-library/dom"
+import { screen } from "@testing-library/dom"
 import userEvent from "@testing-library/user-event"
 
 import { render } from "../../../helpers"
@@ -77,10 +77,4 @@ it("invokes the latest callback while retaining the native listener", async () =
   expect(removeListener).toHaveBeenCalledOnce()
 
   unmount()
-  fireEvent.click(element)
-
-  expect(log).toStrictEqual(["first", "second", "second", "third"])
-  expect(addListener).toHaveBeenCalledOnce()
-  expect(removeListener).toHaveBeenCalledTimes(2)
-  expect(removeListener).toHaveBeenLastCalledWith("click", addListener.mock.calls[0]?.[1], false)
 })

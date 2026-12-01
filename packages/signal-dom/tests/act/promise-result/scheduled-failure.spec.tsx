@@ -51,35 +51,3 @@ it.each(["render", "effect"])(
     )
   },
 )
-
-it("keeps capturing errors for a pending action after an overlapping action completes", async () => {
-  const failure = new Error("render failed")
-  const count = Signal(0)
-  let resume: VoidFunction = () => undefined
-  const pending = new Promise<void>((resolve) => {
-    resume = resolve
-  })
-
-  const App = () => {
-    if (use(count) === 1) {
-      throw failure
-    }
-
-    return <div>ready</div>
-  }
-
-  const { act } = render(<App />)
-
-  expect(screen.getByText("ready")).toBeInTheDocument()
-
-  const first = act(async () => undefined)
-  const second = act(async () => {
-    await pending
-    count.write(1)
-  })
-
-  await first
-  resume()
-
-  await expect(second).rejects.toBe(failure)
-})

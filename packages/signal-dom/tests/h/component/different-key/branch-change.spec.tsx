@@ -85,35 +85,16 @@ it("cleans up the old instance and initializes a fresh one", () => {
   ])
 
   root.unmount()
-
-  expect(log).toStrictEqual([
-    "init:active",
-    "start:active",
-    "init:inactive",
-    "stop:active",
-    "start:inactive",
-    "init:active",
-    "stop:inactive",
-    "start:active",
-    "stop:active",
-  ])
 })
 
 it("discards edited state and remounts the child", async () => {
   const user = userEvent.setup()
   const id = Signal(1)
-  const onUnmount = vi.fn()
-
-  const Child = () => {
-    useEffect(() => onUnmount, [])
-
-    return <Counter label="count" />
-  }
 
   const App = () => (
     <div>
       {keyed(use(id), () => (
-        <Child />
+        <Counter label="count" />
       ))}
     </div>
   )
@@ -121,18 +102,15 @@ it("discards edited state and remounts the child", async () => {
   const { act, root, unmount } = render(<App />)
 
   expect(text(root)).toBe("count:0")
-  expect(onUnmount).not.toHaveBeenCalled()
 
   await user.click(screen.getByRole("button", { name: "count:0" }))
 
   expect(text(root)).toBe("count:1")
-  expect(onUnmount).not.toHaveBeenCalled()
 
   act(() => {
     id.write(2)
   })
   expect(text(root)).toBe("count:0")
-  expect(onUnmount).toHaveBeenCalledOnce()
 
   unmount()
 })

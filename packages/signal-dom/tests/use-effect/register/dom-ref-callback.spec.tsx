@@ -5,14 +5,16 @@ import { render } from "../../helpers"
 it("rejects calls outside component rendering", () => {
   const log: Array<string> = []
 
-  const ref = () => {
-    log.push("ref")
-    expect(() => useEffect(() => undefined, [])).toThrow(
-      "useEffect can only be called while a component renders",
-    )
-  }
-
-  const Content = () => <p ref={ref} />
+  const Content = () => (
+    <p
+      ref={() => {
+        log.push("ref")
+        expect(() => useEffect(() => undefined, [])).toThrow(
+          "useEffect can only be called while a component renders",
+        )
+      }}
+    />
+  )
 
   const { unmount } = render(<Content />)
 

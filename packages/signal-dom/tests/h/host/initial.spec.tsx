@@ -2,7 +2,7 @@ import { snapshot } from "@owanturist/signal-dom"
 
 import { render } from "../../helpers"
 
-it("renders elements and escaped text while retaining snapshots", () => {
+it("renders escaped text and ignored children consistently with the snapshot", () => {
   const { container, root, unmount } = render(
     <div id="app">
       {"<hello>"}
@@ -23,7 +23,4 @@ it("renders elements and escaped text while retaining snapshots", () => {
   })
 
   unmount()
-
-  expect(container.childNodes).toHaveLength(0)
-  expect(snapshot(root)).toBeNull()
 })

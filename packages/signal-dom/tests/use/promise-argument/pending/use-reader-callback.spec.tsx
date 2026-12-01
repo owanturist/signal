@@ -38,12 +38,11 @@ it("rejects promise access when the reader has no render owner", () => {
   const log: Array<string> = []
 
   const promise = new Promise<string>(() => undefined)
-  const read = () =>
+  expect(() =>
     use(() => {
       log.push("reader")
       return use(promise)
-    })
-
-  expect(read).toThrow("use can only be called while a component renders")
+    }),
+  ).toThrow("use can only be called while a component renders")
   expect(log).toStrictEqual(["reader"])
 })

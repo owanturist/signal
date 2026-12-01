@@ -52,17 +52,22 @@ it("keeps reads untracked on attach and detach", ({ monitor }) => {
   const log: Array<unknown> = []
 
   const source = Signal(1)
-  const ref = () => {
-    log.push(
-      use((current) => current),
-      use(source),
-    )
-  }
 
   const Content = () => {
     log.push("render")
 
-    return <p ref={ref}>ready</p>
+    return (
+      <p
+        ref={() => {
+          log.push(
+            use((current) => current),
+            use(source),
+          )
+        }}
+      >
+        ready
+      </p>
+    )
   }
 
   const { act, unmount } = render(<Content />)

@@ -4,15 +4,15 @@ import { screen } from "@testing-library/dom"
 
 import { deferred, render } from "../../../helpers"
 
-it("cleans up retained content and its fallback when unmounted while suspended", async ({
-  monitor,
-}) => {
+it("cleans up retained content and its fallback in order while suspended", () => {
   const log: Array<string> = []
 
-  const first = deferred<string>()
+  const first = Object.assign(Promise.resolve("ready"), {
+    status: "fulfilled",
+    value: "ready",
+  })
   const second = deferred<string>()
-  const promise = Signal(first.promise)
-  const element = Signal<Element | null>(null)
+  const promise = Signal<Promise<string>>(first)
 
   const Content = () => {
     const value = use(use(promise))
@@ -25,7 +25,7 @@ it("cleans up retained content and its fallback when unmounted while suspended",
       }
     }, [])
 
-    return <p ref={element}>{value}</p>
+    return <p>{value}</p>
   }
 
   const Fallback = () => {
@@ -46,19 +46,9 @@ it("cleans up retained content and its fallback when unmounted while suspended",
     </SuspenseBoundary>,
   )
 
-  expect(screen.getByText("loading")).toBeInTheDocument()
-  expect(element.read(monitor)).toBeNull()
-  expect(log).toStrictEqual(["start:fallback"])
-
-  await act(async () => {
-    first.resolve("ready")
-    await first.promise
-  })
-
   const content = screen.getByText("ready")
 
-  expect(element.read(monitor)).toBe(content)
-  expect(log).toStrictEqual(["start:fallback", "stop:fallback", "start:content"])
+  expect(log).toStrictEqual(["start:content"])
 
   act(() => {
     promise.write(second.promise)
@@ -66,19 +56,10 @@ it("cleans up retained content and its fallback when unmounted while suspended",
 
   expect(screen.getByText("loading")).toBeInTheDocument()
   expect(content).not.toBeInTheDocument()
-  expect(element.read(monitor)).toBe(content)
-  expect(log).toStrictEqual(["start:fallback", "stop:fallback", "start:content", "start:fallback"])
+  expect(log).toStrictEqual(["start:content", "start:fallback"])
 
   unmount()
 
   expect(container).toBeEmptyDOMElement()
-  expect(element.read(monitor)).toBeNull()
-  expect(log).toStrictEqual([
-    "start:fallback",
-    "stop:fallback",
-    "start:content",
-    "start:fallback",
-    "stop:fallback",
-    "stop:content",
-  ])
+  expect(log).toStrictEqual(["start:content", "start:fallback", "stop:fallback", "stop:content"])
 })

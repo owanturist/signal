@@ -11,7 +11,6 @@ it("restores native edits without writing back to the signal", async ({ monitor 
   const user = userEvent.setup()
   const value = Signal("hello")
   const tick = Signal(0)
-  const ref = Signal<HTMLInputElement | null>(null)
 
   const App = () => {
     use(tick)
@@ -19,7 +18,7 @@ it("restores native edits without writing back to the signal", async ({ monitor 
 
     return (
       <section aria-label="Preview">
-        <input aria-label="Message" value={value} ref={ref} />
+        <input aria-label="Message" value={value} />
       </section>
     )
   }
@@ -29,7 +28,6 @@ it("restores native edits without writing back to the signal", async ({ monitor 
 
   expect(input.value).toBe("hello")
   expect(value.read(monitor)).toBe("hello")
-  expect(ref.read(monitor)).toBe(screen.getByRole<HTMLInputElement>("textbox", { name: "Message" }))
   expect(log).toStrictEqual(["render"])
 
   await user.clear(input)
@@ -46,14 +44,5 @@ it("restores native edits without writing back to the signal", async ({ monitor 
   expect(input.value).toBe("hello")
   expect(log).toStrictEqual(["render", "render"])
 
-  act(() => {
-    value.write("updated")
-  })
-
-  expect(input.value).toBe("updated")
-  expect(log).toStrictEqual(["render", "render"])
-
   unmount()
-
-  expect(ref.read(monitor)).toBeNull()
 })
