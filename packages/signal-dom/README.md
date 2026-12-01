@@ -33,6 +33,38 @@ Import built-in hooks directly from `@owanturist/signal-dom`; named aliases and 
 
 `useRef` and `useEffect` require the compiler; explicit identities are not supported. Development ids include the project-relative file and source location; production ids use a short module hash and call-site number. Compiler errors retain source locations in both modes. Vite selects the format automatically and accepts `include` and `exclude` filters; other tools can use `transformHooks` from `@owanturist/signal-dom/compiler` with `production: true` for compact ids. Optional helper calls and helper calls through `super` currently produce compiler errors.
 
+For Biome, use an override for files using signal-dom. Adjust `includes` to match your project's paths:
+
+```json
+{
+  "overrides": [
+    {
+      "includes": ["src/**/*.{ts,tsx}"],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "useHookAtTopLevel": "off",
+            "useJsxKeyInIterable": "off",
+            "useExhaustiveDependencies": {
+              "level": "error",
+              "options": {
+                "reportUnnecessaryDependencies": true,
+                "hooks": [
+                  { "name": "useEffect", "closureIndex": 0, "dependenciesIndex": 1 },
+                  { "name": "useRef", "stableResult": true }
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+`useRef` returns a stable value for its active lifetime, so effects can capture it without listing it as a dependency. Changing props and values read during render still need dependencies. Signals read through `use` inside the effect are tracked independently. The top-level and iterable-key rules are disabled because hooks can be conditional and loops use `keyed`.
+
 ## Current API
 
 ```tsx
@@ -174,8 +206,6 @@ Do not swallow `use()` suspension in `try/catch`; recover with a promise's `.cat
 The [tests](./tests) cover these contracts. DOM tests use Testing Library queries and `user-event` for interactions.
 
 ## Roadmap
-
-**Biome hook configuration.** Configure `useExhaustiveDependencies` specifically for signal-dom, with `useEffect`'s callback at index 0 and dependencies at index 1, and `useRef` marked with `stableResult: true`. Verify that effects can capture retained ref values without listing them as dependencies, while changing render values still require dependencies.
 
 **Typed DOM props.** Add element-specific attribute and property definitions accepting `Bindable<T> = T | ReadableSignal<T>` so TypeScript checks signal value types.
 

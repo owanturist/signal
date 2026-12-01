@@ -421,12 +421,22 @@
       }
     },
 
-    // signal-dom supports conditional hooks, optional keys, and native HTML attributes
+    // signal-dom supports conditional hooks, stable refs, optional keys, and native HTML attributes
     {
       "includes": ["packages/signal-dom/**/*"],
       "linter": {
         "rules": {
           "correctness": {
+            "useExhaustiveDependencies": {
+              "level": "error",
+              "options": {
+                "reportUnnecessaryDependencies": true,
+                "hooks": [
+                  { "name": "useEffect", "closureIndex": 0, "dependenciesIndex": 1 },
+                  { "name": "useRef", "stableResult": true }
+                ]
+              }
+            },
             "useHookAtTopLevel": "off",
             "useJsxKeyInIterable": "off"
           },
