@@ -46,7 +46,7 @@ function unmount(rendered: Rendered): void {
 
     if (rendered.kind === "host") {
       if (rendered.dom !== null) {
-        disposeProps(rendered.dom, rendered.node.props)
+        disposeProps(rendered.dom)
       }
 
       remove(rendered.dom)

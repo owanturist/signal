@@ -1,3 +1,4 @@
+import { Signal } from "@owanturist/signal"
 import { ErrorBoundary, SuspenseBoundary, use, useEffect } from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 
@@ -102,5 +103,36 @@ describe("enclosing-boundary", () => {
     })
 
     expect(screen.getByText("ready")).toBeInTheDocument()
+  })
+})
+
+describe("update", () => {
+  it("reveals content after reactive fallback text updates", async () => {
+    const label = Signal("first loading")
+    const pending = deferred<string>()
+
+    const Content = () => <p>{use(pending.promise)}</p>
+
+    const Fallback = () => <p>{use(label)}</p>
+
+    const { act } = render(
+      <SuspenseBoundary fallback={<Fallback />}>
+        <Content />
+      </SuspenseBoundary>,
+    )
+
+    expect(screen.getByText("first loading")).toBeInTheDocument()
+
+    act(() => label.write("second loading"))
+
+    expect(screen.getByText("second loading")).toBeInTheDocument()
+
+    await act(async () => {
+      pending.resolve("ready")
+      await pending.promise
+    })
+
+    expect(screen.getByText("ready")).toBeInTheDocument()
+    expect(screen.queryByText("second loading")).not.toBeInTheDocument()
   })
 })

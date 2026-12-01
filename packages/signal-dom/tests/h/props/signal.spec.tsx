@@ -1,8 +1,8 @@
 import { type ReadableSignal, Signal } from "@owanturist/signal"
-import { use, useEffect } from "@owanturist/signal-dom"
+import { SuspenseBoundary, use, useEffect } from "@owanturist/signal-dom"
 import { screen, within } from "@testing-library/dom"
 
-import { render } from "../../helpers"
+import { deferred, render } from "../../helpers"
 
 describe("update", () => {
   it("patches attributes and reflected properties without rendering the component", () => {
@@ -323,5 +323,54 @@ describe("commit-order-and-roots", () => {
     expect(within(second.container).getByRole("region", { name: "Preview" }).title).toBe("third")
 
     second.unmount()
+  })
+})
+
+describe("errors-and-owner", () => {
+  it("keeps hidden bindings reactive and disposes them after reveal and removal", async () => {
+    const pending = deferred<string>()
+    const promise = Signal<Promise<string>>(
+      Object.assign(Promise.resolve("ready"), { status: "fulfilled", value: "ready" }),
+    )
+    const title = Signal("first")
+    const active = Signal(true)
+
+    const Content = () => <p title={title}>{use(use(promise))}</p>
+
+    const App = () =>
+      use(active) && (
+        <SuspenseBoundary fallback={<p>loading</p>}>
+          <Content />
+        </SuspenseBoundary>
+      )
+
+    const { act } = render(<App />)
+
+    const element = screen.getByText("ready")
+
+    expect(element).toHaveAttribute("title", "first")
+
+    act(() => promise.write(pending.promise))
+
+    expect(screen.getByText("loading")).toBeInTheDocument()
+    expect(element).not.toBeInTheDocument()
+
+    act(() => title.write("hidden"))
+
+    expect(element).toHaveAttribute("title", "hidden")
+
+    await act(async () => {
+      pending.resolve("revealed")
+      await pending.promise
+    })
+
+    expect(screen.getByText("revealed")).toBe(element)
+    expect(element).toHaveAttribute("title", "hidden")
+
+    act(() => active.write(false))
+    act(() => title.write("ignored"))
+
+    expect(element).not.toBeInTheDocument()
+    expect(element).toHaveAttribute("title", "hidden")
   })
 })

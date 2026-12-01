@@ -19,6 +19,7 @@ const CAPITAL_LETTER = /[A-Z]/gu
 const MS_PREFIX = /^ms-/u
 const POINTER_CAPTURE_EVENTS = new Set(["onGotPointerCapture", "onLostPointerCapture"])
 const listeners = new WeakMap<Element, Map<string, Handler>>()
+const attachedRefs = new WeakMap<Element, unknown>()
 const errorHandlers = new WeakMap<Element, ErrorHandler>()
 const CONTENT_PROPERTIES = new Set(["innerHTML", "outerHTML", "textContent", "children"])
 const UNITLESS_STYLES = new Set([
@@ -304,7 +305,12 @@ function patchControlledProperties(
 function patchRef(element: Element, previous: unknown, next: unknown): void {
   if (!Object.is(previous, next)) {
     try {
-      writeRef(previous, null)
+      const attached = attachedRefs.get(element)
+
+      attachedRefs.delete(element)
+      writeRef(attached, null)
+      // Retain attempted attachments too: a callback may assign the element before throwing.
+      attachedRefs.set(element, next)
       writeRef(next, element)
     } catch (error) {
       if (!errorHandlers.get(element)?.(error)) {
@@ -314,7 +320,7 @@ function patchRef(element: Element, previous: unknown, next: unknown): void {
   }
 }
 
-function disposeProps(element: Element, props: Props): void {
+function disposeProps(element: Element): void {
   disposeBindings(element)
 
   for (const name of listeners.get(element)?.keys() ?? []) {
@@ -323,8 +329,12 @@ function disposeProps(element: Element, props: Props): void {
 
   listeners.delete(element)
 
+  const attached = attachedRefs.get(element)
+
+  attachedRefs.delete(element)
+
   try {
-    writeRef(props.ref, null)
+    writeRef(attached, null)
   } catch (error) {
     if (!errorHandlers.get(element)?.(error)) {
       throw error

@@ -70,6 +70,48 @@ describe("initial", () => {
 })
 
 describe("update", () => {
+  it("discovers later promises in a loop and reveals only after the final settlement", async () => {
+    const log: Array<number> = []
+
+    const first = deferred<number>()
+    const second = deferred<number>()
+    const promises = [first.promise, second.promise]
+
+    const Content = () => {
+      let sum = 0
+      for (const promise of promises) {
+        sum += use(promise)
+        log.push(sum)
+      }
+      return <p>{sum}</p>
+    }
+
+    const { act } = render(
+      <SuspenseBoundary fallback={<p>loading</p>}>
+        <Content />
+      </SuspenseBoundary>,
+    )
+
+    expect(screen.getByText("loading")).toBeInTheDocument()
+    expect(log).toStrictEqual([])
+
+    await act(async () => {
+      first.resolve(2)
+      await first.promise
+    })
+
+    expect(screen.getByText("loading")).toBeInTheDocument()
+    expect(log).toStrictEqual([2])
+
+    await act(async () => {
+      second.resolve(3)
+      await second.promise
+    })
+
+    expect(screen.getByText("5")).toBeInTheDocument()
+    expect(log).toStrictEqual([2, 2, 5])
+  })
+
   it("does not commit an earlier sibling's DOM changes when a later sibling suspends", async () => {
     const value = deferred<string>()
     const pending = deferred<string>()

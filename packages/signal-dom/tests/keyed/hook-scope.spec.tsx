@@ -192,4 +192,29 @@ describe("errors", () => {
 
     expect(() => mount(<App />)).toThrow('The identity ["counter",')
   })
+
+  it("restores the following hook's identity after a caught callback error", () => {
+    const tick = Signal(0)
+    const failure = new Error("failed")
+
+    const App = () => {
+      const current = use(tick)
+
+      expect(() =>
+        keyed(current, () => {
+          throw failure
+        }),
+      ).toThrow(failure)
+
+      return <p>{useRef(current)}</p>
+    }
+
+    const { act } = render(<App />)
+
+    expect(screen.getByText("0")).toBeInTheDocument()
+
+    act(() => tick.write(1))
+
+    expect(screen.getByText("0")).toBeInTheDocument()
+  })
 })

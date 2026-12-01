@@ -1,5 +1,5 @@
 import { Signal } from "@owanturist/signal"
-import { SuspenseBoundary, use, useEffect, useRef } from "@owanturist/signal-dom"
+import { ErrorBoundary, SuspenseBoundary, use, useEffect, useRef } from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 import userEvent from "@testing-library/user-event"
 
@@ -242,5 +242,52 @@ describe("unmount", () => {
 
     expect(container).toBeEmptyDOMElement()
     expect(log).toStrictEqual(["start:content", "start:fallback", "stop:fallback", "stop:content"])
+  })
+})
+
+describe("errors", () => {
+  it("routes a retained hidden effect failure to the enclosing error boundary", () => {
+    const log: Array<string> = []
+
+    const pending = deferred<string>()
+    const promise = Signal<Promise<string>>(
+      Object.assign(Promise.resolve("ready"), { status: "fulfilled", value: "ready" }),
+    )
+    const broken = Signal(false)
+
+    const Content = () => {
+      useEffect(() => {
+        const failed = use(broken)
+        log.push(`effect:${failed}`)
+        if (failed) {
+          throw new Error("hidden effect failed")
+        }
+        return () => {
+          log.push("cleanup")
+        }
+      }, [])
+      return <p>{use(use(promise))}</p>
+    }
+
+    const { act } = render(
+      <ErrorBoundary fallback={<p>failed</p>}>
+        <SuspenseBoundary fallback={<p>loading</p>}>
+          <Content />
+        </SuspenseBoundary>
+      </ErrorBoundary>,
+    )
+
+    expect(screen.getByText("ready")).toBeInTheDocument()
+    expect(log).toStrictEqual(["effect:false"])
+
+    act(() => promise.write(pending.promise))
+
+    expect(screen.getByText("loading")).toBeInTheDocument()
+    expect(log).toStrictEqual(["effect:false"])
+
+    act(() => broken.write(true))
+
+    expect(screen.getByText("failed")).toBeInTheDocument()
+    expect(log).toStrictEqual(["effect:false", "cleanup", "effect:true"])
   })
 })

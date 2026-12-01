@@ -188,3 +188,41 @@ describe("scheduled-failure", () => {
     },
   )
 })
+
+describe("independent-roots", () => {
+  it("captures scheduled errors only from the action's own root", async () => {
+    const failure = new Error("first root failed")
+    const broken = Signal(false)
+    const count = Signal(0)
+    const completion = deferred<void>()
+
+    const First = () => {
+      if (use(broken)) {
+        throw failure
+      }
+      return <p>first</p>
+    }
+
+    const Second = () => <p>{use(count)}</p>
+
+    const first = render(<First />)
+    const second = render(<Second />)
+
+    expect(screen.getByText("first")).toBeInTheDocument()
+    expect(screen.getByText("0")).toBeInTheDocument()
+
+    const firstAction = first.act(() => completion.promise)
+    const secondAction = second.act(() => completion.promise)
+    const rejected = expect(firstAction).rejects.toBe(failure)
+
+    broken.write(true)
+    count.write(1)
+    await Promise.resolve()
+    completion.resolve()
+
+    await rejected
+    await expect(secondAction).resolves.toBeUndefined()
+
+    expect(screen.getByText("1")).toBeInTheDocument()
+  })
+})

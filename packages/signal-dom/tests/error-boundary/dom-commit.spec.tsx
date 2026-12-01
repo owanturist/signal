@@ -81,5 +81,10 @@ describe("update", () => {
 
     expect(screen.getByText("failed")).toBeInTheDocument()
     expect(log).toStrictEqual(["start", "stop"])
+
+    act(() => broken.write(false))
+
+    expect(screen.getByText("ready")).toBeInTheDocument()
+    expect(log).toStrictEqual(["start", "stop", "start"])
   })
 })

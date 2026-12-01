@@ -237,6 +237,42 @@ describe("errors", () => {
 })
 
 describe("unmount", () => {
+  it("disposes an active error fallback and failed dependencies", () => {
+    const log: Array<string> = []
+
+    const tick = Signal(0)
+
+    const Content = () => {
+      log.push(`attempt:${use(tick)}`)
+      throw new Error("failed")
+    }
+
+    const Fallback = () => {
+      useEffect(() => {
+        log.push("fallback:start")
+        return () => {
+          log.push("fallback:stop")
+        }
+      }, [])
+      return <p>failed</p>
+    }
+
+    const { act, unmount } = render(
+      <ErrorBoundary fallback={<Fallback />}>
+        <Content />
+      </ErrorBoundary>,
+    )
+
+    expect(screen.getByText("failed")).toBeInTheDocument()
+    expect(log).toStrictEqual(["attempt:0", "fallback:start"])
+
+    unmount()
+    act(() => tick.write(1))
+
+    expect(screen.queryByText("failed")).not.toBeInTheDocument()
+    expect(log).toStrictEqual(["attempt:0", "fallback:start", "fallback:stop"])
+  })
+
   it("disconnects recovered content's effects and dependencies", () => {
     const log: Array<string> = []
 
@@ -361,5 +397,126 @@ describe("unmount", () => {
       "start:fallback",
       "stop:fallback",
     ])
+  })
+})
+
+describe("event-handler", () => {
+  it("leaves handler errors to the caller while scheduled render errors reach the boundary", () => {
+    const broken = Signal(false)
+    const failure = new Error("handler failed")
+
+    const Content = () => {
+      if (use(broken)) {
+        throw new Error("render failed")
+      }
+      return (
+        <>
+          <button
+            type="button"
+            onClick={() => {
+              throw failure
+            }}
+          >
+            action
+          </button>
+          <button type="button" onClick={() => broken.write(true)}>
+            schedule
+          </button>
+        </>
+      )
+    }
+
+    const { act } = render(
+      <ErrorBoundary fallback={<p>failed</p>}>
+        <Content />
+      </ErrorBoundary>,
+    )
+
+    expect(screen.getByRole("button", { name: "action" })).toBeInTheDocument()
+
+    expect(() => screen.getByRole("button", { name: "action" }).click()).toThrow(failure)
+
+    expect(screen.queryByText("failed")).not.toBeInTheDocument()
+
+    act(() => screen.getByRole("button", { name: "schedule" }).click())
+
+    expect(screen.getByText("failed")).toBeInTheDocument()
+  })
+})
+
+describe("timer-callback", () => {
+  it("leaves timer errors to the caller while timer-scheduled renders use the boundary", ({
+    onTestFinished,
+  }) => {
+    const broken = Signal(false)
+    const failure = new Error("timer failed")
+
+    vi.useFakeTimers()
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+
+    const Content = () => {
+      if (use(broken)) {
+        throw new Error("render failed")
+      }
+      return <p>ready</p>
+    }
+
+    const { act } = render(
+      <ErrorBoundary fallback={<p>failed</p>}>
+        <Content />
+      </ErrorBoundary>,
+    )
+
+    expect(screen.getByText("ready")).toBeInTheDocument()
+
+    setTimeout(() => {
+      throw failure
+    }, 0)
+    expect(() => vi.advanceTimersByTime(0)).toThrow(failure)
+
+    expect(screen.queryByText("failed")).not.toBeInTheDocument()
+
+    setTimeout(() => broken.write(true), 0)
+    act(() => vi.advanceTimersByTime(0))
+
+    expect(screen.getByText("failed")).toBeInTheDocument()
+  })
+})
+
+describe("promise-continuation", () => {
+  it("leaves continuation rejections to the caller while scheduled renders use the boundary", async () => {
+    const broken = Signal(false)
+    const failure = new Error("continuation failed")
+
+    const Content = () => {
+      if (use(broken)) {
+        throw new Error("render failed")
+      }
+      return <p>ready</p>
+    }
+
+    const { act } = render(
+      <ErrorBoundary fallback={<p>failed</p>}>
+        <Content />
+      </ErrorBoundary>,
+    )
+
+    expect(screen.getByText("ready")).toBeInTheDocument()
+
+    await expect(
+      Promise.resolve().then(() => {
+        throw failure
+      }),
+    ).rejects.toBe(failure)
+
+    expect(screen.queryByText("failed")).not.toBeInTheDocument()
+
+    await act(async () => {
+      await Promise.resolve().then(() => broken.write(true))
+    })
+
+    expect(screen.getByText("failed")).toBeInTheDocument()
   })
 })

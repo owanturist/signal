@@ -1,4 +1,4 @@
-import { Signal } from "@owanturist/signal"
+import { type ReadableSignal, Signal } from "@owanturist/signal"
 import { type Child, SuspenseBoundary, act, mount, use, useEffect } from "@owanturist/signal-dom"
 import { screen, within } from "@testing-library/dom"
 
@@ -30,6 +30,38 @@ describe("initial", () => {
 })
 
 describe("update", () => {
+  it("replaces a suspended nested inner signal without waiting for the obsolete promise", async () => {
+    const log: Array<string> = []
+
+    const pending = deferred<string>()
+    const inner: ReadableSignal<Child> = {
+      read() {
+        log.push("inner")
+        return <p>{use(pending.promise)}</p>
+      },
+    }
+    const outer = Signal<Child>()
+    outer.write(inner)
+
+    const { act } = render(<SuspenseBoundary fallback={<p>loading</p>}>{outer}</SuspenseBoundary>)
+
+    expect(screen.getByText("loading")).toBeInTheDocument()
+    expect(log).toStrictEqual(["inner"])
+
+    act(() => outer.write(<p>replacement</p>))
+
+    expect(screen.getByText("replacement")).toBeInTheDocument()
+    expect(log).toStrictEqual(["inner"])
+
+    await act(async () => {
+      pending.reject(new Error("obsolete"))
+      await pending.promise.catch(() => undefined)
+    })
+
+    expect(screen.getByText("replacement")).toBeInTheDocument()
+    expect(log).toStrictEqual(["inner"])
+  })
+
   it("tracks signal reads from suspended attempts so a different promise can replace them", async () => {
     const log: Array<string> = []
 
@@ -213,7 +245,10 @@ describe("update", () => {
 })
 
 describe("errors", () => {
-  it("ignores stale fulfillment while the replacement is still pending", async () => {
+  it.each([
+    { name: "fulfillment", settle: (value: Deferred<string>) => value.resolve("stale") },
+    { name: "rejection", settle: (value: Deferred<string>) => value.reject(new Error("stale")) },
+  ])("ignores stale $name while the replacement is still pending", async ({ settle }) => {
     const log: Array<string> = []
 
     const first = deferred<string>()
@@ -243,8 +278,8 @@ describe("errors", () => {
     expect(log).toStrictEqual(["render", "render"])
 
     await act(async () => {
-      first.resolve("stale")
-      await first.promise
+      settle(first)
+      await first.promise.catch(() => undefined)
     })
 
     expect(screen.getByText("loading")).toBeInTheDocument()
@@ -383,7 +418,10 @@ describe("errors", () => {
     },
   )
 
-  it("ignores stale settlement after replacing a suspended signal child", async () => {
+  it.each([
+    { name: "fulfillment", settle: (value: Deferred<string>) => value.resolve("stale") },
+    { name: "rejection", settle: (value: Deferred<string>) => value.reject(new Error("stale")) },
+  ])("ignores stale $name after replacing a suspended signal child", async ({ settle }) => {
     const value = deferred<string>()
 
     const Pending = () => <p>{use(value.promise)}</p>
@@ -401,8 +439,8 @@ describe("errors", () => {
     expect(screen.getByText("cached")).toBeInTheDocument()
 
     await act(async () => {
-      value.resolve("stale")
-      await value.promise
+      settle(value)
+      await value.promise.catch(() => undefined)
     })
 
     expect(screen.getByText("cached")).toBeInTheDocument()
@@ -411,6 +449,89 @@ describe("errors", () => {
 })
 
 describe("unmount", () => {
+  it.each([
+    { name: "fulfillment", settle: (value: Deferred<string>) => value.resolve("obsolete") },
+    { name: "rejection", settle: (value: Deferred<string>) => value.reject(new Error("obsolete")) },
+  ])(
+    "ignores $name after replacing a suspended subtree inside a retained boundary",
+    async ({ settle }) => {
+      const log: Array<string> = []
+
+      const pending = deferred<string>()
+      const active = Signal(true)
+
+      const Content = () => {
+        log.push("render")
+        return <p>{use(pending.promise)}</p>
+      }
+
+      const App = () => (
+        <SuspenseBoundary fallback={<p>loading</p>}>
+          {use(active) ? <Content /> : <p>replacement</p>}
+        </SuspenseBoundary>
+      )
+
+      const { act } = render(<App />)
+
+      expect(screen.getByText("loading")).toBeInTheDocument()
+      expect(log).toStrictEqual(["render"])
+
+      act(() => active.write(false))
+
+      expect(screen.getByText("replacement")).toBeInTheDocument()
+
+      await act(async () => {
+        settle(pending)
+        await pending.promise.catch(() => undefined)
+      })
+
+      expect(screen.getByText("replacement")).toBeInTheDocument()
+      expect(log).toStrictEqual(["render"])
+    },
+  )
+
+  it.each([
+    { name: "fulfillment", settle: (value: Deferred<string>) => value.resolve("obsolete") },
+    { name: "rejection", settle: (value: Deferred<string>) => value.reject(new Error("obsolete")) },
+  ])("ignores $name after the pending boundary is removed from a live root", async ({ settle }) => {
+    const log: Array<string> = []
+
+    const pending = deferred<string>()
+    const active = Signal(true)
+
+    const Content = () => {
+      log.push("render")
+      return <p>{use(pending.promise)}</p>
+    }
+
+    const App = () =>
+      use(active) ? (
+        <SuspenseBoundary fallback={<p>loading</p>}>
+          <Content />
+        </SuspenseBoundary>
+      ) : (
+        <p>replacement</p>
+      )
+
+    const { act } = render(<App />)
+
+    expect(screen.getByText("loading")).toBeInTheDocument()
+    expect(log).toStrictEqual(["render"])
+
+    act(() => active.write(false))
+
+    expect(screen.getByText("replacement")).toBeInTheDocument()
+    expect(log).toStrictEqual(["render"])
+
+    await act(async () => {
+      settle(pending)
+      await pending.promise.catch(() => undefined)
+    })
+
+    expect(screen.getByText("replacement")).toBeInTheDocument()
+    expect(log).toStrictEqual(["render"])
+  })
+
   it.each([
     {
       outcome: "resolves",

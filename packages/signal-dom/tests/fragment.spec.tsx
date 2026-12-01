@@ -126,6 +126,42 @@ describe("reorder", () => {
 })
 
 describe("empty-region", () => {
+  it("moves an empty keyed fragment and reveals content at its new position", () => {
+    const reversed = Signal(false)
+    const visible = Signal(false)
+
+    const App = () => {
+      const empty = keyed("empty", () => <>{use(visible) && <span>revealed</span>}</>)
+      const full = keyed("full", () => (
+        <>
+          <span>fixed</span>
+        </>
+      ))
+      return (
+        <section aria-label="Preview">
+          before{use(reversed) ? [full, empty] : [empty, full]}after
+        </section>
+      )
+    }
+
+    const { act } = render(<App />)
+
+    expect(screen.getByRole("region", { name: "Preview" })).toHaveTextContent("beforefixedafter")
+
+    const fixed = screen.getByText("fixed")
+
+    act(() => reversed.write(true))
+
+    expect(screen.getByRole("region", { name: "Preview" })).toHaveTextContent("beforefixedafter")
+
+    act(() => visible.write(true))
+
+    expect(screen.getByRole("region", { name: "Preview" })).toHaveTextContent(
+      "beforefixedrevealedafter",
+    )
+    expect(screen.getByText("fixed")).toBe(fixed)
+  })
+
   it("preserves an empty fragment's position when it becomes visible", () => {
     const active = Signal(false)
 

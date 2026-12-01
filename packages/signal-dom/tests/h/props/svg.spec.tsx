@@ -54,3 +54,27 @@ describe("update", () => {
     expect(screen.getByLabelText("Circle").getAttribute("fill")).toBe("blue")
   })
 })
+
+describe("removal", () => {
+  it.each([null, false, undefined])("removes the namespaced attribute for %s", (empty) => {
+    const href = Signal<string | null | boolean | undefined>("#shape")
+
+    const App = () => (
+      <svg>
+        <use aria-label="Reference" {...{ "xlink:href": use(href) }} />
+      </svg>
+    )
+
+    const { act } = render(<App />)
+
+    expect(
+      screen.getByLabelText("Reference").getAttributeNS("http://www.w3.org/1999/xlink", "href"),
+    ).toBe("#shape")
+
+    act(() => href.write(empty))
+
+    expect(
+      screen.getByLabelText("Reference").hasAttributeNS("http://www.w3.org/1999/xlink", "href"),
+    ).toBe(false)
+  })
+})

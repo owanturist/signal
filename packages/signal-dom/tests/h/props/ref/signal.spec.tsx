@@ -1,5 +1,5 @@
 import { Signal } from "@owanturist/signal"
-import { type Ref, use, useEffect } from "@owanturist/signal-dom"
+import { type Ref, mount, use, useEffect } from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 
 import { render } from "../../../helpers"
@@ -123,5 +123,19 @@ describe("forwarding", () => {
 
     expect(screen.queryByRole("textbox", { name: "Name" })).not.toBeInTheDocument()
     expect(ref.read(monitor)).toBeNull()
+  })
+})
+
+describe("headless", () => {
+  it("leaves the signal null without a native host", ({ monitor }) => {
+    const element = Signal<Element | null>(null)
+
+    const root = mount(<p ref={element}>ready</p>)
+
+    expect(element.read(monitor)).toBeNull()
+
+    root.unmount()
+
+    expect(element.read(monitor)).toBeNull()
   })
 })

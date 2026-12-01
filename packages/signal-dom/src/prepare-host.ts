@@ -51,7 +51,7 @@ function prepareHost(
       }
 
       if (dom !== null) {
-        disposeProps(dom, before)
+        disposeProps(dom)
         remove(dom)
       }
 

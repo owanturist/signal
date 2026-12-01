@@ -1,5 +1,5 @@
 import { type Monitor, Signal } from "@owanturist/signal"
-import { act, keyed, mount, use, useEffect, useRef } from "@owanturist/signal-dom"
+import { ErrorBoundary, act, keyed, mount, use, useEffect, useRef } from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 import userEvent from "@testing-library/user-event"
 
@@ -600,5 +600,70 @@ describe("keyed-loop", () => {
 
     expect(screen.getByRole("status")).toHaveTextContent("first:10|second:2|")
     expect(log).toStrictEqual(["first:1", "second:2", "first:10"])
+  })
+})
+
+describe("errors", () => {
+  it("restores render tracking after a caught initializer failure", () => {
+    const log: Array<unknown> = []
+
+    const source = Signal(0)
+    const failure = new Error("init failed")
+
+    const App = () => {
+      try {
+        useRef(() => {
+          throw failure
+        })
+      } catch (error) {
+        log.push(error)
+      }
+      const value = use(source)
+      log.push(value)
+      return <p>{value}</p>
+    }
+
+    const { act } = render(<App />)
+
+    expect(screen.getByText("0")).toBeInTheDocument()
+    expect(log).toStrictEqual([failure, 0])
+
+    act(() => source.write(1))
+
+    expect(screen.getByText("1")).toBeInTheDocument()
+    expect(log).toStrictEqual([failure, 0, 1])
+  })
+
+  it("recovers from an initializer failure when incoming props change", () => {
+    const log: Array<number> = []
+
+    const value = Signal(0)
+
+    const Content = ({ value }: { value: number }) => {
+      const initial = useRef(() => {
+        log.push(value)
+        if (value === 0) {
+          throw new Error("init failed")
+        }
+        return value
+      })
+      return <p>{initial}</p>
+    }
+
+    const App = () => (
+      <ErrorBoundary fallback={<p>failed</p>}>
+        <Content value={use(value)} />
+      </ErrorBoundary>
+    )
+
+    const { act } = render(<App />)
+
+    expect(screen.getByText("failed")).toBeInTheDocument()
+    expect(log).toStrictEqual([0])
+
+    act(() => value.write(1))
+
+    expect(screen.getByText("1")).toBeInTheDocument()
+    expect(log).toStrictEqual([0, 1])
   })
 })

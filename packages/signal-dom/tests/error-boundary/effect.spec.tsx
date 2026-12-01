@@ -113,3 +113,117 @@ describe("errors", () => {
     expect(log).toStrictEqual(["effect:0", "cleanup"])
   })
 })
+
+describe("update", () => {
+  it.each(["listener", "cleanup"])(
+    "recovers after a %s failure when child props change",
+    (stage) => {
+      const log: Array<string> = []
+
+      const version = Signal(0)
+
+      const Content = ({ value }: { value: number }) => {
+        useEffect(() => {
+          log.push(`start:${value}`)
+          if (stage === "listener" && value === 1) {
+            throw new Error("failed")
+          }
+          return () => {
+            log.push(`stop:${value}`)
+            if (stage === "cleanup" && value === 0) {
+              throw new Error("failed")
+            }
+          }
+        }, [value])
+        return <p>{value}</p>
+      }
+
+      const App = () => (
+        <ErrorBoundary fallback={<p>failed</p>}>
+          <Content value={use(version)} />
+        </ErrorBoundary>
+      )
+
+      const { act } = render(<App />)
+
+      expect(screen.getByText("0")).toBeInTheDocument()
+      expect(log).toStrictEqual(["start:0"])
+
+      act(() => version.write(1))
+
+      expect(screen.getByText("failed")).toBeInTheDocument()
+
+      act(() => version.write(2))
+
+      expect(screen.getByText("2")).toBeInTheDocument()
+      expect(log.at(-1)).toBe("start:2")
+    },
+  )
+})
+
+describe("unmount", () => {
+  it("captures a cleanup failure during branch removal only once", () => {
+    const log: Array<string> = []
+
+    const active = Signal(true)
+
+    const Content = () => {
+      useEffect(
+        () => () => {
+          log.push("cleanup")
+          throw new Error("failed")
+        },
+        [],
+      )
+      return <p>ready</p>
+    }
+
+    const App = () => (
+      <ErrorBoundary fallback={<p>failed</p>}>{use(active) && <Content />}</ErrorBoundary>
+    )
+
+    const { act, unmount } = render(<App />)
+
+    expect(screen.getByText("ready")).toBeInTheDocument()
+    expect(log).toStrictEqual([])
+
+    act(() => active.write(false))
+
+    expect(screen.getByText("failed")).toBeInTheDocument()
+    expect(log).toStrictEqual(["cleanup"])
+
+    unmount()
+
+    expect(log).toStrictEqual(["cleanup"])
+  })
+
+  it("propagates root-unmount cleanup failures to the caller without repeating cleanup", () => {
+    const log: Array<string> = []
+
+    const failure = new Error("cleanup failed")
+
+    const Content = () => {
+      useEffect(
+        () => () => {
+          log.push("cleanup")
+          throw failure
+        },
+        [],
+      )
+      return <p>ready</p>
+    }
+
+    const { unmount } = render(
+      <ErrorBoundary fallback={<p>failed</p>}>
+        <Content />
+      </ErrorBoundary>,
+    )
+
+    expect(screen.getByText("ready")).toBeInTheDocument()
+    expect(log).toStrictEqual([])
+
+    expect(unmount).toThrow(failure)
+    expect(unmount).not.toThrow()
+    expect(log).toStrictEqual(["cleanup"])
+  })
+})

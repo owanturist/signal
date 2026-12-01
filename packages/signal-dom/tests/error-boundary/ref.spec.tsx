@@ -41,6 +41,48 @@ describe("initial", () => {
 })
 
 describe("errors", () => {
+  it("handles a throwing old ref during replacement without repeating its detach", () => {
+    const log: Array<unknown> = []
+
+    const replaced = Signal(false)
+    const first = (element: Element | null) => {
+      log.push(["first", element])
+      if (element === null) {
+        throw new Error("detach failed")
+      }
+    }
+    const second = (element: Element | null) => {
+      log.push(["second", element])
+    }
+
+    const Content = () => <p ref={use(replaced) ? second : first}>ready</p>
+
+    const { act, unmount } = render(
+      <ErrorBoundary fallback={<p>failed</p>}>
+        <Content />
+      </ErrorBoundary>,
+    )
+
+    const element = screen.getByText("ready")
+
+    expect(log).toStrictEqual([["first", element]])
+
+    act(() => replaced.write(true))
+
+    expect(screen.getByText("failed")).toBeInTheDocument()
+    expect(log).toStrictEqual([
+      ["first", element],
+      ["first", null],
+    ])
+
+    unmount()
+
+    expect(log).toStrictEqual([
+      ["first", element],
+      ["first", null],
+    ])
+  })
+
   it.each([
     { kind: "signal", create: (write: (value: Element | null) => void) => ({ write }) },
     { kind: "callback", create: (write: (value: Element | null) => void) => write },
@@ -75,6 +117,110 @@ describe("errors", () => {
 
     expect(screen.getByText("failed")).toBeInTheDocument()
     expect(screen.queryByText("ready")).not.toBeInTheDocument()
+    expect(log).toStrictEqual([element, null])
+  })
+})
+
+describe("update", () => {
+  it("retries after a failed detach when the parent supplies changed child props", () => {
+    const version = Signal(0)
+    const ref = (element: Element | null) => {
+      if (element === null) {
+        throw new Error("detach failed")
+      }
+    }
+
+    const Content = ({ version }: { version: number }) => (
+      <p ref={version === 0 ? ref : undefined}>{version}</p>
+    )
+
+    const App = () => (
+      <ErrorBoundary fallback={<p>failed</p>}>
+        <Content version={use(version)} />
+      </ErrorBoundary>
+    )
+
+    const { act } = render(<App />)
+
+    expect(screen.getByText("0")).toBeInTheDocument()
+
+    act(() => version.write(1))
+
+    expect(screen.getByText("failed")).toBeInTheDocument()
+
+    act(() => version.write(2))
+
+    expect(screen.getByText("2")).toBeInTheDocument()
+    expect(screen.queryByText("failed")).not.toBeInTheDocument()
+  })
+
+  it("recovers from attachment failure when the parent replaces the failing ref", () => {
+    const log: Array<Element | null> = []
+
+    const broken = Signal(true)
+
+    const Content = ({ broken }: { broken: boolean }) => (
+      <p
+        ref={(element) => {
+          log.push(element)
+          if (broken && element !== null) {
+            throw new Error("ref failed")
+          }
+        }}
+      >
+        ready
+      </p>
+    )
+
+    const App = () => (
+      <ErrorBoundary fallback={<p>failed</p>}>
+        <Content broken={use(broken)} />
+      </ErrorBoundary>
+    )
+
+    const { act } = render(<App />)
+
+    expect(screen.getByText("ready")).toBeInTheDocument()
+    expect(log).toStrictEqual([expect.any(HTMLParagraphElement)])
+
+    act(() => undefined)
+
+    expect(screen.getByText("failed")).toBeInTheDocument()
+    expect(log).toStrictEqual([expect.any(HTMLParagraphElement), null])
+
+    act(() => broken.write(false))
+
+    expect(log).toStrictEqual([expect.any(HTMLParagraphElement), null, screen.getByText("ready")])
+  })
+})
+
+describe("unmount", () => {
+  it("propagates root detach failures without calling the ref twice", () => {
+    const log: Array<Element | null> = []
+
+    const failure = new Error("detach failed")
+
+    const { unmount } = render(
+      <ErrorBoundary fallback={<p>failed</p>}>
+        <p
+          ref={(element) => {
+            log.push(element)
+            if (element === null) {
+              throw failure
+            }
+          }}
+        >
+          ready
+        </p>
+      </ErrorBoundary>,
+    )
+
+    const element = screen.getByText("ready")
+
+    expect(log).toStrictEqual([element])
+
+    expect(unmount).toThrow(failure)
+    expect(unmount).not.toThrow()
     expect(log).toStrictEqual([element, null])
   })
 })

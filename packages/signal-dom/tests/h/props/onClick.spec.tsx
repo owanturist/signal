@@ -212,3 +212,39 @@ describe("tracking-owner", () => {
     unmount()
   })
 })
+
+describe("errors", () => {
+  it.each([null, false])("disconnects the native listener when replaced with %s", (empty) => {
+    const log: Array<string> = []
+
+    const enabled = Signal(true)
+
+    const App = () => (
+      <button
+        type="button"
+        onClick={
+          use(enabled)
+            ? () => {
+                log.push("click")
+              }
+            : empty
+        }
+      >
+        action
+      </button>
+    )
+
+    const { act } = render(<App />)
+
+    expect(log).toStrictEqual([])
+
+    screen.getByRole("button", { name: "action" }).click()
+
+    expect(log).toStrictEqual(["click"])
+
+    act(() => enabled.write(false))
+    screen.getByRole("button", { name: "action" }).click()
+
+    expect(log).toStrictEqual(["click"])
+  })
+})

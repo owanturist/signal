@@ -1,5 +1,5 @@
-import { Signal } from "@owanturist/signal"
-import { ErrorBoundary, SuspenseBoundary, use } from "@owanturist/signal-dom"
+import { type ReadableSignal, Signal } from "@owanturist/signal"
+import { ErrorBoundary, SuspenseBoundary, use, useEffect } from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 
 import { deferred, render } from "../helpers"
@@ -157,5 +157,64 @@ describe("enclosing-boundary", () => {
 
     expect(screen.getByRole("heading", { name: "Alice" })).toBeInTheDocument()
     expect(log).toStrictEqual(["render:", "render:Alice"])
+  })
+})
+
+describe("errors", () => {
+  it.each([
+    {
+      kind: "effect",
+      create: () => {
+        const Fallback = () => {
+          useEffect(() => {
+            throw new Error("fallback effect failed")
+          }, [])
+          return <p>inner failed</p>
+        }
+        return <Fallback />
+      },
+    },
+    {
+      kind: "ref",
+      create: () => (
+        <p
+          ref={(element) => {
+            if (element !== null) {
+              throw new Error("fallback ref failed")
+            }
+          }}
+        >
+          inner failed
+        </p>
+      ),
+    },
+    {
+      kind: "binding",
+      create: () => {
+        const title: ReadableSignal<string> = {
+          read() {
+            throw new Error("fallback binding failed")
+          },
+        }
+        return <p title={title}>inner failed</p>
+      },
+    },
+  ])("routes a fallback $kind failure to the enclosing boundary", ({ create }) => {
+    const Broken = () => {
+      throw new Error("content failed")
+    }
+
+    const { act } = render(
+      <ErrorBoundary fallback={<p>outer failed</p>}>
+        <ErrorBoundary fallback={create()}>
+          <Broken />
+        </ErrorBoundary>
+      </ErrorBoundary>,
+    )
+
+    act(() => undefined)
+
+    expect(screen.getByText("outer failed")).toBeInTheDocument()
+    expect(screen.queryByText("inner failed")).not.toBeInTheDocument()
   })
 })

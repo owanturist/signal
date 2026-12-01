@@ -1,4 +1,4 @@
-import { SuspenseBoundary, use } from "@owanturist/signal-dom"
+import { ErrorBoundary, SuspenseBoundary, use } from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 
 import { deferred, render } from "../../helpers"
@@ -46,5 +46,52 @@ describe("fulfillment", () => {
     expect(thenable).toHaveProperty("status", "fulfilled")
     expect(thenable).toHaveProperty("value", "ready")
     expect(thenable).not.toHaveProperty("reason")
+  })
+})
+
+describe("rejection", () => {
+  it.each([
+    {
+      kind: "object",
+      create: (promise: Promise<string>) => ({
+        // biome-ignore lint/suspicious/noThenProperty: intentionally exercises the PromiseLike API
+        then: promise.then.bind(promise),
+      }),
+    },
+    {
+      kind: "callable",
+      create: (promise: Promise<string>) =>
+        Object.assign(() => "called as a reader", {
+          // biome-ignore lint/suspicious/noThenProperty: a callable thenable must be read as a promise
+          then: promise.then.bind(promise),
+        }),
+    },
+  ])("publishes rejection fields for a $kind thenable", async ({ create }) => {
+    const value = deferred<string>()
+    const thenable = create(value.promise)
+    const failure = new Error("failed")
+
+    const Content = () => <p>{use(thenable)}</p>
+
+    const { act } = render(
+      <ErrorBoundary fallback={<p>failed</p>}>
+        <SuspenseBoundary fallback={<p>loading</p>}>
+          <Content />
+        </SuspenseBoundary>
+      </ErrorBoundary>,
+    )
+
+    expect(screen.getByText("loading")).toBeInTheDocument()
+    expect(thenable).toHaveProperty("status", "pending")
+
+    await act(async () => {
+      value.reject(failure)
+      await value.promise.catch(() => undefined)
+    })
+
+    expect(screen.getByText("failed")).toBeInTheDocument()
+    expect(thenable).toHaveProperty("status", "rejected")
+    expect(thenable).toHaveProperty("reason", failure)
+    expect(thenable).not.toHaveProperty("value")
   })
 })

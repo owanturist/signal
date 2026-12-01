@@ -70,3 +70,36 @@ describe("removal", () => {
     expect(screen.getByRole("region", { name: "Preview" }).style.cssText).toBe("")
   })
 })
+
+describe("input-contract", () => {
+  it("serializes raw numeric custom properties and updates SVG styles", () => {
+    const count = Signal(2)
+
+    const App = () => (
+      <>
+        <section aria-label="Preview" style={{ "--count": use(count) }} />
+        <svg
+          role="img"
+          aria-label="Shape"
+          style={{ opacity: use(count) / 10, "--count": use(count) }}
+        />
+      </>
+    )
+
+    const { act } = render(<App />)
+
+    expect(screen.getByRole("region", { name: "Preview" }).style.getPropertyValue("--count")).toBe(
+      "2",
+    )
+    expect(screen.getByRole("img", { name: "Shape" }).style.opacity).toBe("0.2")
+    expect(screen.getByRole("img", { name: "Shape" }).style.getPropertyValue("--count")).toBe("2")
+
+    act(() => count.write(3))
+
+    expect(screen.getByRole("region", { name: "Preview" }).style.getPropertyValue("--count")).toBe(
+      "3",
+    )
+    expect(screen.getByRole("img", { name: "Shape" }).style.opacity).toBe("0.3")
+    expect(screen.getByRole("img", { name: "Shape" }).style.getPropertyValue("--count")).toBe("3")
+  })
+})

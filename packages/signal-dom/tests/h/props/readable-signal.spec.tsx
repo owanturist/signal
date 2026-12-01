@@ -1,4 +1,5 @@
 import { type ReadableSignal, Signal } from "@owanturist/signal"
+import { use } from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 
 import { render } from "../../helpers"
@@ -34,5 +35,81 @@ describe("update", () => {
     expect(log).toStrictEqual(["read", "read"])
 
     unmount()
+  })
+})
+
+describe("replacement", () => {
+  it("switches dependencies inside the same readable and disconnects the previous source", () => {
+    const log: Array<string> = []
+
+    const selected = Signal(false)
+    const first = Signal("first")
+    const second = Signal("second")
+    const title: ReadableSignal<string> = {
+      read(monitor) {
+        log.push("read")
+        return (selected.read(monitor) ? second : first).read(monitor)
+      },
+    }
+
+    const { act } = render(
+      <button type="button" title={title}>
+        action
+      </button>,
+    )
+
+    expect(screen.getByRole("button", { name: "action" })).toHaveAttribute("title", "first")
+    expect(log).toStrictEqual(["read"])
+
+    act(() => selected.write(true))
+
+    expect(screen.getByRole("button", { name: "action" })).toHaveAttribute("title", "second")
+    expect(log).toStrictEqual(["read", "read"])
+
+    act(() => first.write("ignored"))
+
+    expect(log).toStrictEqual(["read", "read"])
+
+    act(() => second.write("updated"))
+
+    expect(screen.getByRole("button", { name: "action" })).toHaveAttribute("title", "updated")
+    expect(log).toStrictEqual(["read", "read", "read"])
+  })
+})
+
+describe("commit-order-and-roots", () => {
+  it("keeps the remaining consumer subscribed after one binding is removed", () => {
+    const log: Array<string> = []
+
+    const visible = Signal(true)
+    const value = Signal("first")
+    const source: ReadableSignal<string> = {
+      read(monitor) {
+        log.push("read")
+        return value.read(monitor)
+      },
+    }
+
+    const App = () => (
+      <button type="button" title={use(visible) ? source : undefined} class={source}>
+        action
+      </button>
+    )
+
+    const { act } = render(<App />)
+
+    expect(screen.getByRole("button", { name: "action" })).toHaveAttribute("title", "first")
+    expect(screen.getByRole("button", { name: "action" })).toHaveClass("first")
+    expect(log).toStrictEqual(["read", "read"])
+
+    act(() => visible.write(false))
+
+    expect(screen.getByRole("button", { name: "action" })).not.toHaveAttribute("title")
+    expect(log).toStrictEqual(["read", "read", "read"])
+
+    act(() => value.write("second"))
+
+    expect(screen.getByRole("button", { name: "action" })).toHaveClass("second")
+    expect(log).toStrictEqual(["read", "read", "read", "read"])
   })
 })

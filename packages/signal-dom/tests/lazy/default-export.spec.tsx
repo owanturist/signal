@@ -232,6 +232,63 @@ describe("errors", () => {
 })
 
 describe("roots", () => {
+  it("retains the load after all pending consumers unmount", async () => {
+    const log: Array<string> = []
+
+    const module = deferred<{ default: () => Child }>()
+
+    const Content = () => {
+      useEffect(() => {
+        log.push("start")
+        return () => {
+          log.push("stop")
+        }
+      }, [])
+      return <p>ready</p>
+    }
+
+    const LazyContent = lazy(() => {
+      log.push("load")
+      return module.promise
+    })
+
+    const first = render(
+      <SuspenseBoundary fallback={<p>first loading</p>}>
+        <LazyContent />
+      </SuspenseBoundary>,
+    )
+    const second = render(
+      <SuspenseBoundary fallback={<p>second loading</p>}>
+        <LazyContent />
+      </SuspenseBoundary>,
+    )
+
+    expect(screen.getByText("first loading")).toBeInTheDocument()
+    expect(screen.getByText("second loading")).toBeInTheDocument()
+    expect(log).toStrictEqual(["load"])
+
+    first.unmount()
+    second.unmount()
+    module.resolve({ default: Content })
+    await module.promise
+
+    expect(screen.queryByText("ready")).not.toBeInTheDocument()
+    expect(log).toStrictEqual(["load"])
+
+    const third = render(
+      <SuspenseBoundary fallback={<p>third loading</p>}>
+        <LazyContent />
+      </SuspenseBoundary>,
+    )
+
+    expect(screen.getByText("ready")).toBeInTheDocument()
+    expect(log).toStrictEqual(["load", "start"])
+
+    third.unmount()
+
+    expect(log).toStrictEqual(["load", "start", "stop"])
+  })
+
   it("shares the cached load across instances, roots, and remounts", async () => {
     const log: Array<string> = []
 

@@ -1,8 +1,17 @@
 import { Signal } from "@owanturist/signal"
-import { type Ref, h, mount, use, useEffect } from "@owanturist/signal-dom"
+import { type Ref, h, keyed, mount, use, useEffect } from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 
 import { render } from "../../../helpers"
+
+declare module "@owanturist/signal-dom/jsx-runtime" {
+  // biome-ignore lint/style/noNamespace: TypeScript augments the JSX namespace for custom intrinsic elements
+  namespace JSX {
+    interface IntrinsicElements {
+      "contract-input": { readonly label: string; readonly ref?: Ref<HTMLInputElement> }
+    }
+  }
+}
 
 describe("attach", () => {
   it("calls the ref with the connected element before effects", () => {
@@ -34,6 +43,66 @@ describe("attach", () => {
 })
 
 describe("stable-update", () => {
+  it("does not call stable refs again when keyed nodes move", () => {
+    const log: Array<unknown> = []
+
+    const reversed = Signal(false)
+    const first = (element: Element | null) => {
+      log.push(["first", element])
+    }
+    const second = (element: Element | null) => {
+      log.push(["second", element])
+    }
+
+    const App = () => (
+      <div>
+        {use(reversed)
+          ? [
+              keyed("second", () => (
+                <button type="button" ref={second}>
+                  second
+                </button>
+              )),
+              keyed("first", () => (
+                <button type="button" ref={first}>
+                  first
+                </button>
+              )),
+            ]
+          : [
+              keyed("first", () => (
+                <button type="button" ref={first}>
+                  first
+                </button>
+              )),
+              keyed("second", () => (
+                <button type="button" ref={second}>
+                  second
+                </button>
+              )),
+            ]}
+      </div>
+    )
+
+    const { act } = render(<App />)
+
+    const firstElement = screen.getByRole("button", { name: "first" })
+    const secondElement = screen.getByRole("button", { name: "second" })
+
+    expect(log).toStrictEqual([
+      ["first", firstElement],
+      ["second", secondElement],
+    ])
+
+    act(() => reversed.write(true))
+
+    expect(screen.getAllByRole("button")).toStrictEqual([secondElement, firstElement])
+    expect(log).toStrictEqual([
+      ["first", firstElement],
+      ["second", secondElement],
+    ])
+  })
+
   it("does not call an unchanged ref again when the element rerenders", () => {
     const log: Array<HTMLButtonElement | null> = []
 
@@ -235,6 +304,24 @@ describe("headless", () => {
 })
 
 describe("public-types", () => {
+  it("infers callback refs from a custom intrinsic element augmentation", () => {
+    const node = (
+      <contract-input
+        label="Name"
+        ref={(element) => {
+          expectTypeOf(element).toEqualTypeOf<HTMLInputElement | null>()
+        }}
+      />
+    )
+
+    expect(node.kind).toBe("host")
+
+    // @ts-expect-error augmented intrinsic props remain checked
+    const invalid = <contract-input label={42} />
+
+    expect(invalid.kind).toBe("host")
+  })
+
   it("infers callback ref element types for JSX and element factories", () => {
     const log: Array<Element | null> = []
 

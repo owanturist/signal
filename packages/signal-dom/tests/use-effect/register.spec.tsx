@@ -348,3 +348,84 @@ describe("unkeyed-loop", () => {
     expect(() => mount(<App />)).toThrow('","effect"] is used twice in one render.')
   })
 })
+
+describe("dependency-mode-change", () => {
+  it("switches undefined dependencies to an array and back without changing identity", () => {
+    const log: Array<string> = []
+
+    const arrayMode = Signal(false)
+    const tick = Signal(0)
+
+    const App = () => {
+      const current = use(tick)
+      const dependencies = use(arrayMode) ? [] : undefined
+      useEffect(
+        () => {
+          log.push(`start:${current}`)
+          return () => {
+            log.push(`stop:${current}`)
+          }
+        },
+        // biome-ignore lint/correctness/useExhaustiveDependencies: verifies dependency array reuse and mode changes
+        dependencies,
+      )
+      return null
+    }
+
+    const root = mount(<App />)
+
+    expect(log).toStrictEqual(["start:0"])
+
+    act(root, () => {
+      arrayMode.write(true)
+      tick.write(1)
+    })
+
+    expect(log).toStrictEqual(["start:0", "stop:0", "start:1"])
+
+    act(root, () => tick.write(2))
+
+    expect(log).toStrictEqual(["start:0", "stop:0", "start:1"])
+
+    act(root, () => arrayMode.write(false))
+
+    expect(log).toStrictEqual(["start:0", "stop:0", "start:1", "stop:1", "start:2"])
+
+    root.unmount()
+  })
+
+  it("cancels a pending mode-change rerun when a later render restores the last-run array", () => {
+    const log: Array<string> = []
+
+    const arrayMode = Signal(true)
+
+    const App = () => {
+      const current = use(arrayMode)
+      if (!current) {
+        arrayMode.write(true)
+      }
+      const dependencies = current ? [] : undefined
+      useEffect(
+        () => {
+          log.push("start")
+          return () => {
+            log.push("stop")
+          }
+        },
+        // biome-ignore lint/correctness/useExhaustiveDependencies: verifies dependency array reuse and mode changes
+        dependencies,
+      )
+      return null
+    }
+
+    const root = mount(<App />)
+
+    expect(log).toStrictEqual(["start"])
+
+    act(root, () => arrayMode.write(false))
+
+    expect(log).toStrictEqual(["start"])
+
+    root.unmount()
+  })
+})

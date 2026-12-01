@@ -104,3 +104,72 @@ describe("unmount", () => {
     expect(removeListener).toHaveBeenCalledWith("click", expect.any(Function), false)
   })
 })
+
+describe("errors", () => {
+  it("passes the native event through preventDefault and stopPropagation", () => {
+    const log: Array<Event> = []
+
+    render(
+      <fieldset
+        aria-label="Outer"
+        onClickCapture={(event: Event) => {
+          log.push(event)
+          event.preventDefault()
+          event.stopPropagation()
+        }}
+      >
+        <button
+          type="button"
+          onClick={(event: Event) => {
+            log.push(event)
+          }}
+        >
+          action
+        </button>
+      </fieldset>,
+    )
+
+    expect(log).toStrictEqual([])
+
+    const event = new MouseEvent("click", { bubbles: true, cancelable: true })
+    const dispatched = screen.getByRole("button", { name: "action" }).dispatchEvent(event)
+
+    expect(dispatched).toBe(false)
+    expect(event.defaultPrevented).toBe(true)
+    expect(log).toStrictEqual([event])
+  })
+
+  it("receives a non-bubbling event during capture without bubbling it to parents", () => {
+    const log: Array<string> = []
+
+    render(
+      // biome-ignore lint/a11y/noNoninteractiveElementInteractions lint/a11y/useKeyWithClickEvents: tests native event propagation
+      <fieldset
+        aria-label="Outer"
+        onClickCapture={() => {
+          log.push("capture")
+        }}
+        onClick={() => {
+          log.push("bubble")
+        }}
+      >
+        <button
+          type="button"
+          onClick={() => {
+            log.push("target")
+          }}
+        >
+          action
+        </button>
+      </fieldset>,
+    )
+
+    expect(log).toStrictEqual([])
+
+    screen
+      .getByRole("button", { name: "action" })
+      .dispatchEvent(new MouseEvent("click", { bubbles: false }))
+
+    expect(log).toStrictEqual(["capture", "target"])
+  })
+})

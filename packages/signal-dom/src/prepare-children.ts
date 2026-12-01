@@ -56,7 +56,7 @@ function createSlotNamer(): (type: unknown, key: Key | undefined) => string {
 
   return (type, key) => {
     if (key !== undefined) {
-      return `key:${key}`
+      return `key:${typeof key}:${key}`
     }
 
     const index = counts.get(type) ?? 0

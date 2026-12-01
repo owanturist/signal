@@ -73,3 +73,34 @@ describe("unmount", () => {
     expect(container.childNodes).toHaveLength(0)
   })
 })
+
+describe("errors", () => {
+  it("removes retained output after a failed update in a relocated fragment", () => {
+    const fragment = document.createDocumentFragment()
+    const host = document.createElement("main")
+    const broken = Signal(false)
+    const failure = new Error("render failed")
+
+    const App = () => {
+      if (use(broken)) {
+        throw failure
+      }
+      return <p>ready</p>
+    }
+
+    const root = mount(<App />, fragment)
+
+    expect(fragment.textContent).toBe("ready")
+
+    host.append(fragment)
+
+    expect(host.textContent).toBe("ready")
+
+    expect(() => act(root, () => broken.write(true))).toThrow(failure)
+
+    root.unmount()
+
+    expect(host.childNodes).toHaveLength(0)
+    expect(fragment.childNodes).toHaveLength(0)
+  })
+})

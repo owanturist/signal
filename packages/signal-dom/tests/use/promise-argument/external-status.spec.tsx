@@ -94,3 +94,37 @@ describe("external-status", () => {
     },
   )
 })
+
+describe("rejection", () => {
+  it.each(["pending", "loading"])(
+    "preserves provider-owned %s fields after rejection",
+    async (status) => {
+      const value = deferred<string>()
+      const promise = Object.assign(value.promise, { status })
+      const failure = new Error("failed")
+
+      const Content = () => <p>{use(promise)}</p>
+
+      const { act } = render(
+        <ErrorBoundary fallback={<p>failed</p>}>
+          <SuspenseBoundary fallback={<p>loading</p>}>
+            <Content />
+          </SuspenseBoundary>
+        </ErrorBoundary>,
+      )
+
+      expect(screen.getByText("loading")).toBeInTheDocument()
+      expect(promise.status).toBe(status)
+
+      await act(async () => {
+        value.reject(failure)
+        await promise.catch(() => undefined)
+      })
+
+      expect(screen.getByText("failed")).toBeInTheDocument()
+      expect(promise.status).toBe(status)
+      expect(promise).not.toHaveProperty("value")
+      expect(promise).not.toHaveProperty("reason")
+    },
+  )
+})

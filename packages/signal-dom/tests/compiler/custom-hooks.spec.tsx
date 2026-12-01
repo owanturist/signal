@@ -1,10 +1,10 @@
 import { Signal } from "@owanturist/signal"
-import { act, keyed, mount, use, useEffect, useRef } from "@owanturist/signal-dom"
+import { SuspenseBoundary, act, keyed, mount, use, useEffect, useRef } from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 import { parseSync } from "vite"
 
 import { transformHooks } from "../../compiler/transform"
-import { render, text } from "../helpers"
+import { deferred, render, text } from "../helpers"
 
 function useCounter() {
   const count = useRef(() => Signal(0))
@@ -284,6 +284,65 @@ describe("runtime-integration", () => {
 })
 
 describe("errors", () => {
+  it("restores nested method scopes after suspension and a caught rejection", async () => {
+    const log: Array<string> = []
+
+    const failure = new Error("request failed")
+    const ready = Object.assign(Promise.resolve("ready"), { status: "fulfilled", value: "ready" })
+    const pending = deferred<string>()
+    const promise = Signal<Promise<string>>(ready)
+    const tick = Signal(0)
+    const hooks = {
+      useValue() {
+        return useRef("value")
+      },
+      useResult(promise: Promise<string>) {
+        this.useValue()
+        return use(promise)
+      },
+    }
+
+    const Content = () => {
+      const current = use(tick)
+      try {
+        hooks.useResult(use(promise))
+      } catch (error) {
+        if (error !== failure) {
+          throw error
+        }
+        log.push("caught")
+      }
+      return <p>{useRef(current)}</p>
+    }
+
+    const { act } = render(
+      <SuspenseBoundary fallback={<p>loading</p>}>
+        <Content />
+      </SuspenseBoundary>,
+    )
+
+    expect(screen.getByText("0")).toBeInTheDocument()
+    expect(log).toStrictEqual([])
+
+    act(() => promise.write(pending.promise))
+
+    expect(screen.getByText("loading")).toBeInTheDocument()
+    expect(log).toStrictEqual([])
+
+    await act(async () => {
+      pending.reject(failure)
+      await pending.promise.catch(() => undefined)
+    })
+
+    expect(screen.getByText("0")).toBeInTheDocument()
+    expect(log).toStrictEqual(["caught"])
+
+    act(() => tick.write(1))
+
+    expect(screen.getByText("0")).toBeInTheDocument()
+    expect(log).toStrictEqual(["caught", "caught"])
+  })
+
   it.each(["useValue?.()", "class Child extends Parent { run() { return super.useValue() } }"])(
     "retains source locations in production compiler errors: %s",
     (source) => {

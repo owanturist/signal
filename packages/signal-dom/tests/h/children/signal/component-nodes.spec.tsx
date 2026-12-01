@@ -6,6 +6,42 @@ import userEvent from "@testing-library/user-event"
 import { render } from "../../../helpers"
 
 describe("replacement", () => {
+  it("disposes component content when the source switches to text, a fragment, and empty", () => {
+    const log: Array<string> = []
+
+    const Content = () => {
+      useEffect(() => {
+        log.push("start")
+        return () => {
+          log.push("stop")
+        }
+      }, [])
+      return <p>component</p>
+    }
+
+    const source = Signal<Child>(<Content />)
+
+    const { act, container } = render(<section aria-label="Preview">{source}</section>)
+
+    expect(screen.getByText("component")).toBeInTheDocument()
+    expect(log).toStrictEqual(["start"])
+
+    act(() => source.write("text"))
+
+    expect(container).toHaveTextContent("text")
+    expect(log).toStrictEqual(["start", "stop"])
+
+    act(() => source.write([<span>first</span>, <span>second</span>]))
+
+    expect(container).toHaveTextContent("firstsecond")
+    expect(log).toStrictEqual(["start", "stop"])
+
+    act(() => source.write(null))
+
+    expect(screen.getByRole("region", { name: "Preview" })).toBeEmptyDOMElement()
+    expect(log).toStrictEqual(["start", "stop"])
+  })
+
   it("retains keyed component lifecycles across reordering", async () => {
     const log: Array<string> = []
 

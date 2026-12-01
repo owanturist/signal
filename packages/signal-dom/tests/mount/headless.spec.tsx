@@ -190,3 +190,29 @@ describe("independent-roots", () => {
     healthy.unmount()
   })
 })
+
+describe("unmount", () => {
+  it("ignores repeated unmount and actions after disposal", () => {
+    const log: Array<string> = []
+
+    const source = Signal(0)
+
+    const App = () => {
+      log.push(`render:${use(source)}`)
+
+      return null
+    }
+
+    const root = mount(<App />)
+
+    expect(text(root)).toBe("")
+    expect(log).toStrictEqual(["render:0"])
+
+    root.unmount()
+    root.unmount()
+    act(root, () => source.write(1))
+
+    expect(text(root)).toBe("")
+    expect(log).toStrictEqual(["render:0"])
+  })
+})

@@ -1,5 +1,7 @@
 import { Signal } from "@owanturist/signal"
+import { use } from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
+import userEvent from "@testing-library/user-event"
 
 import { render } from "../../../../helpers"
 
@@ -27,5 +29,57 @@ describe("commit-order", () => {
     expect(screen.getByRole<HTMLOptionElement>("option", { name: "choice" }).value).toBe("b")
 
     unmount()
+  })
+})
+
+describe("user-edits", () => {
+  it("does not write native edits to the bound source", async ({ monitor }) => {
+    const user = userEvent.setup()
+    const value = Signal("a")
+
+    render(
+      <select aria-label="Choice" value={value}>
+        <option value="a">A</option>
+        <option value="b">B</option>
+      </select>,
+    )
+
+    expect(screen.getByRole("combobox", { name: "Choice" })).toHaveValue("a")
+    expect(value.read(monitor)).toBe("a")
+
+    await user.selectOptions(screen.getByRole("combobox", { name: "Choice" }), "b")
+
+    expect(screen.getByRole("combobox", { name: "Choice" })).toHaveValue("b")
+    expect(value.read(monitor)).toBe("a")
+  })
+})
+
+describe("host-render", () => {
+  it("restores the bound selection after a native edit", async () => {
+    const user = userEvent.setup()
+    const value = Signal("a")
+    const tick = Signal(0)
+
+    const App = () => {
+      use(tick)
+      return (
+        <select aria-label="Choice" value={value}>
+          <option value="a">A</option>
+          <option value="b">B</option>
+        </select>
+      )
+    }
+
+    const { act } = render(<App />)
+
+    expect(screen.getByRole("combobox", { name: "Choice" })).toHaveValue("a")
+
+    await user.selectOptions(screen.getByRole("combobox", { name: "Choice" }), "b")
+
+    expect(screen.getByRole("combobox", { name: "Choice" })).toHaveValue("b")
+
+    act(() => tick.write(1))
+
+    expect(screen.getByRole("combobox", { name: "Choice" })).toHaveValue("a")
   })
 })

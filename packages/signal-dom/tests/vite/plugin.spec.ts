@@ -173,3 +173,51 @@ describe("runtime-integration", () => {
     expect(container).toBeEmptyDOMElement()
   })
 })
+
+describe("source-preservation", () => {
+  it.each(["js", "mjs", "cjs", "ts", "mts", "cts", "jsx", "tsx"])(
+    "transforms .%s sources including query suffixes",
+    async (extension) => {
+      const plugin = signalDomHooks()
+      const transform = plugin.transform as (this: object, source: string, id: string) => unknown
+      const source = 'import { useRef } from "@owanturist/signal-dom"; useRef(0)'
+
+      const result = await transform.call({}, source, `/project/app.${extension}?direct`)
+
+      expect(result).toHaveProperty("code", expect.stringContaining("compiler-runtime"))
+    },
+  )
+
+  it.each([
+    { id: "/project/app.ts", options: { include: "**/app.ts" }, transformed: true },
+    { id: "/project/other.ts", options: { include: "**/app.ts" }, transformed: false },
+    { id: "/project/app.ts", options: { exclude: "**/app.ts" }, transformed: false },
+    { id: "\0virtual.ts", options: {}, transformed: false },
+    { id: "/project/node_modules/dependency.ts", options: {}, transformed: false },
+    {
+      id: fileURLToPath(new URL("../../src/hooks.ts", import.meta.url)),
+      options: {},
+      transformed: false,
+    },
+    { id: "/project/app.css", options: {}, transformed: false },
+  ])("filters $id with $options", async ({ id, options, transformed }) => {
+    const plugin = signalDomHooks(options)
+    const transform = plugin.transform as (this: object, source: string, id: string) => unknown
+    const source = 'import { useRef } from "@owanturist/signal-dom"; useRef(0)'
+
+    const result = await transform.call({}, source, id)
+
+    expect(result !== null).toBe(transformed)
+  })
+})
+
+describe("errors", () => {
+  it("reports source locations for accepted files while skipping excluded failures", () => {
+    const plugin = signalDomHooks({ exclude: "**/ignored.ts" })
+    const transform = plugin.transform as (this: object, source: string, id: string) => unknown
+    const source = "useCustom?.()"
+
+    expect(transform.call({}, source, "/project/ignored.ts")).toBeNull()
+    expect(() => transform.call({}, source, "/project/app.ts")).toThrow("app.ts:1:")
+  })
+})

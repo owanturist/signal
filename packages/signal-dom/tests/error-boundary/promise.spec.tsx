@@ -120,3 +120,53 @@ describe("update", () => {
     },
   )
 })
+
+describe("unmount", () => {
+  it("recovers and disposes one failed root without affecting another shared-promise consumer", () => {
+    const log: Array<string> = []
+
+    const failed = Object.assign(Promise.resolve("unused"), {
+      status: "rejected",
+      reason: new Error("failed"),
+    })
+    const ready = Object.assign(Promise.resolve("ready"), { status: "fulfilled", value: "ready" })
+    const source = Signal<Promise<string>>(failed)
+
+    const Content = ({ label }: { label: string }) => {
+      log.push(label)
+      return (
+        <p>
+          {label}:{use(use(source))}
+        </p>
+      )
+    }
+
+    const first = render(
+      <ErrorBoundary fallback={<p>first failed</p>}>
+        <Content label="first" />
+      </ErrorBoundary>,
+    )
+    const second = render(
+      <ErrorBoundary fallback={<p>second failed</p>}>
+        <Content label="second" />
+      </ErrorBoundary>,
+    )
+
+    expect(screen.getByText("first failed")).toBeInTheDocument()
+    expect(screen.getByText("second failed")).toBeInTheDocument()
+    expect(log).toStrictEqual(["first", "second"])
+
+    first.act(() => source.write(ready))
+
+    expect(screen.getByText("first:ready")).toBeInTheDocument()
+    expect(screen.getByText("second failed")).toBeInTheDocument()
+    expect(log).toStrictEqual(["first", "second", "first"])
+
+    second.unmount()
+    second.act(() => undefined)
+
+    expect(screen.getByText("first:ready")).toBeInTheDocument()
+    expect(screen.queryByText("second failed")).not.toBeInTheDocument()
+    expect(log).toStrictEqual(["first", "second", "first"])
+  })
+})
