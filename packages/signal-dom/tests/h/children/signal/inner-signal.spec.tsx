@@ -1,5 +1,5 @@
 import { type ReadableSignal, Signal } from "@owanturist/signal"
-import type { Child } from "@owanturist/signal-dom"
+import type { Node } from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 
 import { render } from "../../../helpers"
@@ -7,8 +7,8 @@ import { render } from "../../../helpers"
 describe("replacement", () => {
   it("allows a replacement wrapper to retain a previously rendered nested source", () => {
     const inner = Signal("first")
-    const source = Signal<Child>()
-    const wrapper = Signal<Child>()
+    const source = Signal<Node>()
+    const wrapper = Signal<Node>()
 
     source.write(inner)
     wrapper.write(inner)
@@ -31,23 +31,23 @@ describe("replacement", () => {
 
     const first = Signal("first")
     const second = Signal("second")
-    const firstChild: ReadableSignal<string> = {
+    const firstNode: ReadableSignal<string> = {
       read(monitor) {
         log.push("first")
 
         return first.read(monitor)
       },
     }
-    const secondChild: ReadableSignal<string> = {
+    const secondNode: ReadableSignal<string> = {
       read(monitor) {
         log.push("second")
 
         return second.read(monitor)
       },
     }
-    const source = Signal<Child>()
+    const source = Signal<Node>()
 
-    source.write(firstChild)
+    source.write(firstNode)
 
     const { act } = render(<output aria-label="Value">{source}</output>)
 
@@ -62,7 +62,7 @@ describe("replacement", () => {
     expect(log).toStrictEqual(["first", "first"])
 
     act(() => {
-      source.write(secondChild)
+      source.write(secondNode)
     })
 
     expect(screen.getByRole("status", { name: "Value" })).toHaveTextContent("second")
@@ -87,7 +87,7 @@ describe("replacement", () => {
 describe("initial", () => {
   it("allows sibling consumers to share the same nested source", () => {
     const inner = Signal("first")
-    const source = Signal<Child>()
+    const source = Signal<Node>()
     source.write(inner)
 
     const { act } = render(
@@ -106,8 +106,8 @@ describe("initial", () => {
   it.each(["direct", "indirect"] as const)(
     "rejects a %s cycle without overflowing the stack",
     (shape) => {
-      const first = Signal<Child>()
-      const second = Signal<Child>()
+      const first = Signal<Node>()
+      const second = Signal<Node>()
       const value = { direct: first, indirect: second }[shape]
 
       first.write(value)

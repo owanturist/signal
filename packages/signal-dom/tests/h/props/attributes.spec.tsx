@@ -1,10 +1,37 @@
 import { Signal } from "@owanturist/signal"
-import { h, use } from "@owanturist/signal-dom"
+import { type Bindable, type NativeElementAttributes, h, use } from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 
 import { render } from "../../helpers"
 
+declare module "@owanturist/signal-dom" {
+  interface IntrinsicElements {
+    "my-field": NativeElementAttributes<HTMLElement> & {
+      readonly ready?: Bindable<boolean | undefined>
+    }
+  }
+}
+
 describe("initial", () => {
+  it("preserves false and token values for enumerated HTML attributes", () => {
+    render(
+      <section
+        aria-label="Editor"
+        contentEditable={false}
+        draggable="false"
+        spellCheck={false}
+        translate="no"
+      />,
+    )
+
+    const element = screen.getByRole("region", { name: "Editor" })
+
+    expect(element).toHaveAttribute("contenteditable", "false")
+    expect(element).toHaveAttribute("draggable", "false")
+    expect(element).toHaveAttribute("spellcheck", "false")
+    expect(element).toHaveAttribute("translate", "no")
+  })
+
   it("supports for and htmlFor while keeping custom attributes on custom elements", () => {
     const { unmount } = render(
       <div>
@@ -29,7 +56,7 @@ describe("initial", () => {
 })
 
 describe("update", () => {
-  it("updates class aliases and aria/data strings on the retained element", () => {
+  it("updates className and aria/data strings on the retained element", () => {
     const active = Signal(true)
 
     const App = () => (
@@ -37,7 +64,7 @@ describe("update", () => {
         type="button"
         {...(use(active)
           ? { className: "primary", "aria-hidden": false, "data-ready": true }
-          : { class: "secondary", "aria-hidden": true, "data-ready": false })}
+          : { className: "secondary", "aria-hidden": true, "data-ready": false })}
       >
         send
       </button>
@@ -117,6 +144,14 @@ describe("input-contract", () => {
   )
 
   it.each([false, 1, "ref", {}])("rejects an invalid native ref: %s", (ref) => {
-    expect(() => render(h("div", { ref }))).toThrow("ref must be a writable signal or a callback.")
+    expect(() =>
+      render(
+        h(
+          // @ts-expect-error invalid refs exercise the guard for untyped callers
+          "div",
+          { ref },
+        ),
+      ),
+    ).toThrow("ref must be a writable signal or a callback.")
   })
 })

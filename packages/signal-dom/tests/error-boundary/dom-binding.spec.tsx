@@ -52,7 +52,7 @@ describe("update", () => {
     const ready = Promise.resolve("ready")
     Object.assign(ready, { status: "fulfilled", value: "ready" })
     const promise = Signal(ready)
-    const title = Signal<unknown>("first")
+    const title = Signal<{ toString: () => string }>("first")
 
     const Content = () => {
       useEffect(() => {
@@ -61,7 +61,14 @@ describe("update", () => {
           log.push("stop")
         }
       }, [])
-      return <p title={title}>{use(use(promise))}</p>
+      return (
+        <p
+          // @ts-expect-error The object value lets toString throw during native property application.
+          title={title}
+        >
+          {use(use(promise))}
+        </p>
+      )
     }
 
     const App = () => (
@@ -208,10 +215,14 @@ describe("update", () => {
 
   it("recovers a failed binding after corrected child props arrive", () => {
     const revision = Signal(0)
-    const title = Signal<unknown>("ready")
+    const title = Signal<{ toString: () => string }>("ready")
 
     const Content = ({ version }: { version: number }) => (
-      <button type="button" title={title}>
+      <button
+        type="button"
+        // @ts-expect-error The object value lets toString throw during native property application.
+        title={title}
+      >
         {version}
       </button>
     )
@@ -247,7 +258,7 @@ describe("update", () => {
   it("recovers from a property application failure when its bound signal changes", () => {
     const log: Array<string> = []
 
-    const title = Signal<unknown>("ready")
+    const title = Signal<{ toString: () => string }>("ready")
 
     const Content = () => {
       useEffect(() => {
@@ -259,7 +270,11 @@ describe("update", () => {
       }, [])
 
       return (
-        <button type="button" title={title}>
+        <button
+          type="button"
+          // @ts-expect-error The object value lets toString throw during native property application.
+          title={title}
+        >
           action
         </button>
       )

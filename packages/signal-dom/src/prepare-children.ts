@@ -1,6 +1,6 @@
 import type { DomScope } from "./dom"
 import type { Instance, RenderContext } from "./instance"
-import { type Child, type Key, isChildArray } from "./node"
+import { type Key, type Node, isChildArray } from "./node"
 import type { Plan, Preparation } from "./preparation"
 import { isReadableSignal } from "./readable-signal"
 import { prepare } from "./reconcile"
@@ -24,14 +24,14 @@ function describeRendered(
       return [TEXT, undefined]
     case "fragment":
       return [FRAGMENT, undefined]
-    case "host":
+    case "native":
       return [rendered.node.tag, rendered.node.key]
     case "component":
       return [rendered.instance.node.type, rendered.instance.node.key]
   }
 }
 
-function describeChild(child: Child): null | readonly [type: unknown, key: Key | undefined] {
+function describeChild(child: Node): null | readonly [type: unknown, key: Key | undefined] {
   if (child == null || typeof child === "boolean") {
     return null
   }
@@ -48,7 +48,7 @@ function describeChild(child: Child): null | readonly [type: unknown, key: Key |
     return [SignalChild, undefined]
   }
 
-  return [child.kind === "host" ? child.tag : child.type, child.key]
+  return [child.kind === "native" ? child.tag : child.type, child.key]
 }
 
 function createSlotNamer(): (type: unknown, key: Key | undefined) => string {
@@ -90,7 +90,7 @@ function prepareChildren(
   scheduler: Scheduler,
   parent: Instance | null,
   previous: ReadonlyArray<Rendered>,
-  next: ReadonlyArray<Child>,
+  next: ReadonlyArray<Node>,
   context: RenderContext,
   preparation: Preparation,
 ): (dom: DomScope | null) => Array<Rendered> {
@@ -100,7 +100,7 @@ function prepareChildren(
   const plans: Array<Plan> = []
   const pending = new Set<PromiseRecord>()
 
-  function prepareChild(child: Child): Plan {
+  function prepareChild(child: Node): Plan {
     const description = describeChild(child)
 
     if (description === null) {

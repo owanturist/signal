@@ -1,5 +1,18 @@
 import { Signal } from "@owanturist/signal"
-import { type Root, act, keyed, lazy, mount, use, useEffect, useRef } from "@owanturist/signal-dom"
+import {
+  type Container,
+  type NativeElement,
+  type Node,
+  type Root,
+  act,
+  keyed,
+  lazy,
+  mount,
+  snapshot,
+  use,
+  useEffect,
+  useRef,
+} from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 import userEvent from "@testing-library/user-event"
 
@@ -257,5 +270,27 @@ describe("standalone-call", () => {
     expect(text(nested!)).toBe("1")
     nested?.unmount()
     outer.unmount()
+  })
+})
+
+describe("public-types", () => {
+  it("accepts DOM elements and fragments as containers without accepting render descriptions", () => {
+    expectTypeOf<HTMLElement>().toExtend<Container>()
+    expectTypeOf<SVGElement>().toExtend<Container>()
+    expectTypeOf<DocumentFragment>().toExtend<Container>()
+    expectTypeOf<ShadowRoot>().toExtend<Container>()
+    expectTypeOf<Document>().not.toExtend<Container>()
+    expectTypeOf<Text>().not.toExtend<Container>()
+    expectTypeOf<NativeElement>().not.toExtend<Container>()
+    expectTypeOf(mount).parameters.toEqualTypeOf<[node: Node, container?: Container]>()
+  })
+
+  it("returns a root handle shared by disposal, actions, and snapshots", () => {
+    expectTypeOf(mount).returns.toEqualTypeOf<Root>()
+    expectTypeOf<Root["unmount"]>().toEqualTypeOf<() => void>()
+    expectTypeOf(act).parameter(0).toEqualTypeOf<Root>()
+    expectTypeOf(snapshot).parameter(0).toEqualTypeOf<Root>()
+    expectTypeOf<{ unmount: () => void }>().not.toExtend<Root>()
+    expectTypeOf<Extract<keyof Root, "flush" | "snapshot" | "act">>().toEqualTypeOf<never>()
   })
 })

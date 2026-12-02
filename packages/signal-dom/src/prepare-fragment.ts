@@ -1,6 +1,6 @@
 import { insert, placeChildren, remove } from "./dom"
 import type { Instance, RenderContext } from "./instance"
-import type { Child } from "./node"
+import type { Node } from "./node"
 import type { Plan, Preparation } from "./preparation"
 import { prepareChildren } from "./prepare-children"
 import { type Rendered, unmount } from "./rendered"
@@ -10,7 +10,7 @@ function prepareFragment(
   scheduler: Scheduler,
   parent: Instance | null,
   previous: Rendered,
-  next: ReadonlyArray<Child>,
+  next: ReadonlyArray<Node>,
   context: RenderContext,
   preparation: Preparation,
 ): Plan {

@@ -20,7 +20,7 @@ describe("update", () => {
         <button
           type="button"
           title={label}
-          class={label}
+          className={label}
           disabled={disabled}
           aria-hidden={hidden}
           data-count={count}

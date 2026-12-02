@@ -87,7 +87,7 @@ describe("update", () => {
 })
 
 describe("errors", () => {
-  it("cleans a failed mount without altering its surrounding host", () => {
+  it("cleans a failed mount without altering its surrounding container", () => {
     const owner = document.implementation.createHTMLDocument()
     const target = owner.createElement("main")
     const queries = within(target)

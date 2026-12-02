@@ -1,11 +1,11 @@
 import { ErrorBoundary, SuspenseBoundary } from "./boundaries"
 import { type DomScope, insert, placeChildren } from "./dom"
 import { Instance, type RenderContext } from "./instance"
-import { type Child, type ComponentVNode, h, isChildArray } from "./node"
+import { type ComponentElement, type Node, h, isChildArray } from "./node"
 import { type Plan, Preparation } from "./preparation"
 import { prepareBoundary } from "./prepare-boundary"
 import { prepareFragment } from "./prepare-fragment"
-import { prepareHost } from "./prepare-host"
+import { prepareNativeElement } from "./prepare-native-element"
 import { isReadableSignal } from "./readable-signal"
 import { type Rendered, unmount } from "./rendered"
 import type { Scheduler } from "./scheduler"
@@ -18,7 +18,7 @@ function prepareComponent(
   scheduler: Scheduler,
   parent: Instance | null,
   previous: Rendered,
-  next: ComponentVNode,
+  next: ComponentElement,
   context: RenderContext,
   preparation: Preparation,
 ): Plan {
@@ -66,7 +66,7 @@ function prepare(
   scheduler: Scheduler,
   parent: Instance | null,
   previous: Rendered,
-  next: Child,
+  next: Node,
   context: RenderContext,
   preparation: Preparation,
 ): Plan {
@@ -126,8 +126,8 @@ function prepare(
     )
   }
 
-  return next.kind === "host"
-    ? prepareHost(scheduler, parent, previous, next, context, preparation)
+  return next.kind === "native"
+    ? prepareNativeElement(scheduler, parent, previous, next, context, preparation)
     : prepareComponent(scheduler, parent, previous, next, context, preparation)
 }
 
@@ -138,7 +138,7 @@ function reconcile(
   scheduler: Scheduler,
   parent: Instance | null,
   previous: Rendered,
-  next: Child,
+  next: Node,
   dom: DomScope | null,
   context: RenderContext = ROOT_CONTEXT,
 ): Rendered {

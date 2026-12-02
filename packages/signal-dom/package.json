@@ -17,7 +17,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@owanturist/signal": "workspace:*"
+    "@owanturist/signal": "workspace:*",
+    "csstype": "^3.2.3"
   },
   "devDependencies": {
     "@testing-library/dom": "^10.4.2",

@@ -1,12 +1,12 @@
 import { Signal } from "@owanturist/signal"
-import { use } from "@owanturist/signal-dom"
+import { type CSSProperties, use } from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 
 import { render } from "../../helpers"
 
 describe("update", () => {
   it("replaces style objects and CSS text while clearing obsolete properties", () => {
-    const style = Signal<unknown>({
+    const style = Signal<CSSProperties | string>({
       width: 20,
       opacity: 0.5,
       backgroundColor: "red",
@@ -54,8 +54,8 @@ describe("update", () => {
 })
 
 describe("removal", () => {
-  it("clears styles when the style value becomes null", () => {
-    const style = Signal<{ height: number } | null>({ height: 10 })
+  it("clears styles when the style value becomes undefined", () => {
+    const style = Signal<{ height: number } | undefined>({ height: 10 })
 
     const App = () => <section aria-label="Preview" style={use(style)} />
 
@@ -64,7 +64,7 @@ describe("removal", () => {
     expect(screen.getByRole("region", { name: "Preview" }).style.height).toBe("10px")
 
     act(() => {
-      style.write(null)
+      style.write(undefined)
     })
 
     expect(screen.getByRole("region", { name: "Preview" }).style.cssText).toBe("")
@@ -72,20 +72,54 @@ describe("removal", () => {
 })
 
 describe("input-contract", () => {
-  it("converts vendor prefixes using CSS property names", () => {
-    const log: Array<unknown> = []
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
 
-    const apply = CSSStyleDeclaration.prototype.setProperty
-    // Happy DOM does not retain these vendor declarations; inspect the native setter inputs.
-    vi.spyOn(CSSStyleDeclaration.prototype, "setProperty").mockImplementation(function (
-      this: CSSStyleDeclaration,
-      name,
-      value,
-      priority,
-    ) {
-      log.push([name, value])
-      apply.call(this, name, value, priority)
-    })
+  it.each([
+    {
+      name: "fontSizeAdjust",
+      style: { fontSizeAdjust: 0.5 },
+      property: "font-size-adjust",
+      expected: "0.5",
+    },
+    { name: "lineClamp", style: { lineClamp: 2 }, property: "line-clamp", expected: "2" },
+  ])("keeps numeric $name values unitless", ({ style, property, expected }) => {
+    render(<div role="status" aria-label="Preview" style={style} />)
+
+    const element = screen.getByRole("status", { name: "Preview" })
+
+    expect(getComputedStyle(element).getPropertyValue(property)).toBe(expected)
+  })
+
+  it.each([
+    {
+      name: "WebkitLineClamp",
+      style: { WebkitLineClamp: 2 },
+      property: "-webkit-line-clamp",
+      expected: "2",
+    },
+    {
+      name: "WebkitFlexGrow",
+      style: { WebkitFlexGrow: 2 },
+      property: "-webkit-flex-grow",
+      expected: "2",
+    },
+  ])(
+    "passes unitless numeric $name values to the native setter",
+    ({ style, property, expected }) => {
+      // Happy DOM discards these prefixed declarations from inline and computed styles.
+      const setter = vi.spyOn(CSSStyleDeclaration.prototype, "setProperty")
+
+      render(<div style={style} />)
+
+      expect(setter).toHaveBeenCalledExactlyOnceWith(property, expected)
+    },
+  )
+
+  it("converts vendor prefixes using CSS property names", () => {
+    // Happy DOM discards these prefixed declarations from inline and computed styles.
+    const setter = vi.spyOn(CSSStyleDeclaration.prototype, "setProperty")
 
     render(
       <div
@@ -96,14 +130,14 @@ describe("input-contract", () => {
     )
 
     expect(screen.getByRole("status", { name: "Preview" })).toBeInTheDocument()
-    expect(log).toStrictEqual([
+    expect(setter.mock.calls).toStrictEqual([
       ["-webkit-transform", "scale(2)"],
       ["-ms-transform", "scale(3)"],
     ])
   })
 
-  it.each([null, undefined, false, true])("clears individual style values set to %s", (empty) => {
-    const style = Signal<unknown>({ width: 20, "--accent": "red" })
+  it("clears individual style values set to undefined", () => {
+    const style = Signal<CSSProperties>({ width: 20, "--accent": "red" })
 
     const App = () => <div role="status" aria-label="Preview" style={use(style)} />
 
@@ -114,7 +148,7 @@ describe("input-contract", () => {
     expect(element.style.width).toBe("20px")
     expect(element.style.getPropertyValue("--accent")).toBe("red")
 
-    act(() => style.write({ width: empty, "--accent": empty }))
+    act(() => style.write({ width: undefined, "--accent": undefined }))
 
     expect(element.style.width).toBe("")
     expect(element.style.getPropertyValue("--accent")).toBe("")

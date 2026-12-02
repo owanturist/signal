@@ -1,4 +1,4 @@
-import { type Props, isVNode } from "./node"
+import { type Props, isElement } from "./node"
 
 function sameProps(previous: Props, next: Props): boolean {
   const keys = Object.keys(previous)
@@ -31,11 +31,11 @@ function sameChild(previous: unknown, next: unknown): boolean {
     )
   }
 
-  if (!(isVNode(previous) && isVNode(next)) || previous.key !== next.key) {
+  if (!(isElement(previous) && isElement(next)) || previous.key !== next.key) {
     return false
   }
 
-  if (previous.kind === "host" && next.kind === "host") {
+  if (previous.kind === "native" && next.kind === "native") {
     return (
       previous.tag === next.tag &&
       sameProps(previous.props, next.props) &&

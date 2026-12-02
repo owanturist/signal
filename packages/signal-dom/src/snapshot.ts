@@ -2,13 +2,13 @@ import type { Props } from "./node"
 import type { Rendered } from "./rendered"
 import { ROOT_STATE, type Root } from "./root"
 
-interface HostSnapshot {
+interface NativeElementSnapshot {
   readonly tag: string
   readonly props: Props
   readonly children: ReadonlyArray<Snapshot>
 }
 
-type Snapshot = HostSnapshot | string | ReadonlyArray<Snapshot>
+type Snapshot = NativeElementSnapshot | string | ReadonlyArray<Snapshot>
 
 /**
  * Returns a plain copy of this root's current output, without exposing DOM nodes.
@@ -30,7 +30,7 @@ function snapshotRendered(rendered: Rendered): null | Snapshot {
       return snapshotRendered(rendered.instance.output)
     case "fragment":
       return rendered.children.flatMap((child) => snapshotRendered(child) ?? [])
-    case "host":
+    case "native":
       return {
         tag: rendered.node.tag,
         props: { ...rendered.node.props },
@@ -39,5 +39,5 @@ function snapshotRendered(rendered: Rendered): null | Snapshot {
   }
 }
 
-export type { HostSnapshot, Snapshot }
+export type { NativeElementSnapshot, Snapshot }
 export { snapshot }

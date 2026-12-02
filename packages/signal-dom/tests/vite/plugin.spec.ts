@@ -43,14 +43,22 @@ async function buildFixture(name: string): Promise<Rolldown.OutputChunk> {
 
 const OPTIONAL_HELPER = /\/src\/(?:act|snapshot)\.ts$/u
 
-describe("development", () => {
-  it("preserves readable source identities", async ({ onTestFinished }) => {
-    vi.stubEnv("NODE_ENV", "development")
-    onTestFinished(() => {
-      vi.unstubAllEnvs()
-    })
+afterEach(() => {
+  vi.unstubAllEnvs()
+})
 
-    const server = await createServer({
+describe("development", () => {
+  let server: Awaited<ReturnType<typeof createServer>> | undefined
+
+  afterEach(async () => {
+    await server?.close()
+    server = undefined
+  })
+
+  it("preserves readable source identities", async () => {
+    vi.stubEnv("NODE_ENV", "development")
+
+    server = await createServer({
       configFile: false,
       root: fileURLToPath(new URL("../../", import.meta.url)),
       logLevel: "silent",
@@ -60,7 +68,6 @@ describe("development", () => {
       plugins: [signalDomHooks()],
       server: { middlewareMode: true, watch: null, ws: false },
     })
-    onTestFinished(() => server.close())
 
     const app = await server.transformRequest("/tests/fixtures/app.tsx")
     const hooks = await server.transformRequest("/tests/fixtures/hooks.ts")
@@ -93,11 +100,8 @@ describe("development", () => {
 })
 
 describe("production", () => {
-  it("bundles compact identities with the required runtime helpers", async ({ onTestFinished }) => {
+  it("bundles compact identities with the required runtime helpers", async () => {
     vi.stubEnv("NODE_ENV", "production")
-    onTestFinished(() => {
-      vi.unstubAllEnvs()
-    })
 
     const { code, modules } = await buildFixture("app.tsx")
 
@@ -137,25 +141,26 @@ describe("production", () => {
 })
 
 describe("runtime-integration", () => {
-  it("tree-shakes optional root helpers while keeping automatic DOM updates", async ({
-    onTestFinished,
-  }) => {
+  let window: Window | undefined
+
+  afterEach(async () => {
+    await window?.happyDOM.close()
+    window = undefined
+  })
+
+  it("tree-shakes optional root helpers while keeping automatic DOM updates", async () => {
     vi.stubEnv("NODE_ENV", "production")
-    onTestFinished(() => {
-      vi.unstubAllEnvs()
-    })
 
     const { code, modules } = await buildFixture("production.ts")
     const includedHelpers = Object.entries(modules).filter(
       ([id, module]) => OPTIONAL_HELPER.test(id) && module.renderedLength > 0,
     )
     const compiled = await import(`data:text/javascript,${encodeURIComponent(code)}`)
-    const window = new Window()
+    window = new Window()
     const document = window.document as unknown as Document
     const container = document.createElement("main")
     const user = userEvent.setup({ document })
 
-    onTestFinished(() => window.happyDOM.close())
     document.body.append(container)
 
     const root = compiled.createApp(container)

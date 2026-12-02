@@ -1,5 +1,5 @@
 import { type ReadableSignal, Signal } from "@owanturist/signal"
-import { type Child, ErrorBoundary } from "@owanturist/signal-dom"
+import { ErrorBoundary, type Node } from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 
 import { render } from "../helpers"
@@ -9,7 +9,7 @@ describe("update", () => {
     const log: Array<string> = []
 
     const broken = Signal(true)
-    const inner: ReadableSignal<Child> = {
+    const inner: ReadableSignal<Node> = {
       read(monitor) {
         log.push("inner")
         if (broken.read(monitor)) {
@@ -18,7 +18,7 @@ describe("update", () => {
         return <p>old</p>
       },
     }
-    const outer = Signal<Child>()
+    const outer = Signal<Node>()
 
     outer.write(inner)
 
@@ -40,7 +40,7 @@ describe("update", () => {
 
   it("recovers from a signal child's read error when its dependency changes", () => {
     const value = Signal("ready")
-    const source: ReadableSignal<Child> = {
+    const source: ReadableSignal<Node> = {
       read(monitor) {
         const current = value.read(monitor)
 
@@ -78,7 +78,7 @@ describe("initial", () => {
     const log: Array<string> = []
 
     const state = Signal("broken")
-    const source: ReadableSignal<Child> = {
+    const source: ReadableSignal<Node> = {
       read(monitor) {
         const value = state.read(monitor)
         log.push(value)
@@ -106,7 +106,7 @@ describe("unmount", () => {
     const log: Array<number> = []
 
     const state = Signal(0)
-    const source: ReadableSignal<Child> = {
+    const source: ReadableSignal<Node> = {
       read(monitor) {
         log.push(state.read(monitor))
         throw new Error("failed")

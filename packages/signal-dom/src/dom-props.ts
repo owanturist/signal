@@ -1,3 +1,4 @@
+// biome-ignore lint/style/noExcessiveLinesPerFile: Keep native property application and its lifecycle cleanup together.
 import { CONTROLLED_PROPERTIES, disposeBindings, patchBinding } from "./dom-bindings"
 import { writeRef } from "./dom-refs"
 import { captureError } from "./error-handler"
@@ -18,11 +19,13 @@ const XLINK_NAMESPACE = "http://www.w3.org/1999/xlink"
 const EVENT_NAME = /^on(?<event>.+?)(?<capture>Capture)?$/u
 const CAPITAL_LETTER = /[A-Z]/gu
 const MS_PREFIX = /^ms-/u
+const STYLE_VENDOR_PREFIX = /^(?:Webkit|Moz|ms|O)(?<initial>[A-Z])/u
 const POINTER_CAPTURE_EVENTS = new Set(["onGotPointerCapture", "onLostPointerCapture"])
 const listeners = new WeakMap<Element, Map<string, Handler>>()
 const attachedRefs = new WeakMap<Element, unknown>()
 const errorBoundaries = new WeakMap<Element, Instance | null>()
 const CONTENT_PROPERTIES = new Set(["innerHTML", "outerHTML", "textContent", "children"])
+const ENUMERATED_ATTRIBUTES = new Set(["contenteditable", "draggable", "spellcheck", "translate"])
 const UNITLESS_STYLES = new Set([
   "animationIterationCount",
   "aspectRatio",
@@ -34,6 +37,7 @@ const UNITLESS_STYLES = new Set([
   "flex",
   "flexGrow",
   "flexShrink",
+  "fontSizeAdjust",
   "fontWeight",
   "gridArea",
   "gridColumn",
@@ -42,6 +46,7 @@ const UNITLESS_STYLES = new Set([
   "gridRow",
   "gridRowEnd",
   "gridRowStart",
+  "lineClamp",
   "lineHeight",
   "opacity",
   "order",
@@ -76,7 +81,10 @@ function attributeName(name: string): string {
 
 function setAttribute(element: Element, name: string, value: unknown): void {
   const attribute = attributeName(name)
-  const isLiteral = attribute.startsWith("aria-") || attribute.startsWith("data-")
+  const isLiteral =
+    attribute.startsWith("aria-") ||
+    attribute.startsWith("data-") ||
+    ENUMERATED_ATTRIBUTES.has(attribute.toLowerCase())
 
   if (attribute.startsWith("xlink:")) {
     if (value == null || value === false) {
@@ -159,7 +167,9 @@ function styleValue(name: string, value: unknown): string {
   return typeof value === "number" &&
     value !== 0 &&
     !name.startsWith("--") &&
-    !UNITLESS_STYLES.has(name)
+    !UNITLESS_STYLES.has(
+      name.replace(STYLE_VENDOR_PREFIX, (_prefix, initial: string) => initial.toLowerCase()),
+    )
     ? `${value}px`
     : String(value)
 }
@@ -209,6 +219,8 @@ function applyProperty(element: Element, name: string, previous: unknown, value:
     patchEvent(element, name, value)
   } else if (name === "style") {
     patchStyle(element, previous, value)
+  } else if (ENUMERATED_ATTRIBUTES.has(name.toLowerCase())) {
+    setAttribute(element, name, value)
   } else if (
     element.namespaceURI === HTML_NAMESPACE &&
     name !== "className" &&

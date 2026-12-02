@@ -1,4 +1,4 @@
-import { SuspenseBoundary, lazy } from "@owanturist/signal-dom"
+import { type Node, SuspenseBoundary, lazy } from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 
 import { render } from "../helpers"
@@ -48,18 +48,39 @@ describe("initial", () => {
 
     expectTypeOf(LazyNamed).parameter(0).toExtend<{ label: string }>()
 
-    // @ts-expect-error the module does not export this name
-    lazy(load, "Missing")
-    // @ts-expect-error the selected export must be a component
-    lazy(load, "version")
-    // @ts-expect-error a module without a default export requires an export name
-    lazy(() => import("../fixtures/lazy-named"))
+    lazy(
+      load,
+      // @ts-expect-error the module does not export this name
+      "Missing",
+    )
+    lazy(
+      load,
+      // @ts-expect-error the selected export must be a component
+      "version",
+    )
+    lazy(
+      // @ts-expect-error a module without a default export requires an export name
+      () => import("../fixtures/lazy-named"),
+    )
 
-    // @ts-expect-error selected component props retain their types
-    const _wrong = <LazyNamed label={1} />
-    // @ts-expect-error selected component props remain required
-    const _missing = <LazyNamed />
-    // @ts-expect-error default export props cannot be used for the named component
-    const _other = <LazyNamed count={1} />
+    const _wrong = (
+      <LazyNamed
+        // @ts-expect-error selected component props retain their types
+        label={1}
+      />
+    )
+    const _missing = (
+      // @ts-expect-error selected component props remain required
+      <LazyNamed />
+    )
+    const _other = (
+      <LazyNamed
+        label="named"
+        // @ts-expect-error the selected component rejects undeclared props
+        count={1}
+      />
+    )
+
+    expectTypeOf([_wrong, _missing, _other]).toExtend<Node>()
   })
 })

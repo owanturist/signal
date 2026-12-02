@@ -448,16 +448,17 @@ describe("event-handler", () => {
 })
 
 describe("timer-callback", () => {
-  it("leaves timer errors to the caller while timer-scheduled renders use the boundary", ({
-    onTestFinished,
-  }) => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it("leaves timer errors to the caller while timer-scheduled renders use the boundary", () => {
     const broken = Signal(false)
     const failure = new Error("timer failed")
-
-    vi.useFakeTimers()
-    onTestFinished(() => {
-      vi.useRealTimers()
-    })
 
     const Content = () => {
       if (use(broken)) {

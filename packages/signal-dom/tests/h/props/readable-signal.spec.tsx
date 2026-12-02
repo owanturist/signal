@@ -91,7 +91,7 @@ describe("commit-order-and-roots", () => {
     }
 
     const App = () => (
-      <button type="button" title={use(visible) ? source : undefined} class={source}>
+      <button type="button" title={use(visible) ? source : undefined} className={source}>
         action
       </button>
     )
@@ -137,7 +137,11 @@ describe("errors-and-owner", () => {
     }
 
     const { act } = render(
-      <button type="button" title={title}>
+      <button
+        type="button"
+        // @ts-expect-error The object value probes native coercion separately from the binding read.
+        title={title}
+      >
         preview
       </button>,
     )
@@ -165,7 +169,11 @@ describe("errors-and-owner", () => {
       const source = { read: () => value }
 
       render(
-        <button type="button" title={source}>
+        <button
+          type="button"
+          // @ts-expect-error Returning a signal or promise probes native coercion without recursive unwrapping.
+          title={source}
+        >
           preview
         </button>,
       )

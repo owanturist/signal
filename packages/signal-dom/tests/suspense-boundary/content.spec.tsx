@@ -1,6 +1,6 @@
 import { type ReadableSignal, Signal } from "@owanturist/signal"
 import {
-  type Child,
+  type Node,
   SuspenseBoundary,
   act,
   keyed,
@@ -42,13 +42,13 @@ describe("update", () => {
     const log: Array<string> = []
 
     const pending = deferred<string>()
-    const inner: ReadableSignal<Child> = {
+    const inner: ReadableSignal<Node> = {
       read() {
         log.push("inner")
         return <Pending />
       },
     }
-    const outer = Signal<Child>()
+    const outer = Signal<Node>()
     outer.write(inner)
 
     const Pending = () => <p>{use(pending.promise)}</p>

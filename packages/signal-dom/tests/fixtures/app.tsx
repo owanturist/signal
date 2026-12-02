@@ -7,7 +7,11 @@ const App = () => {
   const second = useCounter()
 
   return (
-    <button type="button" onClick={first.increment} title={first.count}>
+    <button
+      type="button"
+      onClick={first.increment}
+      title={{ read: (monitor) => String(first.count.read(monitor)) }}
+    >
       {use(first.count)}:{use(second.count)}
     </button>
   )

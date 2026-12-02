@@ -1,9 +1,10 @@
 import { Signal } from "@owanturist/signal"
 import {
-  type Child,
   type Component,
   ErrorBoundary,
+  type Node,
   SuspenseBoundary,
+  h,
   lazy,
   use,
   useEffect,
@@ -94,17 +95,45 @@ describe("initial", () => {
     expectTypeOf(LazyDefault).parameter(0).toExtend<{ count: number }>()
     expectTypeOf(ExplicitDefault).parameter(0).toExtend<{ count: number }>()
   })
+
+  it("preserves empty props for loaded components without parameters", () => {
+    const Content = () => <p>ready</p>
+
+    const load = () => Promise.resolve({ default: Content })
+    const LazyDefault = lazy(load)
+    const ExplicitDefault = lazy(load, "default")
+
+    expectTypeOf(LazyDefault).parameter(0).toEqualTypeOf<Record<string, never>>()
+    expectTypeOf(ExplicitDefault).parameter(0).toEqualTypeOf<Record<string, never>>()
+    expectTypeOf(h(LazyDefault)).toExtend<Node>()
+    expectTypeOf(h(ExplicitDefault)).toExtend<Node>()
+
+    h(LazyDefault, {
+      // @ts-expect-error omitted default selection does not introduce undeclared props
+      unexpected: "value",
+    })
+    h(ExplicitDefault, {
+      // @ts-expect-error explicit default selection does not introduce undeclared props
+      unexpected: "value",
+    })
+    const children = (
+      // @ts-expect-error loaded components do not gain implicit children
+      <LazyDefault>child</LazyDefault>
+    )
+
+    expectTypeOf(children).toExtend<Node>()
+  })
 })
 
 describe("update", () => {
   it("forwards props and children while preserving the loaded component's hooks", async () => {
     const log: Array<string> = []
 
-    const module = deferred<{ default: Component<{ label: string; children: Child }> }>()
+    const module = deferred<{ default: Component<{ label: string; children: Node }> }>()
     const label = Signal("first")
     const user = userEvent.setup()
 
-    const Content = ({ label, children }: { label: string; children: Child }) => {
+    const Content = ({ label, children }: { label: string; children: Node }) => {
       const count = useRef(() => {
         log.push("init")
 
@@ -235,7 +264,7 @@ describe("roots", () => {
   it("retains the load after all pending consumers unmount", async () => {
     const log: Array<string> = []
 
-    const module = deferred<{ default: () => Child }>()
+    const module = deferred<{ default: () => Node }>()
 
     const Content = () => {
       useEffect(() => {

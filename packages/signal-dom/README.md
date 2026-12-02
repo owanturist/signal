@@ -131,11 +131,56 @@ Children are passed through `props.children`. Fragments (`<>...</>`) and nested 
 
 For tests, `act(root, () => count.write(1))` runs an action and settles that root's pending renders, bindings, and effects before returning. Call it from test code outside the component render and lifecycle cycle, including outside component event handlers, timers, and promise continuations. Await `act(root, async () => { ... })` for asynchronous test actions; only work awaited by the callback is included. Awaited `user-event` interactions do not need an extra `act` wrapper. Import `snapshot(root)` to copy the current output. Both helpers are tree-shaken when unused; mounted roots expose only `unmount()`. Production updates flush automatically in a microtask.
 
-Props use DOM properties and attributes, including `class`/`className`, `for`/`htmlFor`, and `data-*`/`aria-*`. `onClick`, `onInput`, and other `on*` handlers receive native events; a `Capture` suffix enables capture. Updating a handler keeps its DOM listener attached and replaces only the callback. Controlled `value`, `checked`, and `selected` are restored on each render.
+HTML props use camelCase spellings such as `className` (written to the `class` attribute), `autoComplete`, and `srcDoc`. Their original DOM spellings are excluded from the types. Both `for`/`htmlFor` remain available, and `data-*`/`aria-*` keep their hyphens. `onClick`, `onInput`, and other `on*` handlers receive native events; a `Capture` suffix enables capture. Updating a handler keeps its DOM listener attached and replaces only the callback. Controlled `value`, `checked`, and `selected` are restored on each render.
 
 `style` accepts CSS text or an object. Numeric lengths use `px`; unitless properties and CSS custom properties retain raw numbers. SVG elements and HTML inside `foreignObject` use their respective namespaces.
 
 An element's `ref` accepts a callback or a writable signal. Callbacks receive the DOM element as their first argument before effects run, and `null` when detached or replaced. Passing a signal is shorthand for a callback that writes the received value into it. Reusing the same ref skips reassignment on re-render; changing it clears the old ref before assigning the new one. Signal reads through `use` in ref callbacks are untracked. JSX infers the element type for built-in tags. Custom components receive `ref` as an ordinary prop.
+
+### TypeScript
+
+`Node` is any renderable value accepted as element children, component output, or root content, including signals and nested arrays. `Element` is the description produced by JSX or `createElement`: either a `NativeElement` for a native tag or a `ComponentElement` for a component invocation. These descriptions are separate from browser DOM elements.
+
+`Component<Props>` describes a function returning `Node`; children must be declared explicitly. `ElementProps<typeof Button>` extracts a component's props, and `ElementProps<"button">` extracts native button props.
+
+`RefCallback<HTMLInputElement>` describes a callback receiving a native input element or `null`. `Ref<HTMLInputElement>` accepts either that callback or a writable signal. Ref type arguments describe browser DOM elements, not the library's `Element` descriptions.
+
+```tsx
+import type { Component, CSSProperties, Node } from "@owanturist/signal-dom"
+
+const style: CSSProperties = {
+  padding: 12,
+  backgroundColor: "var(--accent)",
+  "--accent": "lavender",
+}
+
+const Card: Component<{ title: string; children?: Node }> = ({ title, children }) => (
+  <section style={style}>
+    <h2>{title}</h2>
+    {children}
+  </section>
+)
+```
+
+Native props check the element's attributes and signal value types through `Bindable<T> = T | ReadableSignal<T>`. Event handlers infer native events, element-specific `currentTarget`, and `this`; `target` remains `EventTarget | null`. Optional DOM props accept `undefined`, not `null`; ref callbacks still receive `null` on detach.
+
+`CSSProperties` uses the same `csstype` definitions as React, with `--${string}` custom properties accepting strings or numbers. Bind a signal to the whole style object; individual declarations take plain CSS values. SVG attributes use native spellings, such as `viewBox` and `stroke-width`.
+
+Declare custom elements by augmenting `IntrinsicElements`; JSX, `h`, and `ElementProps` share the registration:
+
+```ts
+import type { Bindable, NativeElementAttributes } from "@owanturist/signal-dom"
+
+declare module "@owanturist/signal-dom" {
+  interface IntrinsicElements {
+    "count-display": NativeElementAttributes<HTMLElement> & {
+      readonly count: Bindable<number>
+    }
+  }
+}
+```
+
+TypeScript gives JSX expressions a shared element type, so a slot cannot enforce the original tag or props of `<Content />`. Use component slots or render callbacks to check their accepted props instead. TypeScript also skips unknown hyphenated JSX attributes, including arbitrary `data-*` values; typed props objects and `h` check those values.
 
 ### Signals first, updates stay local
 
@@ -251,8 +296,6 @@ The [tests](./tests) cover these contracts. DOM tests use Testing Library querie
 
 ## Roadmap
 
-**Typed DOM props.** Add element-specific attribute and property definitions accepting `Bindable<T> = T | ReadableSignal<T>` so TypeScript checks signal value types.
-
 **Context.** Introduce typed context providers and `use(context)` to read the closest provider's value during rendering. Complete this before adding contextual error boundary access.
 
 **Error boundary context (after context).** Expose the closest boundary's `{ error, reset }` through `use(ErrorBoundary)`, including inside fallback descendants, and introduce fallback render functions without arguments. Add explicit `reset()` alongside automatic recovery when child inputs change. Errors in a fallback must still reach an enclosing boundary.
@@ -283,7 +326,7 @@ Group coverage by distinct behavior rather than repeating it for every element. 
 
 **Nested reader suspension restoration.** Extend the existing nested `use` coverage with explicit monitor and owner restoration checks after a nested promise read suspends during render, including fallback and subsequent render work. Reuse the existing render/effect signal-reader monitor, caught-error, promise-settlement, and unchanged promise-return tests. Nested context reads belong with the context feature.
 
-**Hook registration inside hook callbacks.** Inspect every outer/inner hook pair, distinguishing initializers, listeners, and cleanup. Cover direct registration and calls through `use(reader)` where that reader is permitted, reusing existing cases. Reader callbacks preserve their caller's permissions: during render their hooks belong to the hosting component; during effects they can read signals but cannot register hooks; during cleanup, DOM ref callbacks, or JSX event handlers their signal reads are untracked and hook registration is rejected; during initialization their signal reads are untracked and hook registration is rejected. Forbidden `use` contexts reject before executing the reader: verify this at the reader's context cell without duplicating unreachable inner-hook combinations. Add each future hook on both axes and introduce columns for its distinct callback stages.
+**Hook registration inside hook callbacks.** Inspect every outer/inner hook pair, distinguishing initializers, listeners, and cleanup. Cover direct registration and calls through `use(reader)` where that reader is permitted, reusing existing cases. Reader callbacks preserve their caller's permissions: during render their hooks belong to the owning component; during effects they can read signals but cannot register hooks; during cleanup, DOM ref callbacks, or JSX event handlers their signal reads are untracked and hook registration is rejected; during initialization their signal reads are untracked and hook registration is rejected. Forbidden `use` contexts reject before executing the reader: verify this at the reader's context cell without duplicating unreachable inner-hook combinations. Add each future hook on both axes and introduce columns for its distinct callback stages.
 
 **Conditional render callback tracking.** Cover callbacks passed through props or children that are skipped and reactivated, switch signal dependencies, or are supplied as children. Reuse the existing model-level/parent-ref source, shared-callback, and forwarding tests. Verify that the same `use`-reading callback tracks an effect when called by its listener, reads untracked during initialization, cleanup, or DOM ref callbacks, and rejects ordinary outside calls.
 

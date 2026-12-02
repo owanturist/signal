@@ -1,7 +1,7 @@
 // @vitest-environment node
 
 import { Signal } from "@owanturist/signal"
-import { type Child, act, mount, snapshot, use, useRef } from "@owanturist/signal-dom"
+import { type Node, act, mount, snapshot, use, useRef } from "@owanturist/signal-dom"
 
 describe("construction", () => {
   it("preserves spread values without executing the component", () => {
@@ -26,9 +26,9 @@ describe("construction", () => {
 
 describe("children", () => {
   it("passes JSX children through the component props", () => {
-    const log: Array<Child> = []
+    const log: Array<Node> = []
 
-    const Content = ({ children }: { children?: Child }) => {
+    const Content = ({ children }: { children?: Node }) => {
       log.push(children)
 
       return children
@@ -64,10 +64,16 @@ describe("public-types", () => {
 
     expect(snapshot(root)).toStrictEqual(["1", "2"])
 
-    // @ts-expect-error component props remain checked
-    const wrong = <Numeric value="one" />
-    // @ts-expect-error required component props cannot be omitted
-    const missing = <Numeric />
+    const wrong = (
+      <Numeric
+        // @ts-expect-error component props remain checked
+        value="one"
+      />
+    )
+    const missing = (
+      // @ts-expect-error required component props cannot be omitted
+      <Numeric />
+    )
 
     expect(wrong.kind).toBe("component")
     expect(missing.kind).toBe("component")

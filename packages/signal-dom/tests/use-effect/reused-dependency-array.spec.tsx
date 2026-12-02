@@ -3,7 +3,7 @@ import { use, useEffect } from "@owanturist/signal-dom"
 
 import { render } from "../helpers"
 
-describe("host-render", () => {
+describe("component-render", () => {
   it("detects a mutation of the same dependency array", () => {
     const log: Array<number> = []
 

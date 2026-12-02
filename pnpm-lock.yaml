@@ -244,6 +244,9 @@ importers:
       '@owanturist/signal':
         specifier: workspace:*
         version: link:../signal
+      csstype:
+        specifier: ^3.2.3
+        version: 3.2.3
     devDependencies:
       '@testing-library/dom':
         specifier: ^10.4.2

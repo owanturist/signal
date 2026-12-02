@@ -1,7 +1,7 @@
-import { type HostSnapshot, mount, snapshot } from "@owanturist/signal-dom"
+import { type NativeElementSnapshot, type Snapshot, mount, snapshot } from "@owanturist/signal-dom"
 
 describe("synchronous-writes", () => {
-  it("copies host props and children while preserving nested application values", () => {
+  it("copies element props and children while preserving nested application values", () => {
     const settings = { color: "red" }
     const node = (
       <p title="original" style={settings}>
@@ -10,7 +10,7 @@ describe("synchronous-writes", () => {
     )
     const root = mount(node)
 
-    const first = snapshot(root) as HostSnapshot
+    const first = snapshot(root) as NativeElementSnapshot
 
     expect(first).toStrictEqual({
       tag: "p",
@@ -29,5 +29,26 @@ describe("synchronous-writes", () => {
       children: ["ready"],
     })
     root.unmount()
+  })
+})
+
+describe("public-types", () => {
+  it("represents text, element records, and nested readonly arrays", () => {
+    expectTypeOf<string>().toExtend<Snapshot>()
+    expectTypeOf<NativeElementSnapshot>().toExtend<Snapshot>()
+    expectTypeOf<ReadonlyArray<Snapshot>>().toExtend<Snapshot>()
+    expectTypeOf<HTMLElement>().not.toExtend<Snapshot>()
+    expectTypeOf<Extract<number | boolean | null | undefined, Snapshot>>().toEqualTypeOf<never>()
+    expectTypeOf(snapshot).returns.toEqualTypeOf<Snapshot | null>()
+  })
+
+  it("keeps element record containers readonly without exposing nested application types", () => {
+    expectTypeOf<NativeElementSnapshot>().toEqualTypeOf<{
+      readonly tag: string
+      readonly props: Readonly<Record<string, unknown>>
+      readonly children: ReadonlyArray<Snapshot>
+    }>()
+    expectTypeOf<NativeElementSnapshot["props"]["title"]>().toEqualTypeOf<unknown>()
+    expectTypeOf<NativeElementSnapshot["children"]>().not.toExtend<Array<Snapshot>>()
   })
 })

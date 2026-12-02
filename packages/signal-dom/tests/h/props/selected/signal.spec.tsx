@@ -65,8 +65,8 @@ describe("user-edits", () => {
   })
 })
 
-describe("host-render", () => {
-  it("restores selected flags from their sources on an unrelated host render", async () => {
+describe("component-render", () => {
+  it("restores selected flags from their sources on an unrelated component render", async () => {
     const user = userEvent.setup()
     const tick = Signal(0)
     const first = Signal(true)

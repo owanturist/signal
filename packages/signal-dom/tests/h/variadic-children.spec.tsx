@@ -1,6 +1,6 @@
-// @vitest-environment node
+import { type Node, h, mount, snapshot } from "@owanturist/signal-dom"
 
-import { type Child, h, mount, snapshot } from "@owanturist/signal-dom"
+// @vitest-environment node
 
 describe("construction", () => {
   it.each([
@@ -14,10 +14,10 @@ describe("construction", () => {
     root.unmount()
   })
 
-  it("passes separate children to hosts and components in order", () => {
-    const log: Array<Child> = []
+  it("passes separate children to elements and components in order", () => {
+    const log: Array<Node> = []
 
-    const Content = ({ children }: { children?: Child }) => {
+    const Content = ({ children }: { children?: Node }) => {
       log.push(children)
 
       return children
@@ -39,10 +39,10 @@ describe("construction", () => {
 })
 
 describe("children", () => {
-  it("lets explicit undefined replace props.children for hosts and components", () => {
-    const log: Array<Child> = []
+  it("lets explicit undefined replace props.children for elements and components", () => {
+    const log: Array<Node> = []
 
-    const Content = ({ children }: { children?: Child }) => {
+    const Content = ({ children }: { children?: Node }) => {
       log.push(children)
 
       return children
@@ -62,9 +62,9 @@ describe("children", () => {
 
 describe("public-types", () => {
   it("infers component props and native refs while checking separate children", () => {
-    const Content = ({ count, children }: { count: number; children?: Child }) => [count, children]
+    const Content = ({ count, children }: { count: number; children?: Node }) => [count, children]
 
-    const host = h(
+    const element = h(
       "input",
       {
         ref(element) {
@@ -76,16 +76,40 @@ describe("public-types", () => {
     )
     const component = h(Content, { count: 1 }, "second", h("span"))
 
-    expectTypeOf(host.kind).toEqualTypeOf<"host">()
+    expectTypeOf(element.kind).toEqualTypeOf<"native">()
     expectTypeOf(component.kind).toEqualTypeOf<"component">()
 
-    // @ts-expect-error component props retain their declared value types
-    h(Content, { count: "one" }, "child")
-    // @ts-expect-error required component props cannot be omitted
-    h(Content, {}, "child")
-    // @ts-expect-error separate children must be renderable values
-    h("div", null, { invalid: true })
-    // @ts-expect-error component children must also be renderable values
-    h(Content, { count: 1 }, { invalid: true })
+    h(
+      Content,
+      {
+        // @ts-expect-error component props retain their declared value types
+        count: "one",
+      },
+      "child",
+    )
+    h(
+      Content,
+      // @ts-expect-error required component props cannot be omitted
+      {},
+      "child",
+    )
+    h(
+      // @ts-expect-error separate children must be renderable values
+      "div",
+      null,
+      {
+        invalid: true,
+      },
+    )
+    h(
+      Content,
+      {
+        count: 1,
+      },
+      {
+        // @ts-expect-error component children must also be renderable values
+        invalid: true,
+      },
+    )
   })
 })

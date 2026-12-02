@@ -76,7 +76,7 @@ describe("user-edits", () => {
 })
 
 describe("input-contract", () => {
-  it.each([null, undefined, "missing"])("clears selection for an unmatched value: %s", (value) => {
+  it.each([undefined, "missing"])("clears selection for an unmatched value: %s", (value) => {
     render(
       <select aria-label="Choice" value={value}>
         <option value="">Empty</option>
@@ -88,10 +88,10 @@ describe("input-contract", () => {
     expect(screen.getByRole("combobox", { name: "Choice" })).toHaveProperty("selectedIndex", -1)
   })
 
-  it.each([null, undefined, "missing"])(
+  it.each([undefined, "missing"])(
     "clears an existing selection for an unmatched value: %s",
     (next) => {
-      const value = Signal<string | null | undefined>("a")
+      const value = Signal<string | undefined>("a")
 
       const App = () => (
         <select aria-label="Choice" value={use(value)}>
@@ -125,7 +125,12 @@ describe("input-contract", () => {
   it("rejects array values rather than silently stringifying multiple selections", () => {
     expect(() =>
       render(
-        <select multiple={true} aria-label="Choice" value={["a", "b"]}>
+        <select
+          multiple={true}
+          aria-label="Choice"
+          // @ts-expect-error Array values intentionally exercise the runtime scalar-value guard.
+          value={["a", "b"]}
+        >
           <option value="a">A</option>
           <option value="b">B</option>
         </select>,

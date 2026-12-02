@@ -1,6 +1,6 @@
 import type { Container } from "./dom"
 import { assertOutsideRender } from "./execution"
-import type { Child } from "./node"
+import type { Node } from "./node"
 import { reconcile } from "./reconcile"
 import { unmount } from "./rendered"
 import { ROOT_STATE, type Root } from "./root"
@@ -11,10 +11,10 @@ const roots = new WeakMap<Container, Root>()
 /**
  * Renders `node` and keeps it up to date until `unmount` is called.
  * A container's existing children are replaced. Omit it to render snapshots only.
- * Elements, shadow roots, and document fragments can each host an independent root.
+ * Elements, shadow roots, and document fragments can each contain an independent root.
  * Root lifecycle operations cannot run during component or binding evaluation.
  */
-function mount(node: Child, container?: Container): Root {
+function mount(node: Node, container?: Container): Root {
   assertOutsideRender("mount")
 
   const scheduler = new Scheduler()

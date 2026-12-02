@@ -1,11 +1,11 @@
 import { remove } from "./dom"
 import { disposeProps } from "./dom-props"
 import type { Instance } from "./instance"
-import type { HostVNode } from "./node"
+import type { NativeElement } from "./node"
 
-interface RenderedHost {
-  readonly kind: "host"
-  readonly node: HostVNode
+interface RenderedNativeElement {
+  readonly kind: "native"
+  readonly node: NativeElement
   readonly children: ReadonlyArray<Rendered>
   readonly dom: Element | null
 }
@@ -28,9 +28,9 @@ interface RenderedFragment {
 }
 
 /**
- * What a node turned into: text, a host node with rendered children, or a component instance.
+ * What a node turned into: text, a native element with rendered children, or a component instance.
  */
-type Rendered = null | RenderedComponent | RenderedFragment | RenderedHost | RenderedText
+type Rendered = null | RenderedComponent | RenderedFragment | RenderedNativeElement | RenderedText
 
 function unmount(rendered: Rendered): void {
   if (rendered === null) {
@@ -39,12 +39,12 @@ function unmount(rendered: Rendered): void {
 
   if (rendered.kind === "component") {
     rendered.instance.unmount()
-  } else if (rendered.kind === "host" || rendered.kind === "fragment") {
+  } else if (rendered.kind === "native" || rendered.kind === "fragment") {
     for (const child of rendered.children) {
       unmount(child)
     }
 
-    if (rendered.kind === "host") {
+    if (rendered.kind === "native") {
       if (rendered.dom !== null) {
         disposeProps(rendered.dom)
       }
@@ -58,5 +58,5 @@ function unmount(rendered: Rendered): void {
   }
 }
 
-export type { Rendered, RenderedComponent, RenderedFragment, RenderedHost, RenderedText }
+export type { Rendered, RenderedComponent, RenderedFragment, RenderedNativeElement, RenderedText }
 export { unmount }

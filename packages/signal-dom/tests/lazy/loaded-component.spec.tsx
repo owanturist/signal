@@ -5,7 +5,7 @@ import { screen } from "@testing-library/dom"
 import { deferred, render } from "../helpers"
 
 describe("roots", () => {
-  it("forwards a ref prop to the loaded component's host element", async () => {
+  it("forwards a ref prop to the loaded component's native element", async () => {
     const log: Array<HTMLInputElement | null> = []
 
     const Content = ({ ref }: { ref: Ref<HTMLInputElement> }) => (

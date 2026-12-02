@@ -170,7 +170,7 @@ describe("errors", () => {
   })
 })
 
-describe("host-render", () => {
+describe("component-render", () => {
   it("ignores writes to explicitly untracked reads", () => {
     const log: Array<number> = []
 

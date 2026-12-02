@@ -1,4 +1,4 @@
-import { type Child, h, mount, snapshot, useRef } from "@owanturist/signal-dom"
+import { type Node, h, mount, snapshot, useRef } from "@owanturist/signal-dom"
 
 import { text } from "../helpers"
 
@@ -63,7 +63,7 @@ describe("public-types", () => {
       </span>
     )
 
-    const Card = ({ title, children }: { title: string; children: ReadonlyArray<Child> }) => (
+    const Card = ({ title, children }: { title: string; children: ReadonlyArray<Node> }) => (
       <div>
         <span>{title}</span>
         {children}
@@ -83,7 +83,110 @@ describe("public-types", () => {
     expectTypeOf(Empty).parameters.toEqualTypeOf<[]>()
     expectTypeOf(Sum).parameters.toEqualTypeOf<[{ left: number; right: number; label?: string }]>()
     expectTypeOf(Card).parameters.toEqualTypeOf<
-      [{ title: string; children: ReadonlyArray<Child> }]
+      [{ title: string; children: ReadonlyArray<Node> }]
     >()
+  })
+
+  it("infers generic component props without losing their relationships", () => {
+    const Content = <TValue,>({
+      value,
+      render,
+    }: {
+      value: TValue
+      render: (value: TValue) => Node
+    }) => render(value)
+
+    expectTypeOf(h(Content, { value: 1, render: (value: number) => value })).toExtend<Node>()
+
+    h(
+      // @ts-expect-error the renderer must accept the supplied value type
+      Content,
+      {
+        value: 1,
+        render: (value: string) => value,
+      },
+    )
+    h(Content, {
+      value: 1,
+      render: (value: number) => value,
+      // @ts-expect-error generic inference does not introduce undeclared props
+      unexpected: true,
+    })
+    h(Content, {
+      value: 1,
+      render: (value: number) => value,
+      // @ts-expect-error generic inference does not introduce implicit children
+      children: "extra",
+    })
+  })
+
+  it("preserves literal values for constrained generic component props", () => {
+    const Content = <TValue extends string>({
+      value,
+      render,
+    }: {
+      value: TValue
+      render: (value: TValue) => Node
+    }) => render(value)
+
+    expectTypeOf(h(Content, { value: "ready", render: (value: "ready") => value })).toExtend<Node>()
+
+    h(
+      // @ts-expect-error the renderer must accept the supplied literal value
+      Content,
+      {
+        value: "ready",
+        render: (value: "other") => value,
+      },
+    )
+  })
+
+  it("preserves discriminated props when children are supplied separately", () => {
+    const Content = (
+      props:
+        | { kind: "text"; label: string; children: string }
+        | { kind: "count"; value: number; children: number },
+    ) => props.children
+
+    expectTypeOf(h(Content, { kind: "text", label: "ready" }, "child")).toExtend<Node>()
+    expectTypeOf(h(Content, { kind: "count", value: 1 }, 2)).toExtend<Node>()
+
+    h(
+      Content,
+      {
+        kind: "text",
+        label: "ready",
+      },
+      // @ts-expect-error the text branch requires string children
+      1,
+    )
+    h(
+      Content,
+      {
+        kind: "count",
+        value: 1,
+      },
+      // @ts-expect-error the count branch requires number children
+      "child",
+    )
+    h(
+      Content,
+      {
+        kind: "text",
+        // @ts-expect-error props from the other branch do not satisfy the text branch
+        value: 1,
+      },
+      "child",
+    )
+    h(
+      Content,
+      {
+        kind: "text",
+        label: "ready",
+        // @ts-expect-error the selected branch does not gain the other branch's props
+        value: 1,
+      },
+      "child",
+    )
   })
 })

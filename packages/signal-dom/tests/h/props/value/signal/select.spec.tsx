@@ -54,7 +54,7 @@ describe("user-edits", () => {
   })
 })
 
-describe("host-render", () => {
+describe("component-render", () => {
   it("restores the bound selection after a native edit", async () => {
     const user = userEvent.setup()
     const value = Signal("a")

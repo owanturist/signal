@@ -24,7 +24,7 @@ describe("construction", () => {
   })
 
   it("preserves spread props and multiple JSX children", () => {
-    const props = { class: "field" }
+    const props = { className: "field" }
     const node = (
       <div {...props}>
         <span>one</span>
@@ -33,12 +33,12 @@ describe("construction", () => {
     )
 
     expect(node).toMatchObject({
-      kind: "host",
+      kind: "native",
       key: undefined,
-      props: { class: "field" },
+      props: { className: "field" },
       children: [
-        { kind: "host", tag: "span", children: ["one"] },
-        { kind: "host", tag: "span", children: ["two"] },
+        { kind: "native", tag: "span", children: ["one"] },
+        { kind: "native", tag: "span", children: ["two"] },
       ],
     })
     expect(node).not.toHaveProperty("props.key")
@@ -47,13 +47,13 @@ describe("construction", () => {
 })
 
 describe("identity", () => {
-  it("keys JSX nodes without passing identity through component or host props", () => {
+  it("keys JSX nodes without passing identity through component or element props", () => {
     const log: Array<{ label: string }> = []
 
     const Item = (props: { label: string }) => {
       log.push(props)
 
-      return keyed("host", () => <span>{props.label}</span>)
+      return keyed("element", () => <span>{props.label}</span>)
     }
 
     const node = keyed("component", () => <Item label="item" />)

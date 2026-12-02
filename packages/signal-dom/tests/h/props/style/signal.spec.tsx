@@ -1,12 +1,12 @@
 import { Signal } from "@owanturist/signal"
-import { use } from "@owanturist/signal-dom"
+import { type CSSProperties, use } from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 
 import { render } from "../../../helpers"
 
 describe("update", () => {
   it("removes obsolete styles using the previously resolved values", () => {
-    const style = Signal<string | Record<string, number | string> | null>({
+    const style = Signal<CSSProperties | string>({
       color: "red",
       width: 10,
     })
@@ -37,7 +37,7 @@ describe("update", () => {
 describe("replacement", () => {
   it("clears the resolved CSS text and disconnects a replaced binding", () => {
     const bound = Signal(true)
-    const style = Signal<string | null>("opacity: 0.5")
+    const style = Signal<string | undefined>("opacity: 0.5")
 
     const App = () => <section aria-label="Preview" style={use(bound) ? style : { height: 5 }} />
 
@@ -54,7 +54,7 @@ describe("replacement", () => {
     expect(screen.getByRole("region", { name: "Preview" }).style.height).toBe("5px")
 
     act(() => {
-      style.write(null)
+      style.write(undefined)
     })
 
     expect(screen.getByRole("region", { name: "Preview" }).style.height).toBe("5px")

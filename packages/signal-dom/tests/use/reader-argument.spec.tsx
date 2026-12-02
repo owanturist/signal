@@ -555,11 +555,11 @@ describe("event-handler", () => {
 
 describe("timer-callback", () => {
   it.each([
-    { host: "render", schedule: (work: VoidFunction) => work() },
-    { host: "initializer", schedule: (work: VoidFunction) => useRef(work) },
-    { host: "effect", schedule: (work: VoidFunction) => useEffect(work, [work]) },
-    { host: "cleanup", schedule: (work: VoidFunction) => useEffect(() => work, [work]) },
-  ])("rejects before executing a reader scheduled by $host", ({ schedule }) => {
+    { origin: "render", schedule: (work: VoidFunction) => work() },
+    { origin: "initializer", schedule: (work: VoidFunction) => useRef(work) },
+    { origin: "effect", schedule: (work: VoidFunction) => useEffect(work, [work]) },
+    { origin: "cleanup", schedule: (work: VoidFunction) => useEffect(() => work, [work]) },
+  ])("rejects before executing a reader scheduled by $origin", ({ schedule }) => {
     const log: Array<string> = []
 
     vi.useFakeTimers()
@@ -597,11 +597,11 @@ describe("timer-callback", () => {
 
 describe("promise-continuation", () => {
   it.each([
-    { host: "render", schedule: (work: VoidFunction) => work() },
-    { host: "initializer", schedule: (work: VoidFunction) => useRef(work) },
-    { host: "effect", schedule: (work: VoidFunction) => useEffect(work, [work]) },
-    { host: "cleanup", schedule: (work: VoidFunction) => useEffect(() => work, [work]) },
-  ])("rejects before executing a reader scheduled by $host", async ({ schedule }) => {
+    { origin: "render", schedule: (work: VoidFunction) => work() },
+    { origin: "initializer", schedule: (work: VoidFunction) => useRef(work) },
+    { origin: "effect", schedule: (work: VoidFunction) => useEffect(work, [work]) },
+    { origin: "cleanup", schedule: (work: VoidFunction) => useEffect(() => work, [work]) },
+  ])("rejects before executing a reader scheduled by $origin", async ({ schedule }) => {
     const log: Array<string> = []
 
     let continuation = Promise.resolve()

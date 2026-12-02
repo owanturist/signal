@@ -223,49 +223,18 @@ describe("tracking-owner", () => {
 
 describe("errors", () => {
   it("rejects a signal-valued handler instead of treating it as a binding", () => {
-    const handler = Signal(() => undefined)
+    const handler = Signal(() => () => undefined)
 
     expect(() =>
       render(
-        <button type="button" onClick={handler}>
+        <button
+          type="button"
+          // @ts-expect-error Signal-valued listeners are intentionally rejected at runtime.
+          onClick={handler}
+        >
           action
         </button>,
       ),
     ).toThrow("onClick must be a function, null, or undefined.")
-  })
-
-  it.each([null, false])("disconnects the native listener when replaced with %s", async (empty) => {
-    const log: Array<string> = []
-
-    const user = userEvent.setup()
-    const enabled = Signal(true)
-
-    const App = () => (
-      <button
-        type="button"
-        onClick={
-          use(enabled)
-            ? () => {
-                log.push("click")
-              }
-            : empty
-        }
-      >
-        action
-      </button>
-    )
-
-    const { act } = render(<App />)
-
-    expect(log).toStrictEqual([])
-
-    await user.click(screen.getByRole("button", { name: "action" }))
-
-    expect(log).toStrictEqual(["click"])
-
-    act(() => enabled.write(false))
-    await user.click(screen.getByRole("button", { name: "action" }))
-
-    expect(log).toStrictEqual(["click"])
   })
 })

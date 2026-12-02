@@ -2,22 +2,22 @@ import { type DomScope, createElement, insert, placeChildren, remove } from "./d
 import { disposeProps, patchProps, patchRef } from "./dom-props"
 import { validateRef } from "./dom-refs"
 import type { Instance, RenderContext } from "./instance"
-import type { HostVNode, Props } from "./node"
+import type { NativeElement, Props } from "./node"
 import type { Plan, Preparation } from "./preparation"
 import { prepareChildren } from "./prepare-children"
 import { type Rendered, unmount } from "./rendered"
 import type { Scheduler } from "./scheduler"
 
-function prepareHost(
+function prepareNativeElement(
   scheduler: Scheduler,
   parent: Instance | null,
   previous: Rendered,
-  next: HostVNode,
+  next: NativeElement,
   context: RenderContext,
   preparation: Preparation,
 ): Plan {
   const same =
-    previous?.kind === "host" && previous.node.tag === next.tag && previous.node.key === next.key
+    previous?.kind === "native" && previous.node.tag === next.tag && previous.node.key === next.key
   const childrenPlan = prepareChildren(
     scheduler,
     parent,
@@ -40,10 +40,18 @@ function prepareHost(
       children = childrenPlan(dom === null ? null : { parent: dom, before: null })
 
       if (dom !== null) {
-        commitHost(scheduler, dom, before, next.props, children, same ? null : scope, context)
+        commitNativeElement(
+          scheduler,
+          dom,
+          before,
+          next.props,
+          children,
+          same ? null : scope,
+          context,
+        )
       }
 
-      return { kind: "host", node: next, children, dom }
+      return { kind: "native", node: next, children, dom }
     } catch (error) {
       for (const child of children) {
         unmount(child)
@@ -59,7 +67,7 @@ function prepareHost(
   }
 }
 
-function commitHost(
+function commitNativeElement(
   scheduler: Scheduler,
   dom: Element,
   previous: Props,
@@ -95,4 +103,4 @@ function commitHost(
   }
 }
 
-export { prepareHost }
+export { prepareNativeElement }

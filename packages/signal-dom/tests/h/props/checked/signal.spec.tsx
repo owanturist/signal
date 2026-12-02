@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event"
 
 import { render } from "../../../helpers"
 
-describe("host-render", () => {
+describe("component-render", () => {
   it("restores native edits without writing back to the signal", async ({ monitor }) => {
     const log: Array<string> = []
 

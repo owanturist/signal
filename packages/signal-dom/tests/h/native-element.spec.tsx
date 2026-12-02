@@ -143,7 +143,7 @@ describe("changed-identity", () => {
   })
 
   it("replaces the element when its tag or key changes", () => {
-    const tag = Signal("div")
+    const tag = Signal<"div" | "span">("div")
     const identity = Signal("first")
 
     const App = () => keyed(use(identity), () => h(use(tag), {}, ["content"]))

@@ -1,6 +1,17 @@
-// @vitest-environment node
+import {
+  type ComponentElement,
+  type Element,
+  type NativeElement,
+  button,
+  createElement,
+  div,
+  h,
+  mount,
+  snapshot,
+  span,
+} from "@owanturist/signal-dom"
 
-import { button, createElement, div, h, mount, snapshot, span } from "@owanturist/signal-dom"
+// @vitest-environment node
 
 describe("construction", () => {
   it("exports the same node factory as h", () => {
@@ -13,7 +24,7 @@ describe("construction", () => {
     { tag: "button", create: button },
   ])("creates a $tag description without props or children", ({ tag, create }) => {
     expect(create()).toStrictEqual({
-      kind: "host",
+      kind: "native",
       tag,
       key: undefined,
       props: {},
@@ -41,6 +52,16 @@ describe("children", () => {
 })
 
 describe("public-types", () => {
+  it("returns native or component descriptions with a shared JSX element type", () => {
+    const App = () => <div />
+
+    expectTypeOf(createElement("div")).toEqualTypeOf<NativeElement>()
+    expectTypeOf(createElement(App)).toEqualTypeOf<ComponentElement>()
+    expectTypeOf(<div />).toEqualTypeOf<Element>()
+    expectTypeOf(<App />).toEqualTypeOf<Element>()
+    expectTypeOf<Element>().toEqualTypeOf<NativeElement | ComponentElement>()
+  })
+
   it("infers the native element type for each factory ref", () => {
     const element = div({
       ref(element) {
@@ -58,8 +79,8 @@ describe("public-types", () => {
       },
     })
 
-    expectTypeOf(element.kind).toEqualTypeOf<"host">()
-    expectTypeOf(label.kind).toEqualTypeOf<"host">()
-    expectTypeOf(action.kind).toEqualTypeOf<"host">()
+    expectTypeOf(element.kind).toEqualTypeOf<"native">()
+    expectTypeOf(label.kind).toEqualTypeOf<"native">()
+    expectTypeOf(action.kind).toEqualTypeOf<"native">()
   })
 })

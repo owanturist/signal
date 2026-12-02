@@ -5,7 +5,7 @@ import { act, mount, use, useEffect } from "@owanturist/signal-dom"
 
 import { text } from "../helpers"
 
-describe("host-render", () => {
+describe("component-render", () => {
   it("compares dependencies with Object.is", () => {
     const log: Array<number> = []
 
@@ -48,7 +48,7 @@ describe("host-render", () => {
 describe("signal-write", () => {
   it.each([
     {
-      change: "unrelated host render",
+      change: "unrelated component render",
       invalidate: (_label: Signal<string>, tick: Signal<number>) => tick.write(1),
       expected: "a",
     },

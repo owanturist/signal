@@ -1,5 +1,5 @@
-import { Signal, untracked } from "@owanturist/signal"
-import { type Ref, mount, use, useEffect } from "@owanturist/signal-dom"
+import { type ReadableSignal, Signal, type WritableSignal, untracked } from "@owanturist/signal"
+import { type Ref, type RefCallback, mount, use, useEffect } from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 
 import { render } from "../../../helpers"
@@ -127,7 +127,7 @@ describe("forwarding", () => {
 })
 
 describe("headless", () => {
-  it("leaves the signal null without a native host", ({ monitor }) => {
+  it("leaves the signal null without a native element", ({ monitor }) => {
     const element = Signal<Element | null>(null)
 
     const root = mount(<p ref={element}>ready</p>)
@@ -137,5 +137,18 @@ describe("headless", () => {
     root.unmount()
 
     expect(element.read(monitor)).toBeNull()
+  })
+})
+
+describe("public-types", () => {
+  it("accepts matching writable signals or callbacks and rejects readonly signals", () => {
+    expectTypeOf<WritableSignal<globalThis.Element | null>>().toExtend<Ref>()
+    expectTypeOf<RefCallback>().toExtend<Ref>()
+    expectTypeOf<WritableSignal<HTMLInputElement | null>>().toExtend<Ref<HTMLInputElement>>()
+    expectTypeOf<RefCallback<HTMLInputElement>>().toExtend<Ref<HTMLInputElement>>()
+    expectTypeOf<ReadableSignal<HTMLInputElement | null>>().not.toExtend<Ref<HTMLInputElement>>()
+    expectTypeOf<WritableSignal<HTMLButtonElement | null>>().not.toExtend<Ref<HTMLInputElement>>()
+    expectTypeOf<RefCallback<HTMLButtonElement>>().not.toExtend<Ref<HTMLInputElement>>()
+    expectTypeOf<Extract<null | undefined, Ref<HTMLInputElement>>>().toEqualTypeOf<never>()
   })
 })

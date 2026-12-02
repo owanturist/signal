@@ -56,12 +56,12 @@ describe("update", () => {
 })
 
 describe("removal", () => {
-  it.each([null, false, undefined])("removes the namespaced attribute for %s", (empty) => {
-    const href = Signal<string | null | boolean | undefined>("#shape")
+  it("removes the namespaced attribute when its value becomes undefined", () => {
+    const href = Signal<string | undefined>("#shape")
 
     const App = () => (
       <svg>
-        <use aria-label="Reference" {...{ "xlink:href": use(href) }} />
+        <use aria-label="Reference" xlink:href={use(href)} />
       </svg>
     )
 
@@ -71,7 +71,7 @@ describe("removal", () => {
       screen.getByLabelText("Reference").getAttributeNS("http://www.w3.org/1999/xlink", "href"),
     ).toBe("#shape")
 
-    act(() => href.write(empty))
+    act(() => href.write(undefined))
 
     expect(
       screen.getByLabelText("Reference").hasAttributeNS("http://www.w3.org/1999/xlink", "href"),

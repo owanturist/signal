@@ -1,19 +1,60 @@
-export { act } from "./act"
-export type {
-  ErrorBoundaryProps,
-  SuspenseBoundaryProps,
-  SuspenseBoundaryProps as SuspenseProps,
-} from "./boundaries"
-export { ErrorBoundary, SuspenseBoundary, SuspenseBoundary as Suspense } from "./boundaries"
+// Elements and components
+
+export {
+  type Component,
+  type ComponentElement,
+  type Element,
+  type ElementProps,
+  Fragment,
+  type Key,
+  type NativeElement,
+  type Node,
+  button,
+  div,
+  h,
+  h as createElement,
+  span,
+} from "./node"
+
+// DOM mounting
+
 export type { Container } from "./dom"
-export type { Ref } from "./dom-refs"
-export { useEffect, useRef } from "./hooks"
-export { lazy } from "./lazy"
 export { mount } from "./mount"
-export type { Child, Component, Key, Props } from "./node"
-export { Fragment, button, div, h, h as createElement, span } from "./node"
-export { keyed } from "./owner"
 export type { Root } from "./root"
-export type { HostSnapshot, Snapshot } from "./snapshot"
-export { snapshot } from "./snapshot"
+
+// Hooks and keyed scopes
+
+export { useEffect, useRef } from "./hooks"
+export { keyed } from "./owner"
 export { use } from "./use"
+
+// Async components and boundaries
+
+export {
+  ErrorBoundary,
+  type ErrorBoundaryProps,
+  SuspenseBoundary,
+  SuspenseBoundary as Suspense,
+  type SuspenseBoundaryProps,
+  type SuspenseBoundaryProps as SuspenseProps,
+} from "./boundaries"
+export { lazy } from "./lazy"
+
+// Native props, styles, events, and refs
+
+export type { AriaAttributes, AriaRole } from "./aria-attributes"
+export type { CSSProperties } from "./css-properties"
+export type {
+  Bindable,
+  HTMLAttributes,
+  IntrinsicElements,
+  NativeElementAttributes,
+  SVGAttributes,
+} from "./dom-attributes"
+export type { DOMAttributes, DOMEvent, EventHandler } from "./dom-events"
+export type { Ref, RefCallback } from "./dom-refs"
+
+// Inspection and testing
+
+export { act } from "./act"
+export { type NativeElementSnapshot, type Snapshot, snapshot } from "./snapshot"

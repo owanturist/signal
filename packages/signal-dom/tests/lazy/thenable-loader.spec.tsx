@@ -1,5 +1,5 @@
 import { Signal } from "@owanturist/signal"
-import { type Child, ErrorBoundary, SuspenseBoundary, lazy, use } from "@owanturist/signal-dom"
+import { ErrorBoundary, type Node, SuspenseBoundary, lazy, use } from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 
 import { deferred, render } from "../helpers"
@@ -8,7 +8,7 @@ describe("update", () => {
   it("reuses the same thenable across retries and later props", async () => {
     const log: Array<string> = []
 
-    const module = deferred<{ default: ({ label }: { label: string }) => Child }>()
+    const module = deferred<{ default: ({ label }: { label: string }) => Node }>()
     const label = Signal("first")
 
     const Content = ({ label }: { label: string }) => <p>{label}</p>
@@ -51,7 +51,7 @@ describe("update", () => {
 
 describe("errors", () => {
   it("routes a rejected thenable load to the error boundary", async () => {
-    const module = deferred<{ default: () => Child }>()
+    const module = deferred<{ default: () => Node }>()
 
     // biome-ignore lint/suspicious/noThenProperty: deliberately tests PromiseLike assimilation
     const LazyContent = lazy(() => ({ then: module.promise.then.bind(module.promise) }))

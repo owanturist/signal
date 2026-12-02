@@ -5,7 +5,7 @@ import type { EffectSlot } from "./effect-slot"
 import { captureError } from "./error-handler"
 import { duringRender } from "./execution"
 import { runWithMonitor } from "./monitor"
-import type { Child, ComponentVNode } from "./node"
+import type { ComponentElement, Node } from "./node"
 import { runAsOwner } from "./owner"
 import { renderInstance } from "./reconcile"
 import { type Rendered, unmount } from "./rendered"
@@ -24,7 +24,7 @@ interface RenderContext {
 }
 
 interface Attempt {
-  readonly node: ComponentVNode
+  readonly node: ComponentElement
   readonly context: RenderContext
   readonly factory: MonitorFactory
   readonly disconnect: VoidFunction
@@ -60,7 +60,7 @@ class Instance {
   private dom: DomScope | null = null
 
   public constructor(
-    public node: ComponentVNode,
+    public node: ComponentElement,
     public readonly parent: Instance | null,
     public readonly scheduler: Scheduler,
     public context: RenderContext,
@@ -85,7 +85,7 @@ class Instance {
     }
   }
 
-  public begin(node: ComponentVNode, context: RenderContext): Attempt {
+  public begin(node: ComponentElement, context: RenderContext): Attempt {
     const factory = new MonitorFactory()
     const target = context.boundary ?? this
     const attempt: Attempt = {
@@ -115,7 +115,7 @@ class Instance {
     return attempt
   }
 
-  public evaluate(attempt: Attempt): Child {
+  public evaluate(attempt: Attempt): Node {
     this.attempt = attempt
 
     try {

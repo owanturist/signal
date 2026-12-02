@@ -3,7 +3,7 @@
 import { h, keyed, mount, snapshot } from "@owanturist/signal-dom"
 
 describe("construction", () => {
-  it("renders host nodes and text, skipping null and booleans", () => {
+  it("renders element nodes and text, skipping null and booleans", () => {
     const App = () => (
       <div id="app">
         hello <span>world</span>

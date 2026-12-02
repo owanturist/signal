@@ -1,5 +1,5 @@
 import { type ReadableSignal, Signal } from "@owanturist/signal"
-import { type Child, keyed, lazy, use, useEffect, useRef } from "@owanturist/signal-dom"
+import { type Key, type Node, keyed, lazy, use, useEffect, useRef } from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 import userEvent from "@testing-library/user-event"
 
@@ -264,7 +264,7 @@ describe("readable-read", () => {
   it("keys the returned node", () => {
     const log: Array<unknown> = []
 
-    const readable: ReadableSignal<Child> = {
+    const readable: ReadableSignal<Node> = {
       read() {
         const node = keyed("node", () => <p />)
         log.push(node.key)
@@ -339,5 +339,17 @@ describe("standalone-call", () => {
     const node = keyed("item", () => <p>ready</p>)
 
     expect(node).toHaveProperty("key", "item")
+  })
+})
+
+describe("public-types", () => {
+  it("accepts string or numeric keys and preserves the callback result", () => {
+    expectTypeOf<Key>().toEqualTypeOf<number | string>()
+    expectTypeOf<symbol>().not.toExtend<Key>()
+    expectTypeOf<object>().not.toExtend<Key>()
+    expectTypeOf<Extract<null | undefined, Key>>().toEqualTypeOf<never>()
+    expectTypeOf(keyed).parameter(0).toEqualTypeOf<Key>()
+    expectTypeOf(keyed("item", () => ({ label: "ready" }))).toEqualTypeOf<{ label: string }>()
+    expectTypeOf(keyed(0, () => "ready" as const)).toEqualTypeOf<"ready">()
   })
 })

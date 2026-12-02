@@ -1,4 +1,4 @@
-import type { HostVNode } from "./node"
+import type { NativeElement } from "./node"
 import type { Rendered } from "./rendered"
 
 const HTML_NAMESPACE = "http://www.w3.org/1999/xhtml"
@@ -33,7 +33,7 @@ function rangeScope(anchor: Comment, fallback: DomScope): DomScope {
   return { parent: isContainer(parent) ? parent : fallback.parent, before: anchor }
 }
 
-function createElement(scope: DomScope | null, node: HostVNode): Element | null {
+function createElement(scope: DomScope | null, node: NativeElement): Element | null {
   if (scope === null) {
     return null
   }

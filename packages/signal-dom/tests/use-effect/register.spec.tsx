@@ -1,5 +1,5 @@
 import { Signal } from "@owanturist/signal"
-import { type Child, act, lazy, mount, use, useEffect, useRef } from "@owanturist/signal-dom"
+import { type Node, act, lazy, mount, use, useEffect, useRef } from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 import userEvent from "@testing-library/user-event"
 
@@ -180,7 +180,7 @@ describe("render-callback-prop", () => {
 
     const visible = Signal(true)
 
-    const Content = ({ renderContent }: { renderContent: () => Child }) => renderContent()
+    const Content = ({ renderContent }: { renderContent: () => Node }) => renderContent()
 
     const App = () =>
       use(visible) && (

@@ -14,7 +14,7 @@
 - Verify one cell's responsibility per test. Use other APIs only as necessary setup or probes; leave their independent guarantees to their own tests.
 - Multiple assertions and transitions may establish one responsibility. Split unrelated checks and remove unnecessary components, hooks, and setup.
 - Assert the initial values immediately after mounting, then each relevant transition. Check unwanted work when relevant: extra renders, replaced nodes, stale subscriptions, or repeated cleanup.
-- Ensure callback assertions actually execute, using a log or call assertion outside the callback.
+- Ensure runtime callback assertions actually execute, using a log or call assertion outside the callback. Type assertions inside callbacks are checked by TypeScript without invoking them.
 - Before removing overlapping tests, compare ownership, timing, identity, and lifecycle. Similar output or line coverage does not establish equivalent behavior.
 
 ## Test style
@@ -23,7 +23,12 @@
 - Prefer straight-line tests. Put scenario inputs and explicit expected values in `it.each` data. Use branches or loops only when that control flow is under test; split cases when parameterization obscures the scenario.
 - Create native promises before assigning status metadata with `Object.assign(promise, fields)`, so the variable retains its promise type without a cast.
 - Prefer inferred types. Add annotations only when needed for later values, empty initializers, API signatures, or explicit type checks.
+- Keep type tests in ordinary `.spec.ts` or `.spec.tsx` files so editor test tools can discover them. Verify public types with `expectTypeOf` and focused `@ts-expect-error` examples in the matching matrix suites, usually `public-types`. Run the package's `typecheck` as well as Vitest: type assertions are checked by TypeScript, not by runtime execution. Prefer concrete JSX examples for accepted and rejected props; use type assertions for exact signatures and relationships. Keep each test focused on one guarantee. Runtime tests may retain type assertions or `@ts-expect-error` for the behavior they exercise.
+- Place `@ts-expect-error` immediately before the specific invalid prop, object member, or argument. Split expressions across lines so unrelated errors remain visible. When TypeScript reports an error on an opening JSX tag or an overload argument, place the directive there.
+- Use valid typed inputs whenever they preserve the scenario, including `undefined` for optional prop removal. Keep `@ts-expect-error` only for intentional type rejection or runtime behavior that requires invalid input. An existing test value or an “untyped callers” comment does not justify a suppression; explain what distinct behavior needs that invalid value.
+- Distinguish renderable `Node` values from `Element` descriptions (`NativeElement` or `ComponentElement`) and browser DOM objects. Use specific DOM types such as `HTMLInputElement`, or `globalThis.Element` when importing the library's `Element`. Use `ElementProps` to extract props rather than rebuilding them from internal types. Use `RefCallback` for callback-only refs and `Ref` when both callbacks and writable signals are accepted.
 - Inline callbacks unless their value or identity matters, or they are reused.
+- Use scoped `beforeEach`/`afterEach` hooks for test setup and cleanup, including restoring spies, timers, and environment variables. Reserve `onTestFinished` for reusable utilities.
 - Keep simulated application code representative of production: use `use` for contextual reads, `untracked` for explicit untracked reads, and supplied monitors in custom signal readers. Use the test-context monitor for test setup, reads in assertions, and monitor-identity checks.
 - Use `expect` instead of diagnostic throws. Prefer combined matchers such as `toHaveBeenCalledExactlyOnceWith` over separate count and argument assertions.
 

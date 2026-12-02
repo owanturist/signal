@@ -1,15 +1,15 @@
 import { jsx } from "./jsx-runtime"
-import type { Attributes, Component, VNode } from "./node"
+import type { Component, Element } from "./node"
 
 /**
  * Accepts development metadata while sharing the production node factory.
  */
 function jsxDEV<TProps>(
   type: string | Component<TProps>,
-  props: (TProps & Attributes) | null,
+  props: TProps | null,
   key?: unknown,
   ..._development: ReadonlyArray<unknown>
-): VNode {
+): Element {
   return jsx(type, props, key)
 }
 

@@ -1,6 +1,6 @@
 import type { DomScope } from "./dom"
 import type { Attempt, Instance } from "./instance"
-import type { ComponentVNode } from "./node"
+import type { ComponentElement } from "./node"
 import type { Rendered } from "./rendered"
 
 type Plan = (dom: DomScope | null) => Rendered
@@ -11,7 +11,7 @@ type Plan = (dom: DomScope | null) => Rendered
  */
 class Preparation {
   private readonly rollbacks: Array<(retained?: Set<VoidFunction>, discard?: boolean) => void> = []
-  private readonly nodes = new Map<Instance, ComponentVNode>()
+  private readonly nodes = new Map<Instance, ComponentElement>()
 
   public get checkpoint(): number {
     return this.rollbacks.length
@@ -44,7 +44,7 @@ class Preparation {
     })
   }
 
-  public nodeFor(instance: Instance): ComponentVNode {
+  public nodeFor(instance: Instance): ComponentElement {
     return this.nodes.get(instance) ?? instance.node
   }
 

@@ -1,5 +1,5 @@
 import { Signal } from "@owanturist/signal"
-import { ErrorBoundary, SuspenseBoundary, lazy, use } from "@owanturist/signal-dom"
+import { type Component, ErrorBoundary, SuspenseBoundary, lazy, use } from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 
 import { deferred, render } from "../helpers"
@@ -118,8 +118,10 @@ describe("errors", () => {
     (module) => {
       const promise = Promise.resolve(module)
       Object.assign(promise, { status: "fulfilled", value: module })
-      // @ts-expect-error Invalid exports are rejected by public types and guarded for untyped callers.
-      const Content = lazy(() => promise)
+      const Content = lazy<Component>(
+        // @ts-expect-error A noncallable default export must reach the runtime export guard.
+        () => promise,
+      )
 
       expect(() => render(<Content />)).toThrow(
         'lazy export "default" must be a component function.',
@@ -131,16 +133,20 @@ describe("errors", () => {
     const module = { Named: "div" }
     const promise = Promise.resolve(module)
     Object.assign(promise, { status: "fulfilled", value: module })
-    // @ts-expect-error Named exports must be component functions.
-    const Content = lazy(() => promise, "Named")
+    const Content = lazy<{ Named: Component }, "Named">(
+      // @ts-expect-error A noncallable named export must reach the runtime export guard.
+      () => promise,
+      "Named",
+    )
 
-    // @ts-expect-error Invalid selected exports cannot be rendered through the typed API.
     expect(() => render(<Content />)).toThrow('lazy export "Named" must be a component function.')
   })
 
   it("rejects a synchronous module result instead of a promise", () => {
-    // @ts-expect-error Loaders must return a promise.
-    const Content = lazy(() => ({ default: () => <p>ready</p> }))
+    const Content = lazy(
+      // @ts-expect-error Loaders must return a promise.
+      () => ({ default: () => <p>ready</p> }),
+    )
 
     expect(() => render(<Content />)).toThrow("lazy loader must return a promise.")
   })

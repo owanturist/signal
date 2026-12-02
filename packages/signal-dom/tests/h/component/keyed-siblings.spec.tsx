@@ -40,7 +40,7 @@ describe("reorder", () => {
     unmount()
   })
 
-  it("retains components inside keyed host nodes", async () => {
+  it("retains components inside keyed element nodes", async () => {
     const user = userEvent.setup()
     const labels = Signal(["a", "b"])
 

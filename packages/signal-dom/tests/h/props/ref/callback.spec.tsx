@@ -1,5 +1,5 @@
 import { Signal } from "@owanturist/signal"
-import { type Ref, h, keyed, mount, use, useEffect } from "@owanturist/signal-dom"
+import { type Ref, type RefCallback, h, keyed, mount, use, useEffect } from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 
 import { render } from "../../../helpers"
@@ -107,7 +107,7 @@ describe("stable-update", () => {
     const log: Array<HTMLButtonElement | null> = []
 
     const tick = Signal(0)
-    const ref: Ref<HTMLButtonElement> = (element) => {
+    const ref: RefCallback<HTMLButtonElement> = (element) => {
       log.push(element)
     }
 
@@ -314,12 +314,16 @@ describe("public-types", () => {
       />
     )
 
-    expect(node.kind).toBe("host")
+    expect(node.kind).toBe("native")
 
-    // @ts-expect-error augmented intrinsic props remain checked
-    const invalid = <contract-input label={42} />
+    const invalid = (
+      <contract-input
+        // @ts-expect-error augmented intrinsic props remain checked
+        label={42}
+      />
+    )
 
-    expect(invalid.kind).toBe("host")
+    expect(invalid.kind).toBe("native")
   })
 
   it("infers callback ref element types for JSX and element factories", () => {
@@ -361,6 +365,16 @@ describe("public-types", () => {
       screen.getByRole("button", { name: "action" }),
       screen.getByRole("img", { name: "Diagram" }),
     ])
+  })
+
+  it("defaults to DOM elements and preserves specialized callback parameters", () => {
+    expectTypeOf<RefCallback>().parameter(0).toEqualTypeOf<globalThis.Element | null>()
+    expectTypeOf<RefCallback<HTMLInputElement>>()
+      .parameter(0)
+      .toEqualTypeOf<HTMLInputElement | null>()
+    expectTypeOf<RefCallback<HTMLInputElement>>().returns.toEqualTypeOf<void>()
+    expectTypeOf<RefCallback>().toExtend<RefCallback<HTMLInputElement>>()
+    expectTypeOf<RefCallback<HTMLButtonElement>>().not.toExtend<RefCallback<HTMLInputElement>>()
   })
 })
 

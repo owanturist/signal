@@ -5,12 +5,17 @@ import { runAsOwner } from "./owner"
 
 /**
  * Receives the DOM element before effects run, and null when detached or replaced.
- * A writable signal is shorthand for a callback that writes the received value.
  * Callback signal reads through `use` are untracked.
+ */
+type RefCallback<TElement extends Element = Element> = (element: TElement | null) => void
+
+/**
+ * A callback ref or a writable signal that receives the DOM element.
+ * A writable signal is shorthand for a callback that writes the received value.
  */
 type Ref<TElement extends Element = Element> =
   | WritableSignal<TElement | null>
-  | ((element: TElement | null) => void)
+  | RefCallback<TElement>
 
 function isRef(value: unknown): value is Ref {
   return (
@@ -48,5 +53,5 @@ function writeRef(ref: unknown, element: Element | null): void {
   )
 }
 
-export type { Ref }
+export type { Ref, RefCallback }
 export { validateRef, writeRef }

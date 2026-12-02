@@ -1,7 +1,7 @@
 import { SuspenseBoundary } from "./boundaries"
 import { type DomScope, placeChildren } from "./dom"
 import type { Attempt, Instance, RenderContext } from "./instance"
-import type { Child, ComponentVNode } from "./node"
+import type { ComponentElement, Node } from "./node"
 import type { Plan, Preparation } from "./preparation"
 import { prepare } from "./reconcile"
 import { type Rendered, unmount } from "./rendered"
@@ -9,9 +9,9 @@ import { sameChild } from "./same-child"
 import type { Scheduler } from "./scheduler"
 import { Suspension } from "./use"
 
-function fallbackChild(node: ComponentVNode): Child {
+function fallbackChild(node: ComponentElement): Node {
   // biome-ignore lint/nursery/noUnsafeTypeAssertion: JSX validates the fallback of both built-in boundary components
-  return node.props.fallback as Child
+  return node.props.fallback as Node
 }
 
 function hide(rendered: Rendered, scope: DomScope | null): void {

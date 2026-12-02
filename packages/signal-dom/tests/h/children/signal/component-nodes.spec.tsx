@@ -1,5 +1,5 @@
 import { Signal } from "@owanturist/signal"
-import { type Child, keyed, useEffect, useRef } from "@owanturist/signal-dom"
+import { type Node, keyed, useEffect, useRef } from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 import userEvent from "@testing-library/user-event"
 
@@ -19,7 +19,7 @@ describe("replacement", () => {
       return <p>component</p>
     }
 
-    const source = Signal<Child>(<Content />)
+    const source = Signal<Node>(<Content />)
 
     const { act, container } = render(<section aria-label="Preview">{source}</section>)
 

@@ -480,14 +480,14 @@ describe("timer-callback", () => {
   })
 
   it.each([
-    { host: "render", schedule: (callback: VoidFunction) => callback() },
-    { host: "initializer", schedule: (callback: VoidFunction) => useRef(callback) },
-    { host: "effect", schedule: (callback: VoidFunction) => useEffect(callback, [callback]) },
+    { origin: "render", schedule: (callback: VoidFunction) => callback() },
+    { origin: "initializer", schedule: (callback: VoidFunction) => useRef(callback) },
+    { origin: "effect", schedule: (callback: VoidFunction) => useEffect(callback, [callback]) },
     {
-      host: "cleanup",
+      origin: "cleanup",
       schedule: (callback: VoidFunction) => useEffect(() => callback, [callback]),
     },
-  ])("rejects reads in a timer created during $host", ({ schedule }) => {
+  ])("rejects reads in a timer created during $origin", ({ schedule }) => {
     const log: Array<string> = []
 
     const source = Signal(1)
@@ -554,14 +554,14 @@ describe("promise-continuation", () => {
   })
 
   it.each([
-    { host: "render", schedule: (callback: VoidFunction) => callback() },
-    { host: "initializer", schedule: (callback: VoidFunction) => useRef(callback) },
-    { host: "effect", schedule: (callback: VoidFunction) => useEffect(callback, [callback]) },
+    { origin: "render", schedule: (callback: VoidFunction) => callback() },
+    { origin: "initializer", schedule: (callback: VoidFunction) => useRef(callback) },
+    { origin: "effect", schedule: (callback: VoidFunction) => useEffect(callback, [callback]) },
     {
-      host: "cleanup",
+      origin: "cleanup",
       schedule: (callback: VoidFunction) => useEffect(() => callback, [callback]),
     },
-  ])("rejects reads in a promise continuation created during $host", async ({ schedule }) => {
+  ])("rejects reads in a promise continuation created during $origin", async ({ schedule }) => {
     const log: Array<string> = []
 
     const source = Signal(1)

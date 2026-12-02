@@ -1,6 +1,7 @@
 import type { ReadableSignal } from "@owanturist/signal"
 
-import type { Ref } from "./dom-refs"
+import type { HTMLAttributes } from "./dom-attributes"
+import type { JSX } from "./jsx-runtime"
 
 /**
  * Identifies a node among its siblings, or a scope created with `keyed`.
@@ -8,53 +9,59 @@ import type { Ref } from "./dom-refs"
 type Key = number | string
 
 /**
- * Anything a component can render. `null`, `undefined` and booleans render nothing.
- * Readable signals update their own rendered region when their value changes.
+ * Any renderable value: elements, text, signals, nested arrays, or empty values.
+ * Accepted as element children, component output, or root content.
+ * `null`, `undefined` and booleans render nothing.
+ * Signals update their own rendered region when their value changes.
  */
-type Child =
+type Node =
   | boolean
   | null
   | number
   | string
   | undefined
-  | VNode
-  | ReadonlyArray<Child>
-  | ReadableSignal<Child>
+  | Element
+  | ReadonlyArray<Node>
+  | ReadableSignal<Node>
 
 type Props = Readonly<Record<string, unknown>>
 
 /**
  * A component renders from a single props object. Pass it to `h` or use JSX to
  * create a node; the renderer calls it only when that node is included in the output.
+ * Children are accepted only when explicitly included in TProps.
  */
-type Component<TProps = Props> = (props: TProps) => Child
+type Component<TProps = Record<string, never>> = (props: TProps) => Node
+
+type FunctionProps<TComponent extends Component<never>> =
+  Parameters<TComponent> extends [] ? Record<string, never> : Parameters<TComponent>[0]
+
+type PropsKeys<TProps> = TProps extends unknown ? keyof TProps : never
+
+/** Extracts the declared props of a component or registered intrinsic element. */
+type ElementProps<TType extends keyof JSX.IntrinsicElements | Component<never>> =
+  TType extends keyof JSX.IntrinsicElements
+    ? JSX.IntrinsicElements[TType]
+    : TType extends Component<never>
+      ? FunctionProps<TType>
+      : never
 
 interface Attributes {
-  readonly children?: Child
+  readonly children?: Node
 }
 
-interface HostAttributes<TElement extends Element = Element> extends Attributes {
-  readonly ref?: Ref<TElement> | null
-}
-
-type ElementForTag<TTag extends string> = TTag extends keyof HTMLElementTagNameMap
-  ? HTMLElementTagNameMap[TTag]
-  : TTag extends keyof SVGElementTagNameMap
-    ? SVGElementTagNameMap[TTag]
-    : string extends TTag
-      ? Element
-      : HTMLElement
-
-interface HostVNode {
-  readonly kind: "host"
+/** A description of a native HTML, SVG, or custom element, before DOM creation. */
+interface NativeElement {
+  readonly kind: "native"
   readonly tag: string
   // set by `keyed`
   readonly key: undefined | Key
   readonly props: Props
-  readonly children: ReadonlyArray<Child>
+  readonly children: ReadonlyArray<Node>
 }
 
-interface ComponentVNode {
+/** A description of a component invocation, before the component renders. */
+interface ComponentElement {
   readonly kind: "component"
   /**
    * The component definition, compared by identity when reconciling.
@@ -66,59 +73,117 @@ interface ComponentVNode {
   /**
    * Renders the component with the props it was created with.
    */
-  readonly render: () => Child
+  readonly render: () => Node
 }
 
-type VNode = ComponentVNode | HostVNode
+/** A JSX or createElement description of a native element or component invocation. */
+type Element = ComponentElement | NativeElement
 
-function isVNode(value: unknown): value is VNode {
+type ChildrenArguments<TChildren> =
+  | [child: TChildren]
+  | (TChildren extends ReadonlyArray<Node>
+      ? TChildren & [first: Node, second: Node, ...rest: Array<Node>]
+      : never)
+
+type PropsArguments<TProps> =
+  Record<never, never> extends TProps ? [props?: TProps | null] : [props: TProps]
+
+type ComponentChildrenProps<TProps> = TProps extends unknown
+  ? "children" extends keyof TProps
+    ? Omit<TProps, "children"> & Partial<Pick<TProps, "children">>
+    : never
+  : never
+
+type MatchingChildrenProps<TProps, TSupplied> = TProps extends unknown
+  ? TSupplied extends ComponentChildrenProps<TProps>
+    ? TProps
+    : never
+  : never
+
+type ChildrenOf<TProps> = "children" extends keyof TProps ? TProps["children"] : never
+
+// Children must satisfy every prop branch that the supplied props could select.
+type ComponentChildrenArguments<TProps> = (
+  TProps extends unknown
+    ? (children: ChildrenArguments<ChildrenOf<TProps>>) => void
+    : never
+) extends (children: infer TArguments) => void
+  ? TArguments
+  : never
+
+type NativeElementArguments<TProps> =
+  Record<never, never> extends TProps
+    ? [props?: TProps | null, ...children: Array<Node>]
+    : [props: TProps, ...children: Array<Node>]
+
+type ElementFactory = (
+  type: string | Component<never>,
+  props?: unknown,
+  ...children: ReadonlyArray<Node>
+) => Element
+
+function isElement(value: unknown): value is Element {
   return (
     typeof value === "object" &&
     value !== null &&
     "kind" in value &&
-    (value.kind === "host" || value.kind === "component")
+    (value.kind === "native" || value.kind === "component")
   )
 }
 
 /**
- * Creates a virtual node from an HTML tag or a component function.
+ * Creates an element description from a native tag or a component function.
  * Component functions run when the renderer includes their node in the output.
  */
-function h<TTag extends string>(
+function h<TTag extends keyof JSX.IntrinsicElements>(
   tag: TTag,
-  props?: (Props & HostAttributes<ElementForTag<TTag>>) | null,
-  ...children: ReadonlyArray<Child>
-): HostVNode
-function h(component: () => Child): ComponentVNode
-function h<TProps>(
-  component: Component<TProps>,
-  props: TProps & Attributes,
-  ...children: ReadonlyArray<Child>
-): ComponentVNode
+  ...args: NativeElementArguments<NoInfer<JSX.IntrinsicElements[TTag]>>
+): NativeElement
+function h<TComponent extends Component<never>>(
+  component: TComponent,
+  ...args: NoInfer<PropsArguments<FunctionProps<TComponent>>>
+): ComponentElement
+function h<
+  TComponent extends Component<never>,
+  const TProps extends ComponentChildrenProps<FunctionProps<TComponent>>,
+>(
+  component: TComponent,
+  props: TProps &
+    Record<
+      Exclude<keyof TProps, PropsKeys<MatchingChildrenProps<FunctionProps<TComponent>, TProps>>>,
+      never
+    >,
+  ...children: NoInfer<
+    ComponentChildrenArguments<MatchingChildrenProps<FunctionProps<TComponent>, TProps>>
+  > &
+    ReadonlyArray<Node>
+): ComponentElement
+function h<const TProps, TComponent extends Component<TProps>>(
+  component: TComponent & Component<TProps>,
+  props: Parameters<TComponent> extends []
+    ? never
+    : TProps & Record<Exclude<keyof TProps, PropsKeys<FunctionProps<TComponent>>>, never>,
+): ComponentElement
 function h<TProps>(
   type: string | Component<TProps>,
-  props: (TProps & Attributes) | null,
-  ...children: ReadonlyArray<Child>
-): VNode
-function h<TProps>(
-  type: string | Component<TProps>,
-  props?: (TProps & Attributes) | null,
-  ...children: ReadonlyArray<Child>
-): VNode {
-  const { children: suppliedChildren, ...attributes } = props ?? {}
+  props?: unknown,
+  ...children: ReadonlyArray<Node>
+): Element {
+  // biome-ignore lint/nursery/noUnsafeTypeAssertion: public factories check props; custom components may declare nonrenderable children such as render callbacks
+  const { children: suppliedChildren, ...attributes } = (props ?? {}) as Props & Attributes
   const content =
     children.length === 0 ? suppliedChildren : children.length === 1 ? children[0] : children
 
   if (typeof type === "function") {
     const supplied = content === undefined ? attributes : { ...attributes, children: content }
-    // biome-ignore lint/nursery/noUnsafeTypeAssertion: overloads validate component props before reserved attributes are removed
+    // biome-ignore lint/nursery/noUnsafeTypeAssertion: public factories validate the component's props before creating its deferred render
     const values = supplied as TProps
 
     return { kind: "component", type, props: supplied, key: undefined, render: () => type(values) }
   }
 
   return {
-    kind: "host",
+    kind: "native",
     tag: type,
     key: undefined,
     props: attributes,
@@ -126,46 +191,48 @@ function h<TProps>(
   }
 }
 
-function isChildArray(child: Child): child is ReadonlyArray<Child> {
+// biome-ignore lint/nursery/noUnsafeTypeAssertion: internal callers have already validated props; share h's implementation without its public overload restrictions
+const createElementUnchecked = h as ElementFactory
+
+function isChildArray(child: Node): child is ReadonlyArray<Node> {
   return Array.isArray(child)
 }
 
 /**
  * Groups children without adding an HTML element.
  */
-const Fragment = ({ children }: { readonly children?: Child }): Child => children
+const Fragment: Component<{ readonly children?: Node }> = ({ children }) => children
 
 function div(
-  props?: Props & HostAttributes<HTMLDivElement>,
-  children?: ReadonlyArray<Child>,
-): HostVNode {
+  props?: HTMLAttributes<HTMLDivElement>,
+  children?: ReadonlyArray<Node>,
+): NativeElement {
   return h("div", props, children)
 }
 
 function span(
-  props?: Props & HostAttributes<HTMLSpanElement>,
-  children?: ReadonlyArray<Child>,
-): HostVNode {
+  props?: HTMLAttributes<HTMLSpanElement>,
+  children?: ReadonlyArray<Node>,
+): NativeElement {
   return h("span", props, children)
 }
 
 function button(
-  props?: Props & HostAttributes<HTMLButtonElement>,
-  children?: ReadonlyArray<Child>,
-): HostVNode {
+  props?: HTMLAttributes<HTMLButtonElement>,
+  children?: ReadonlyArray<Node>,
+): NativeElement {
   return h("button", props, children)
 }
 
 export type {
   Attributes,
-  Child,
   Component,
-  ComponentVNode,
-  ElementForTag,
-  HostAttributes,
-  HostVNode,
+  ComponentElement,
+  Element,
+  ElementProps,
   Key,
+  NativeElement,
+  Node,
   Props,
-  VNode,
 }
-export { Fragment, button, div, h, isChildArray, isVNode, span }
+export { Fragment, button, createElementUnchecked, div, h, isChildArray, isElement, span }

@@ -1,8 +1,8 @@
 import { onTestFinished } from "vitest"
 
-import { type Child, type Root, type Snapshot, act, mount, snapshot } from "../src"
+import { type Node, type Root, type Snapshot, act, mount, snapshot } from "../src"
 
-function render(node: Child, options: { container?: HTMLElement } = {}) {
+function render(node: Node, options: { container?: HTMLElement } = {}) {
   const container = options.container ?? document.createElement("main")
   let root: Root
 

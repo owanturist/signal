@@ -9,8 +9,11 @@ describe("initial", () => {
     { name: "promise", listener: () => Promise.resolve() },
   ])("rejects a $name cleanup result", ({ listener }) => {
     const App = () => {
-      // @ts-expect-error Only a cleanup function or undefined is supported.
-      useEffect(listener, [])
+      useEffect(
+        // @ts-expect-error Only a cleanup function or undefined is supported.
+        listener,
+        [],
+      )
       return null
     }
 

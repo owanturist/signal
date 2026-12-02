@@ -1,8 +1,15 @@
 import { Signal } from "@owanturist/signal"
-import { use, useEffect } from "@owanturist/signal-dom"
+import { type NativeElementAttributes, use, useEffect } from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 
 import { render } from "../../helpers"
+
+declare module "@owanturist/signal-dom" {
+  interface IntrinsicElements {
+    "signal-dom-probe": NativeElementAttributes<HTMLElement>
+    "signal-dom-updating-probe": NativeElementAttributes<HTMLElement>
+  }
+}
 
 describe("initial", () => {
   it("connects custom elements with their properties and children already populated", ({

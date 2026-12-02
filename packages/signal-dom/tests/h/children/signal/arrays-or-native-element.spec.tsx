@@ -1,12 +1,12 @@
 import { Signal } from "@owanturist/signal"
-import type { Child } from "@owanturist/signal-dom"
+import type { Node } from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 
 import { render } from "../../../helpers"
 
 describe("replacement", () => {
   it("retains its position between siblings as output changes shape", () => {
-    const source = Signal<Child>(null)
+    const source = Signal<Node>(null)
 
     const { act } = render(
       <section aria-label="Preview">

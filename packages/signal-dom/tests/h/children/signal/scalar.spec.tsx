@@ -1,5 +1,5 @@
 import { type ReadableSignal, Signal } from "@owanturist/signal"
-import { type Child, act, mount, snapshot, use } from "@owanturist/signal-dom"
+import { type Node, act, mount, snapshot, use } from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 
 import { render } from "../../../helpers"
@@ -89,7 +89,7 @@ describe("replacement", () => {
         return second.read(monitor)
       },
     }
-    const selected = Signal<Child>()
+    const selected = Signal<Node>()
 
     selected.write(firstChild)
 

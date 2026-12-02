@@ -18,7 +18,11 @@ describe("initial", () => {
       return (
         <div>
           <p ref={element}>ready</p>
-          <button type="button" onClick="invalid">
+          <button
+            type="button"
+            // @ts-expect-error An invalid listener deliberately triggers a DOM commit failure.
+            onClick="invalid"
+          >
             broken
           </button>
         </div>
@@ -63,7 +67,11 @@ describe("update", () => {
       return (
         <ErrorBoundary fallback={<p>failed</p>}>
           <Content active={!failing} />
-          <button type="button" onClick={failing ? "invalid" : () => undefined}>
+          <button
+            type="button"
+            // @ts-expect-error An invalid listener deliberately triggers a DOM commit failure.
+            onClick={failing ? "invalid" : () => undefined}
+          >
             action
           </button>
         </ErrorBoundary>

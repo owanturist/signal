@@ -3,7 +3,7 @@
 import { Signal } from "@owanturist/signal"
 import { act, mount, use, useEffect } from "@owanturist/signal-dom"
 
-describe("host-render", () => {
+describe("component-render", () => {
   it("runs after every render with the current closure", () => {
     const log: Array<number> = []
 

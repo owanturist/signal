@@ -2,7 +2,7 @@ import type { Monitor } from "@owanturist/signal"
 
 import type { Instance, Slot } from "./instance"
 import { getActiveMonitor } from "./monitor"
-import { type Key, isVNode } from "./node"
+import { type Key, isElement } from "./node"
 
 /**
  * The component instance being rendered, with the scope its `use*` calls are identified in.
@@ -95,7 +95,7 @@ function keyed<TResult>(id: Key, execute: () => TResult): TResult {
   const result = runInScope(id, execute)
 
   // the outermost key wins, so a loop can re-key a node that a custom hook already keyed
-  return isVNode(result) ? { ...result, key: id } : result
+  return isElement(result) ? { ...result, key: id } : result
 }
 
 /**

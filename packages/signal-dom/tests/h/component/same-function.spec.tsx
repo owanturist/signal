@@ -1,5 +1,5 @@
 import { Signal } from "@owanturist/signal"
-import { type Child, act, keyed, mount, use, useEffect, useRef } from "@owanturist/signal-dom"
+import { type Node, act, keyed, mount, use, useEffect, useRef } from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 import userEvent from "@testing-library/user-event"
 
@@ -213,7 +213,7 @@ describe("removal", () => {
       return <span>{label}</span>
     }
 
-    const Conditional = ({ open, children }: { open: boolean; children: Child }) =>
+    const Conditional = ({ open, children }: { open: boolean; children: Node }) =>
       open ? <div>{children}</div> : null
 
     const App = () => {
