@@ -168,7 +168,7 @@ DOM bindings are one-way; input edits need an event handler to write back to the
 - **Use virtual DOM.** Build on the existing reconciler to preserve ordinary JavaScript branches, loops, and helpers. Revisit compiled direct DOM updates only if measurements justify the added complexity.
 - **Identify hooks by call site, scope, and type.** The compiler supplies call-site ids and custom hook scopes. Repeating one hook call site within the same scope during a render throws.
 - **Hook lifetimes follow committed renders.** Skipping a hook drops its retained value or cleans up its effect. Calling it again starts a fresh lifetime. Declare a hook before a branch or early return when its value should survive that branch becoming inactive.
-- **Refs retain values directly.** `useRef(initial)` returns the initial value, without an object wrapper. A function is a lazy initializer called once per lifetime with an untracked monitor. To retain a function, return it from an initializer. Use signals for values that should trigger rendering.
+- **Refs retain values directly.** `useRef(initial)` returns the initial value, without an object wrapper. A function is a lazy initializer called once per lifetime with no arguments. Both `use(signal)` and `untracked(signal)` read without subscribing during initialization. To retain a function, return it from an initializer; its reads follow where it is later called. Use signals for values that should trigger rendering.
 - **Keys cover hooks and children.** `keyed(id, fn)` scopes hooks inside `fn` and keys the node it returns; the outermost key wins. Use item keys in loops. Unkeyed children are matched by their index among siblings of the same type. For repeated children of one type, retained values stay at their positions when items reorder.
 - **Each mount is independent.** Its renders and effect re-runs batch into a microtask. Unmounting cancels its pending work. Shared signals can schedule multiple roots without coupling their queues.
 - **Prepare before committing.** Component functions run synchronously. The renderer prepares their output before changing DOM or committed hooks; suspended attempts are discarded. Replacement ref initializers run during preparation, before the previous component's cleanup. Children currently re-render with their parent; memoization is not implemented.
@@ -177,7 +177,7 @@ DOM bindings are one-way; input edits need an event handler to write back to the
 
 `use(signal)` returns the signal's value and tracks the rendering component or running effect. Signal and reader calls read untracked during ref initialization, DOM ref callbacks, effect cleanup, and JSX event handlers. Synchronous helpers, `keyed` callbacks, and nested reader callbacks share their caller's monitor. Calls in timers, promise continuations, manually registered event listeners, and ordinary outside code throw rather than silently reading untracked. Reading a signal that holds a promise returns that promise; use it separately during render to suspend.
 
-`use((monitor) => result)` supplies the active monitor for custom readers or multiple reads. Without a monitor supplied by signal-dom, use `untracked(signal)` or `untracked((monitor) => result)` from `@owanturist/signal` for signal reads. It can also bypass tracking during render or an effect. A `useRef` initializer receives an untracked monitor, and `use` inside it uses that same monitor. A function returned by the initializer uses the context where it is later called: it tracks during render or an effect, and rejects ordinary outside calls.
+`use((monitor) => result)` supplies the active monitor for custom readers or multiple reads. For reads outside signal-dom's synchronous callbacks, use `untracked(signal)` or `untracked((monitor) => result)` from `@owanturist/signal`. It can also bypass tracking during render or an effect.
 
 JSX event handlers supply an untracked monitor only for their synchronous execution. After `await`, use `untracked` for signal reads. Handlers registered directly with `addEventListener` do not receive a monitor from signal-dom. Promise reads and hook registration still require rendering.
 
@@ -252,8 +252,6 @@ The [tests](./tests) cover these contracts. DOM tests use Testing Library querie
 ## Roadmap
 
 **Typed DOM props.** Add element-specific attribute and property definitions accepting `Bindable<T> = T | ReadableSignal<T>` so TypeScript checks signal value types.
-
-**Zero-argument ref initializers.** Remove the monitor argument from `useRef(init)` and recommend `untracked` from `@owanturist/signal` for explicit initial reads. Preserve untracked synchronous `use` reads and the invocation context of functions returned by initializers. Update types, documentation, contracts, and focused tests.
 
 **Context.** Introduce typed context providers and `use(context)` to read the closest provider's value during rendering. Complete this before adding contextual error boundary access.
 

@@ -1,4 +1,4 @@
-import { type Monitor, Signal } from "@owanturist/signal"
+import { type Monitor, Signal, untracked } from "@owanturist/signal"
 import { act, keyed, lazy, mount, use, useEffect, useRef } from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 import userEvent from "@testing-library/user-event"
@@ -656,8 +656,12 @@ describe("render-callback-prop", () => {
   it.each([
     { storage: "model", retain: (source: Signal<number>) => source },
     {
-      storage: "parent ref",
-      retain: (source: Signal<number>) => useRef((monitor) => Signal(source.read(monitor))),
+      storage: "parent ref with untracked",
+      retain: (source: Signal<number>) => useRef(() => Signal(untracked(source))),
+    },
+    {
+      storage: "parent ref with use",
+      retain: (source: Signal<number>) => useRef(() => Signal(use(source))),
     },
   ])(
     "subscribes receiving children through shared and forwarded callbacks: $storage",

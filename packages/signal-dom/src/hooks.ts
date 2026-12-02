@@ -1,4 +1,4 @@
-import type { Destructor, Monitor } from "@owanturist/signal"
+import type { Destructor } from "@owanturist/signal"
 
 import { getOwner } from "./owner"
 
@@ -12,8 +12,8 @@ function requireCompiler(hook: string, ..._args: ReadonlyArray<unknown>): never 
  * Retains the initial value directly for this call site's lifetime, without a wrapper.
  * Requires the signal-dom hooks compiler. Enclosing keys and custom hook scopes define its identity.
  *
- * A function is a lazy initializer, called once with an untracked monitor.
- * Signal reads through `use`, the supplied monitor, or `untracked` are untracked.
+ * A function is a lazy initializer, called once with no arguments.
+ * Both `use(signal)` and `untracked(signal)` read without subscribing during initialization.
  * To retain a function, return it from an initializer. Its later reads follow
  * the context where that function is called.
  * Later initial arguments do not replace the saved value.
@@ -23,7 +23,7 @@ function requireCompiler(hook: string, ..._args: ReadonlyArray<unknown>): never 
  * Calling it again starts a fresh lifetime. Declare it before a branch or early return
  * when its value should survive that branch becoming inactive.
  */
-function useRef<TValue>(initial: TValue | ((monitor: Monitor) => TValue)): TValue {
+function useRef<TValue>(initial: TValue | (() => TValue)): TValue {
   return requireCompiler("useRef", initial)
 }
 

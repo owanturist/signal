@@ -1,4 +1,4 @@
-import { type Monitor, Signal } from "@owanturist/signal"
+import { Signal, untracked } from "@owanturist/signal"
 import {
   ErrorBoundary,
   act,
@@ -15,19 +15,26 @@ import userEvent from "@testing-library/user-event"
 import { render, text } from "../helpers"
 
 describe("component-render", () => {
-  it("passes exactly one untracked monitor without subscribing the component", ({ monitor }) => {
+  it("calls the initializer without arguments and retains its value without subscribing", () => {
+    const log: Array<unknown> = []
+
     const source = Signal(1)
     const tick = Signal(0)
-    const onRender = vi.fn()
-    const init = vi.fn((monitor: Monitor) => source.read(monitor))
 
     const App = () => {
       use(tick)
-      onRender()
+      log.push("render")
 
-      const value = useRef(init)
+      const value = useRef((...args: []) => {
+        log.push(args)
+
+        return untracked(source)
+      })
 
       expectTypeOf(value).toEqualTypeOf<number>()
+      expectTypeOf(useRef<number>)
+        .parameter(0)
+        .toEqualTypeOf<number | (() => number)>()
 
       return <div>{value}</div>
     }
@@ -35,23 +42,19 @@ describe("component-render", () => {
     const root = mount(<App />)
 
     expect(text(root)).toBe("1")
-    expect(source.read(monitor)).toBe(1)
-    expect(init).toHaveBeenCalledExactlyOnceWith(monitor)
-    expect(onRender).toHaveBeenCalledOnce()
+    expect(log).toStrictEqual(["render", []])
 
     act(root, () => {
       source.write(2)
     })
-    expect(source.read(monitor)).toBe(2)
-    expect(onRender).toHaveBeenCalledOnce()
     expect(text(root)).toBe("1")
+    expect(log).toStrictEqual(["render", []])
 
     act(root, () => {
       tick.write(1)
     })
-    expect(onRender).toHaveBeenCalledTimes(2)
-    expect(init).toHaveBeenCalledOnce()
     expect(text(root)).toBe("1")
+    expect(log).toStrictEqual(["render", [], "render"])
 
     root.unmount()
   })

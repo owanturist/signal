@@ -1,16 +1,14 @@
-import type { Destructor, Monitor } from "@owanturist/signal"
+import type { Destructor } from "@owanturist/signal"
 
 import { EffectSlot } from "./effect-slot"
 import { runWithMonitor, untrackedMonitor } from "./monitor"
 import { getHookOwner, identify, runAsOwner } from "./owner"
 
-function isInitializer<TValue>(
-  initial: TValue | ((monitor: Monitor) => TValue),
-): initial is (monitor: Monitor) => TValue {
+function isInitializer<TValue>(initial: TValue | (() => TValue)): initial is () => TValue {
   return typeof initial === "function"
 }
 
-function useRef<TValue>(id: string, initial: TValue | ((monitor: Monitor) => TValue)): TValue {
+function useRef<TValue>(id: string, initial: TValue | (() => TValue)): TValue {
   const owner = getHookOwner("useRef")
   const identity = identify(owner, "ref", id)
   const slot = owner.instance.claim(identity)
@@ -21,9 +19,7 @@ function useRef<TValue>(id: string, initial: TValue | ((monitor: Monitor) => TVa
   }
 
   const value = isInitializer(initial)
-    ? runAsOwner({ ...owner, initializing: true }, () =>
-        runWithMonitor(untrackedMonitor, () => initial(untrackedMonitor)),
-      )
+    ? runAsOwner({ ...owner, initializing: true }, () => runWithMonitor(untrackedMonitor, initial))
     : initial
 
   owner.instance.store(identity, { kind: "ref", value })
