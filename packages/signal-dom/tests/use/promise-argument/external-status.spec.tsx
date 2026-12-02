@@ -37,6 +37,37 @@ describe("fulfillment", () => {
 
 describe("external-status", () => {
   it.each([
+    { status: "pending" },
+    { status: "fulfilled", value: "changed" },
+    { status: "rejected", reason: new Error("changed") },
+  ])("retains the first terminal result when metadata changes to $status", (fields) => {
+    const promise = Promise.resolve("ready")
+    Object.assign(promise, { status: "fulfilled", value: "ready" })
+    const tick = Signal(0)
+
+    const Content = () => {
+      use(tick)
+      return <p>{use(promise)}</p>
+    }
+
+    const { act } = render(
+      <SuspenseBoundary fallback={<p>loading</p>}>
+        <Content />
+      </SuspenseBoundary>,
+    )
+
+    expect(screen.getByText("ready")).toBeInTheDocument()
+
+    act(() => {
+      Object.assign(promise, fields)
+      tick.write(1)
+    })
+
+    expect(screen.getByText("ready")).toBeInTheDocument()
+    expect(screen.queryByText("loading")).not.toBeInTheDocument()
+  })
+
+  it.each([
     {
       status: "fulfilled",
       fields: { value: "ready" },

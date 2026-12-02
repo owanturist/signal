@@ -1,4 +1,4 @@
-name: Contract links
+name: Contracts
 
 on:
   pull_request:
@@ -11,12 +11,15 @@ on:
       - ".github/workflows/contracts.yml"
 
 jobs:
-  contract-links:
-    name: Check contract file links
+  contracts:
+    name: Check contract matrices
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7.0.1
 
-      - name: Check contract file links
-        run: node packages/signal-dom/scripts/check-contract-links.mjs
+      - name: Setup environment
+        uses: ./.github/actions/setup-env
+
+      - name: Check contract matrices
+        run: pnpm check:contracts

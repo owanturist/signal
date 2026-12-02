@@ -1,6 +1,7 @@
 import { CONTROLLED_PROPERTIES, disposeBindings, patchBinding } from "./dom-bindings"
 import { writeRef } from "./dom-refs"
-import type { ErrorHandler } from "./error-handler"
+import { captureError } from "./error-handler"
+import type { Instance } from "./instance"
 import { runWithMonitor } from "./monitor"
 import type { Props } from "./node"
 import { runAsOwner } from "./owner"
@@ -20,7 +21,7 @@ const MS_PREFIX = /^ms-/u
 const POINTER_CAPTURE_EVENTS = new Set(["onGotPointerCapture", "onLostPointerCapture"])
 const listeners = new WeakMap<Element, Map<string, Handler>>()
 const attachedRefs = new WeakMap<Element, unknown>()
-const errorHandlers = new WeakMap<Element, ErrorHandler>()
+const errorBoundaries = new WeakMap<Element, Instance | null>()
 const CONTENT_PROPERTIES = new Set(["innerHTML", "outerHTML", "textContent", "children"])
 const UNITLESS_STYLES = new Set([
   "animationIterationCount",
@@ -221,6 +222,19 @@ function applyProperty(element: Element, name: string, previous: unknown, value:
 }
 
 function setProperty(element: Element, name: string, value: unknown): void {
+  if (name === "value" && element.localName === "select") {
+    if (Array.isArray(value)) {
+      throw new TypeError("select value must be a scalar; arrays are not supported.")
+    }
+
+    if (value == null) {
+      Reflect.set(element, "selectedIndex", -1)
+      setAttribute(element, name, value)
+
+      return
+    }
+  }
+
   const current: unknown = Reflect.get(element, name)
   const reset =
     typeof current === "boolean"
@@ -254,7 +268,7 @@ function patchProperty(
       previous,
       value,
       (before, after) => applyProperty(element, name, before, after),
-      errorHandlers.get(element),
+      errorBoundaries.get(element) ?? null,
     )
   }
 }
@@ -264,9 +278,9 @@ function patchProps(
   element: Element,
   previous: Props,
   next: Props,
-  onError: ErrorHandler,
+  errorBoundary: Instance | null,
 ): void {
-  errorHandlers.set(element, onError)
+  errorBoundaries.set(element, errorBoundary)
 
   runWithMonitor(null, () => {
     for (const name of Object.keys(previous)) {
@@ -313,7 +327,7 @@ function patchRef(element: Element, previous: unknown, next: unknown): void {
       attachedRefs.set(element, next)
       writeRef(next, element)
     } catch (error) {
-      if (!errorHandlers.get(element)?.(error)) {
+      if (!captureError(errorBoundaries.get(element) ?? null, error)) {
         throw error
       }
     }
@@ -336,11 +350,11 @@ function disposeProps(element: Element): void {
   try {
     writeRef(attached, null)
   } catch (error) {
-    if (!errorHandlers.get(element)?.(error)) {
+    if (!captureError(errorBoundaries.get(element) ?? null, error)) {
       throw error
     }
   } finally {
-    errorHandlers.delete(element)
+    errorBoundaries.delete(element)
   }
 }
 

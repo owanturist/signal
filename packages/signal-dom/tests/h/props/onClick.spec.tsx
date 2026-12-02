@@ -1,4 +1,4 @@
-import { Signal } from "@owanturist/signal"
+import { Signal, untracked } from "@owanturist/signal"
 import { keyed, use, useEffect } from "@owanturist/signal-dom"
 import { fireEvent, screen } from "@testing-library/dom"
 import userEvent from "@testing-library/user-event"
@@ -169,15 +169,16 @@ describe("unmount", () => {
 })
 
 describe("tracking-owner", () => {
-  it("keeps reads untracked even when dispatched by an effect", ({ monitor }) => {
+  it("keeps reads untracked even when dispatched by an effect", async ({ monitor }) => {
     const log: Array<number> = []
 
+    const user = userEvent.setup()
     const source = Signal(0)
     const ref = Signal<HTMLButtonElement | null>(null)
 
     const App = () => {
       useEffect(() => {
-        fireEvent.click(ref.read(monitor)!)
+        untracked(ref)!.click()
       }, [])
 
       return (
@@ -205,7 +206,7 @@ describe("tracking-owner", () => {
 
     expect(log).toStrictEqual([0])
 
-    fireEvent.click(ref.read(monitor)!)
+    await user.click(screen.getByRole("button", { name: "click" }))
 
     expect(log).toStrictEqual([0, 1])
 
@@ -214,9 +215,22 @@ describe("tracking-owner", () => {
 })
 
 describe("errors", () => {
-  it.each([null, false])("disconnects the native listener when replaced with %s", (empty) => {
+  it("rejects a signal-valued handler instead of treating it as a binding", () => {
+    const handler = Signal(() => undefined)
+
+    expect(() =>
+      render(
+        <button type="button" onClick={handler}>
+          action
+        </button>,
+      ),
+    ).toThrow("onClick must be a function, null, or undefined.")
+  })
+
+  it.each([null, false])("disconnects the native listener when replaced with %s", async (empty) => {
     const log: Array<string> = []
 
+    const user = userEvent.setup()
     const enabled = Signal(true)
 
     const App = () => (
@@ -238,12 +252,12 @@ describe("errors", () => {
 
     expect(log).toStrictEqual([])
 
-    screen.getByRole("button", { name: "action" }).click()
+    await user.click(screen.getByRole("button", { name: "action" }))
 
     expect(log).toStrictEqual(["click"])
 
     act(() => enabled.write(false))
-    screen.getByRole("button", { name: "action" }).click()
+    await user.click(screen.getByRole("button", { name: "action" }))
 
     expect(log).toStrictEqual(["click"])
   })

@@ -54,15 +54,29 @@ class EffectSlot {
     this.scheduler.unscheduleEffect(this)
     this.isInvalidated = false
     this.previousDependencies = this.dependencies?.slice()
-    if (!this.runCleanup()) {
+    const { disconnect } = this
+    if (disconnect === null || !this.runCleanup() || this.disconnect !== disconnect) {
       return
     }
     // a fresh monitor drops the previous run's signal dependencies
     try {
       this.cleanup = runAsOwner(null, () => runWithMonitor(this.factory.create(), this.listener))
+      if (this.cleanup !== undefined && typeof this.cleanup !== "function") {
+        const result: unknown = this.cleanup
+        this.cleanup = undefined
+        // An unsupported async listener must not leave an unhandled rejection behind.
+        Promise.resolve(result).catch(() => undefined)
+        throw new TypeError("useEffect must return a cleanup function or undefined.")
+      }
     } catch (error) {
       if (!this.onError(error)) {
         throw error
+      }
+    } finally {
+      if (this.disconnect !== disconnect) {
+        // Disposal can happen inside the listener, before it returns its cleanup.
+        disconnect()
+        this.runCleanup()
       }
     }
   }

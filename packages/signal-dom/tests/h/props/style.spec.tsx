@@ -72,6 +72,54 @@ describe("removal", () => {
 })
 
 describe("input-contract", () => {
+  it("converts vendor prefixes using CSS property names", () => {
+    const log: Array<unknown> = []
+
+    const apply = CSSStyleDeclaration.prototype.setProperty
+    // Happy DOM does not retain these vendor declarations; inspect the native setter inputs.
+    vi.spyOn(CSSStyleDeclaration.prototype, "setProperty").mockImplementation(function (
+      this: CSSStyleDeclaration,
+      name,
+      value,
+      priority,
+    ) {
+      log.push([name, value])
+      apply.call(this, name, value, priority)
+    })
+
+    render(
+      <div
+        role="status"
+        aria-label="Preview"
+        style={{ WebkitTransform: "scale(2)", msTransform: "scale(3)" }}
+      />,
+    )
+
+    expect(screen.getByRole("status", { name: "Preview" })).toBeInTheDocument()
+    expect(log).toStrictEqual([
+      ["-webkit-transform", "scale(2)"],
+      ["-ms-transform", "scale(3)"],
+    ])
+  })
+
+  it.each([null, undefined, false, true])("clears individual style values set to %s", (empty) => {
+    const style = Signal<unknown>({ width: 20, "--accent": "red" })
+
+    const App = () => <div role="status" aria-label="Preview" style={use(style)} />
+
+    const { act } = render(<App />)
+
+    const element = screen.getByRole("status", { name: "Preview" })
+
+    expect(element.style.width).toBe("20px")
+    expect(element.style.getPropertyValue("--accent")).toBe("red")
+
+    act(() => style.write({ width: empty, "--accent": empty }))
+
+    expect(element.style.width).toBe("")
+    expect(element.style.getPropertyValue("--accent")).toBe("")
+  })
+
   it("serializes raw numeric custom properties and updates SVG styles", () => {
     const count = Signal(2)
 

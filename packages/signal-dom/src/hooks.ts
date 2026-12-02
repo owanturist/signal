@@ -15,6 +15,7 @@ function requireCompiler(hook: string, ..._args: ReadonlyArray<unknown>): never 
  * A function is a lazy initializer, called once with an untracked monitor.
  * Reads through `use(signal)` inside it are also untracked. To retain a function,
  * return it from an initializer. Later initial arguments do not replace the saved value.
+ * Initializers cannot register hooks; promise reads may still suspend their render.
  *
  * The first committed render that skips this hook drops the value.
  * Calling it again starts a fresh lifetime. Declare it before a branch or early return
@@ -39,6 +40,7 @@ function useRef<TValue>(initial: TValue | ((monitor: Monitor) => TValue)): TValu
  * Re-runs wait for this root's pending renders and use the latest render's closure.
  * The listener's returned cleanup runs untracked before a re-run, when a committed
  * render skips this hook, or on unmount. Calling an inactive hook starts a fresh lifetime.
+ * Listeners must be synchronous and return only a cleanup function or undefined.
  */
 function useEffect(listener: () => Destructor, dependencies?: ReadonlyArray<unknown>): void {
   requireCompiler("useEffect", listener, dependencies)

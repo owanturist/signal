@@ -44,3 +44,33 @@ describe("update", () => {
     unmount()
   })
 })
+
+describe("removal", () => {
+  it("resets the native property when control is removed, then preserves later edits", async () => {
+    const user = userEvent.setup()
+    const controlled = Signal(true)
+    const tick = Signal(0)
+
+    const App = () => {
+      use(tick)
+      const props = use(controlled) ? { checked: true } : {}
+      return <input type="checkbox" aria-label="Value" {...props} />
+    }
+
+    const { act } = render(<App />)
+
+    const element = screen.getByRole("checkbox", { name: "Value" })
+
+    expect(element).toBeChecked()
+
+    act(() => controlled.write(false))
+
+    expect(element).not.toBeChecked()
+
+    await user.click(element)
+
+    act(() => tick.write(1))
+
+    expect(element).toBeChecked()
+  })
+})

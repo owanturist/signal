@@ -12,6 +12,7 @@ type Snapshot = HostSnapshot | string | ReadonlyArray<Snapshot>
 
 /**
  * Returns a plain copy of this root's current output, without exposing DOM nodes.
+ * Props containers and child arrays are copied; nested application values are shared.
  */
 function snapshot(root: Root): null | Snapshot {
   return snapshotRendered(root[ROOT_STATE].rendered)
@@ -32,7 +33,7 @@ function snapshotRendered(rendered: Rendered): null | Snapshot {
     case "host":
       return {
         tag: rendered.node.tag,
-        props: rendered.node.props,
+        props: { ...rendered.node.props },
         children: rendered.children.flatMap((child) => snapshotRendered(child) ?? []),
       }
   }

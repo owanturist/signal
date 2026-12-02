@@ -1,5 +1,5 @@
 import { Signal } from "@owanturist/signal"
-import { type Child, act, mount, use, useEffect } from "@owanturist/signal-dom"
+import { type Child, act, lazy, mount, use, useEffect, useRef } from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 import userEvent from "@testing-library/user-event"
 
@@ -427,5 +427,157 @@ describe("dependency-mode-change", () => {
     expect(log).toStrictEqual(["start"])
 
     root.unmount()
+  })
+})
+
+describe("use-reader-callback (use(reader))", () => {
+  it("registers and cleans the executing component effect", () => {
+    const log: Array<unknown> = []
+
+    const tick = Signal(0)
+    const callbackTick = Signal(0)
+
+    const App = () => {
+      const value = use(tick)
+
+      return (
+        <p>
+          {use((monitor) => {
+            log.push([value, callbackTick.read(monitor)])
+
+            useEffect(() => {
+              log.push("start")
+              return () => {
+                log.push("stop")
+              }
+            }, [])
+            return "ready"
+          })}
+        </p>
+      )
+    }
+
+    const { act, unmount } = render(<App />)
+
+    expect(screen.getByText("ready")).toBeInTheDocument()
+    expect(log).toStrictEqual([[0, 0], "start"])
+
+    act(() => tick.write(1))
+
+    expect(log).toStrictEqual([[0, 0], "start", [1, 0]])
+
+    act(() => callbackTick.write(1))
+
+    expect(log).toStrictEqual([[0, 0], "start", [1, 0], [1, 1]])
+
+    unmount()
+    expect(log).toStrictEqual([[0, 0], "start", [1, 0], [1, 1], "stop"])
+  })
+})
+
+describe("readable-read", () => {
+  it("rejects registration without a rendering component owner", () => {
+    const log: Array<unknown> = []
+
+    const title = {
+      read() {
+        useEffect(() => {
+          log.push("start")
+          return () => {
+            log.push("stop")
+          }
+        }, [log.push])
+        return "ready"
+      },
+    }
+
+    expect(() =>
+      render(
+        <button type="button" title={title}>
+          preview
+        </button>,
+      ),
+    ).toThrow("useEffect can only be called while a component renders")
+    expect(log).toStrictEqual([])
+  })
+
+  it("registers and cleans the executing component effect", () => {
+    const log: Array<unknown> = []
+
+    const tick = Signal(0)
+
+    const App = () => {
+      use(tick)
+      return (
+        <p>
+          {use({
+            read() {
+              useEffect(() => {
+                log.push("start")
+                return () => {
+                  log.push("stop")
+                }
+              }, [])
+              return "ready"
+            },
+          })}
+        </p>
+      )
+    }
+
+    const { act, unmount } = render(<App />)
+
+    expect(screen.getByText("ready")).toBeInTheDocument()
+    expect(log).toStrictEqual(["start"])
+
+    act(() => tick.write(1))
+
+    expect(log).toStrictEqual(["start"])
+
+    unmount()
+    expect(log).toStrictEqual(["start", "stop"])
+  })
+})
+
+describe("use-ref-initializer (useRef(init))", () => {
+  it("rejects registration inside a retained initializer", () => {
+    const log: Array<unknown> = []
+
+    const App = () => {
+      useRef(() => {
+        useEffect(() => {
+          log.push("start")
+          return () => {
+            log.push("stop")
+          }
+        }, [])
+        return null
+      })
+      return null
+    }
+
+    expect(() => render(<App />)).toThrow("useEffect cannot be called inside a useRef initializer")
+    expect(log).toStrictEqual([])
+  })
+})
+
+describe("lazy-loader", () => {
+  it("rejects registration without a rendering component owner", () => {
+    const log: Array<unknown> = []
+
+    const Content = lazy(() => {
+      useEffect(() => {
+        log.push("start")
+        return () => {
+          log.push("stop")
+        }
+      }, [])
+      return Promise.resolve({ default: () => null })
+    })
+
+    expect(() => render(<Content />)).toThrow(
+      "useEffect can only be called while a component renders",
+    )
+    expect(log).toStrictEqual([])
   })
 })

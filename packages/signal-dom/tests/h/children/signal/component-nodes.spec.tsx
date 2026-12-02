@@ -67,7 +67,7 @@ describe("replacement", () => {
 
     const first = keyed("first", () => <Counter label="first" />)
     const second = keyed("second", () => <Counter label="second" />)
-    const source = Signal<Child>([first, second])
+    const source = Signal([first, second])
 
     const { act } = render(source)
 
@@ -114,7 +114,7 @@ describe("unmount", () => {
 
     const first = keyed("first", () => <Content label="first" />)
     const second = keyed("second", () => <Content label="second" />)
-    const source = Signal<Child>([first, second])
+    const source = Signal([first, second])
 
     const { act, unmount } = render(source)
 

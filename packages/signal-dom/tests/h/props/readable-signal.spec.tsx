@@ -1,4 +1,4 @@
-import { type ReadableSignal, Signal } from "@owanturist/signal"
+import { type Monitor, type ReadableSignal, Signal } from "@owanturist/signal"
 import { use } from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 
@@ -112,4 +112,58 @@ describe("commit-order-and-roots", () => {
     expect(screen.getByRole("button", { name: "action" })).toHaveClass("second")
     expect(log).toStrictEqual(["read", "read", "read", "read"])
   })
+})
+
+describe("errors-and-owner", () => {
+  it("keeps native property application outside binding-read tracking", () => {
+    const log: Array<string> = []
+
+    const tracked = Signal(0)
+    const unrelated = Signal("first")
+    const title = {
+      read(monitor: Monitor) {
+        tracked.read(monitor)
+        log.push("read")
+        return { toString: () => use(unrelated) }
+      },
+    }
+
+    const { act } = render(
+      <button type="button" title={title}>
+        preview
+      </button>,
+    )
+
+    expect(screen.getByRole("button", { name: "preview" })).toHaveAttribute("title", "first")
+    expect(log).toStrictEqual(["read"])
+
+    act(() => unrelated.write("second"))
+
+    expect(screen.getByRole("button", { name: "preview" })).toHaveAttribute("title", "first")
+    expect(log).toStrictEqual(["read"])
+
+    act(() => tracked.write(1))
+
+    expect(screen.getByRole("button", { name: "preview" })).toHaveAttribute("title", "second")
+    expect(log).toStrictEqual(["read", "read"])
+  })
+
+  it.each([
+    { name: "signal", value: Signal("inner"), expected: "inner" },
+    { name: "promise", value: Promise.resolve("inner"), expected: "[object Promise]" },
+  ])(
+    "does not recursively unwrap a $name returned by a property binding",
+    ({ value, expected }) => {
+      const source = { read: () => value }
+
+      render(
+        <button type="button" title={source}>
+          preview
+        </button>,
+      )
+
+      expect(screen.getByRole("button", { name: "preview" })).toHaveAttribute("title", expected)
+      expect(value).not.toHaveProperty("status")
+    },
+  )
 })

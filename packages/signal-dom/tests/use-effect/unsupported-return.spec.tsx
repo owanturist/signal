@@ -1,0 +1,19 @@
+import { useEffect } from "@owanturist/signal-dom"
+
+import { render } from "../helpers"
+
+describe("initial", () => {
+  it.each([
+    { name: "number", listener: () => 1 },
+    { name: "null", listener: () => null },
+    { name: "promise", listener: () => Promise.resolve() },
+  ])("rejects a $name cleanup result", ({ listener }) => {
+    const App = () => {
+      // @ts-expect-error Only a cleanup function or undefined is supported.
+      useEffect(listener, [])
+      return null
+    }
+
+    expect(() => render(<App />)).toThrow("useEffect must return a cleanup function or undefined.")
+  })
+})

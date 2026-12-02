@@ -1,6 +1,7 @@
-import { Signal } from "@owanturist/signal"
-import { ErrorBoundary, use, useEffect } from "@owanturist/signal-dom"
+import { type ReadableSignal, Signal } from "@owanturist/signal"
+import { ErrorBoundary, keyed, use, useEffect } from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
+import userEvent from "@testing-library/user-event"
 
 import { render } from "../helpers"
 
@@ -401,7 +402,8 @@ describe("unmount", () => {
 })
 
 describe("event-handler", () => {
-  it("leaves handler errors to the caller while scheduled render errors reach the boundary", () => {
+  it("leaves handler errors to the caller while scheduled render errors reach the boundary", async () => {
+    const user = userEvent.setup()
     const broken = Signal(false)
     const failure = new Error("handler failed")
 
@@ -426,7 +428,7 @@ describe("event-handler", () => {
       )
     }
 
-    const { act } = render(
+    render(
       <ErrorBoundary fallback={<p>failed</p>}>
         <Content />
       </ErrorBoundary>,
@@ -434,11 +436,12 @@ describe("event-handler", () => {
 
     expect(screen.getByRole("button", { name: "action" })).toBeInTheDocument()
 
+    // Native dispatch preserves the synchronous error asserted here.
     expect(() => screen.getByRole("button", { name: "action" }).click()).toThrow(failure)
 
     expect(screen.queryByText("failed")).not.toBeInTheDocument()
 
-    act(() => screen.getByRole("button", { name: "schedule" }).click())
+    await user.click(screen.getByRole("button", { name: "schedule" }))
 
     expect(screen.getByText("failed")).toBeInTheDocument()
   })
@@ -518,5 +521,124 @@ describe("promise-continuation", () => {
     })
 
     expect(screen.getByText("failed")).toBeInTheDocument()
+  })
+})
+
+describe("changed-key", () => {
+  it("replaces failed subscriptions and fallback lifecycle when the boundary key changes", () => {
+    const log: Array<string> = []
+
+    const key = Signal("first")
+    const first = Signal(true)
+    const second = Signal(true)
+
+    const Content = ({ broken }: { broken: ReadableSignal<boolean> }) => {
+      log.push("content")
+      if (use(broken)) {
+        throw new Error("failed")
+      }
+      return <p>ready</p>
+    }
+
+    const Fallback = () => {
+      useEffect(() => {
+        log.push("fallback:start")
+        return () => {
+          log.push("fallback:stop")
+        }
+      }, [])
+      return <p>failed</p>
+    }
+
+    const App = () => {
+      const name = use(key)
+      return keyed(name, () => (
+        <ErrorBoundary fallback={<Fallback />}>
+          <Content broken={name === "first" ? first : second} />
+        </ErrorBoundary>
+      ))
+    }
+
+    const { act } = render(<App />)
+
+    expect(screen.getByText("failed")).toBeInTheDocument()
+    expect(log).toStrictEqual(["content", "fallback:start"])
+
+    act(() => key.write("second"))
+
+    expect(screen.getByText("failed")).toBeInTheDocument()
+    expect(log).toStrictEqual([
+      "content",
+      "fallback:start",
+      "content",
+      "fallback:stop",
+      "fallback:start",
+    ])
+
+    act(() => first.write(false))
+
+    expect(log).toStrictEqual([
+      "content",
+      "fallback:start",
+      "content",
+      "fallback:stop",
+      "fallback:start",
+    ])
+
+    act(() => second.write(false))
+
+    expect(screen.getByText("ready")).toBeInTheDocument()
+    expect(log).toStrictEqual([
+      "content",
+      "fallback:start",
+      "content",
+      "fallback:stop",
+      "fallback:start",
+      "content",
+      "fallback:stop",
+    ])
+  })
+})
+
+describe("independent-roots", () => {
+  it("recovers failed consumers independently when they share a signal", () => {
+    const log: Array<string> = []
+
+    const broken = Signal(true)
+
+    const Content = ({ label }: { label: string }) => {
+      log.push(label)
+      if (use(broken)) {
+        throw new Error("failed")
+      }
+      return <p>{label}</p>
+    }
+
+    const first = render(
+      <ErrorBoundary fallback={<p>first failed</p>}>
+        <Content label="first" />
+      </ErrorBoundary>,
+    )
+    const second = render(
+      <ErrorBoundary fallback={<p>second failed</p>}>
+        <Content label="second" />
+      </ErrorBoundary>,
+    )
+
+    expect(screen.getByText("first failed")).toBeInTheDocument()
+    expect(screen.getByText("second failed")).toBeInTheDocument()
+    expect(log).toStrictEqual(["first", "second"])
+
+    first.act(() => broken.write(false))
+
+    expect(screen.getByText("first")).toBeInTheDocument()
+    expect(screen.getByText("second failed")).toBeInTheDocument()
+    expect(log).toStrictEqual(["first", "second", "first"])
+
+    first.unmount()
+    second.act(() => undefined)
+
+    expect(screen.getByText("second")).toBeInTheDocument()
+    expect(log).toStrictEqual(["first", "second", "first", "second"])
   })
 })

@@ -80,9 +80,10 @@ describe("update", () => {
   it("suspends the loaded component while keeping the loader cached", async () => {
     const log: Array<string> = []
 
-    const ready = Object.assign(Promise.resolve("ready"), { status: "fulfilled", value: "ready" })
+    const ready = Promise.resolve("ready")
+    Object.assign(ready, { status: "fulfilled", value: "ready" })
     const pending = deferred<string>()
-    const promise = Signal<Promise<string>>(ready)
+    const promise = Signal(ready)
 
     const Content = ({ promise }: { promise: Promise<string> }) => <p>{use(promise)}</p>
 

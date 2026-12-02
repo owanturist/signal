@@ -18,6 +18,7 @@ export default defineProject({
   },
 
   test: {
+    includeSource: ["scripts/check-contracts.mjs"],
     environment: "happy-dom",
     globals: true,
     isolate: true,

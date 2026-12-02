@@ -330,8 +330,13 @@
       "includes": ["**/*.mjs"],
       "linter": {
         "rules": {
+          "complexity": {
+            "noExcessiveCognitiveComplexity": "off",
+            "noExcessiveLinesPerFunction": "off"
+          },
           "style": {
             "useNamingConvention": "off", // devtools might use different naming conventions
+            "noExcessiveLinesPerFile": "off",
             "noDefaultExport": "off" // devtools might use default exports
           },
           "correctness": {

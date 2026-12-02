@@ -1,6 +1,7 @@
 import { Signal } from "@owanturist/signal"
 import { act, mount, use } from "@owanturist/signal-dom"
 import { within } from "@testing-library/dom"
+import userEvent from "@testing-library/user-event"
 
 describe("initial", () => {
   it("renders content into the shadow root", () => {
@@ -31,9 +32,10 @@ describe("unmount", () => {
 })
 
 describe("update", () => {
-  it("creates reactive SVG nodes and delivers native refs and events in the target", () => {
+  it("creates reactive SVG nodes and delivers native refs and events in the target", async () => {
     const log: Array<unknown> = []
 
+    const user = userEvent.setup()
     const host = document.createElement("div")
     const target = host.attachShadow({ mode: "open" })
     const queries = within(target as unknown as HTMLElement)
@@ -67,7 +69,7 @@ describe("update", () => {
     expect(queries.getByRole("button", { name: "activate" }).ownerDocument).toBe(owner)
     expect(log).toStrictEqual([])
 
-    queries.getByRole("button", { name: "activate" }).click()
+    await user.click(queries.getByRole("button", { name: "activate" }))
 
     expect(log).toStrictEqual(["click"])
 

@@ -216,7 +216,7 @@ describe("unkeyed-loop", () => {
     const tick = Signal(0)
     const first = Signal(1)
     const second = Signal(2)
-    const sources = Signal<ReadonlyArray<Signal<number>>>([first, second])
+    const sources = Signal([first, second])
 
     const Content = () => {
       log.push("render")

@@ -1,5 +1,13 @@
 import { Signal } from "@owanturist/signal"
-import { SuspenseBoundary, mount, use, useEffect, useRef } from "@owanturist/signal-dom"
+import {
+  SuspenseBoundary,
+  keyed,
+  lazy,
+  mount,
+  use,
+  useEffect,
+  useRef,
+} from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 import userEvent from "@testing-library/user-event"
 
@@ -12,9 +20,9 @@ describe("component-render", () => {
     (value) => {
       const log: Array<string> = []
 
-      const promise = Object.freeze(
-        Object.assign(Promise.resolve(value), { status: "fulfilled", value }),
-      )
+      const promise = Promise.resolve(value)
+      Object.assign(promise, { status: "fulfilled", value })
+      Object.freeze(promise)
 
       const Fallback = () => {
         log.push("fallback")
@@ -45,7 +53,8 @@ describe("use-reader-callback (use(reader))", () => {
   it("returns the available value", () => {
     const log: Array<string> = []
 
-    const promise = Object.assign(Promise.resolve("ready"), { status: "fulfilled", value: "ready" })
+    const promise = Promise.resolve("ready")
+    Object.assign(promise, { status: "fulfilled", value: "ready" })
 
     const Content = () => {
       const value = use(() => use(promise))
@@ -63,7 +72,8 @@ describe("use-reader-callback (use(reader))", () => {
   it("rejects promise access when the reader has no render owner", () => {
     const log: Array<string> = []
 
-    const promise = Object.assign(new Promise<string>(() => undefined), {
+    const promise = new Promise<string>(() => undefined)
+    Object.assign(promise, {
       status: "fulfilled",
       value: "ready",
     })
@@ -81,7 +91,8 @@ describe("use-ref-initializer (useRef(init))", () => {
   it("returns the available value once and retains it", () => {
     const log: Array<string> = []
 
-    const promise = Object.assign(Promise.resolve("ready"), {
+    const promise = Promise.resolve("ready")
+    Object.assign(promise, {
       status: "fulfilled",
       value: "ready",
     })
@@ -119,7 +130,8 @@ describe("effect-callback", () => {
   it("rejects render-only reads even when the value is available", () => {
     const log: Array<string> = []
 
-    const promise = Object.assign(Promise.resolve("ready"), {
+    const promise = Promise.resolve("ready")
+    Object.assign(promise, {
       status: "fulfilled",
       value: "ready",
     })
@@ -143,7 +155,8 @@ describe("effect-cleanup", () => {
   it("rejects render-only reads even when the value is available", () => {
     const log: Array<string> = []
 
-    const promise = Object.assign(Promise.resolve("ready"), {
+    const promise = Promise.resolve("ready")
+    Object.assign(promise, {
       status: "fulfilled",
       value: "ready",
     })
@@ -205,7 +218,8 @@ describe("event-handler", () => {
   it("rejects promise access outside component rendering", async () => {
     const log: Array<string> = []
 
-    const promise = Object.assign(new Promise<string>(() => undefined), {
+    const promise = new Promise<string>(() => undefined)
+    Object.assign(promise, {
       status: "fulfilled",
       value: "ready",
     })
@@ -238,7 +252,8 @@ describe("timer-callback", () => {
   it("rejects promise access outside component rendering", () => {
     const log: Array<string> = []
 
-    const promise = Object.assign(new Promise<string>(() => undefined), {
+    const promise = new Promise<string>(() => undefined)
+    Object.assign(promise, {
       status: "fulfilled",
       value: "ready",
     })
@@ -270,7 +285,8 @@ describe("promise-continuation", () => {
   it("rejects promise access outside component rendering", async () => {
     const log: Array<string> = []
 
-    const promise = Object.assign(new Promise<string>(() => undefined), {
+    const promise = new Promise<string>(() => undefined)
+    Object.assign(promise, {
       status: "fulfilled",
       value: "ready",
     })
@@ -304,7 +320,8 @@ describe("standalone-call", () => {
   })
 
   it("rejects a tagged available value without a rendering component", () => {
-    const promise = Object.assign(Promise.resolve("ready"), { status: "fulfilled", value: "ready" })
+    const promise = Promise.resolve("ready")
+    Object.assign(promise, { status: "fulfilled", value: "ready" })
 
     expect(() => use(promise)).toThrow("use can only be called while a component renders")
   })
@@ -314,7 +331,8 @@ describe("render-callback-prop", () => {
   it("returns the available value", () => {
     const log: Array<string> = []
 
-    const promise = Object.assign(Promise.resolve("ready"), { status: "fulfilled", value: "ready" })
+    const promise = Promise.resolve("ready")
+    Object.assign(promise, { status: "fulfilled", value: "ready" })
 
     const Content = ({ read }: { read: () => string }) => {
       const value = read()
@@ -336,7 +354,8 @@ describe("without-compiler", () => {
   it("reads an available value using the caller owner without a transform", () => {
     const log: Array<string> = []
 
-    const promise = Object.assign(Promise.resolve("ready"), { status: "fulfilled", value: "ready" })
+    const promise = Promise.resolve("ready")
+    Object.assign(promise, { status: "fulfilled", value: "ready" })
 
     const Content = () => {
       const result = readPromise(promise)
@@ -349,5 +368,62 @@ describe("without-compiler", () => {
 
     expect(screen.getByText("ready")).toBeInTheDocument()
     expect(log).toStrictEqual(["ready"])
+  })
+})
+
+describe("keyed-callback", () => {
+  it("returns the available value using the executing render owner", () => {
+    const promise = Promise.resolve("ready")
+    Object.assign(promise, { status: "fulfilled", value: "ready" })
+
+    const Content = () => <p>{keyed("value", () => use(promise))}</p>
+
+    render(<Content />)
+
+    expect(screen.getByText("ready")).toBeInTheDocument()
+  })
+})
+
+describe("readable-read", () => {
+  it("rejects promise access from an ownerless property binding", () => {
+    const promise = Promise.resolve("ready")
+    Object.assign(promise, { status: "fulfilled", value: "ready" })
+    const title = { read: () => use(promise) }
+
+    expect(() =>
+      render(
+        <button type="button" title={title}>
+          preview
+        </button>,
+      ),
+    ).toThrow(
+      "use(promise) cannot be called inside a DOM property binding. Read the promise in the component body instead.",
+    )
+  })
+
+  it("returns the available value using the executing render owner", () => {
+    const promise = Promise.resolve("ready")
+    Object.assign(promise, { status: "fulfilled", value: "ready" })
+
+    const Content = () => <p>{use({ read: () => use(promise) })}</p>
+
+    render(<Content />)
+
+    expect(screen.getByText("ready")).toBeInTheDocument()
+  })
+})
+
+describe("lazy-loader", () => {
+  it("rejects promise access without lending the loader a render owner", () => {
+    const promise = Promise.resolve("ready")
+    Object.assign(promise, { status: "fulfilled", value: "ready" })
+    const Content = lazy(() => {
+      use(promise)
+      return Promise.resolve({ default: () => <p>ready</p> })
+    })
+
+    expect(() => render(<Content />)).toThrow(
+      "use(promise) cannot be called inside a lazy loader. Return a promise from the loader instead.",
+    )
   })
 })

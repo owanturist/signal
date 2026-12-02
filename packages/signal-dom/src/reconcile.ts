@@ -26,7 +26,7 @@ function prepareComponent(
     previous?.kind === "component" &&
     previous.instance.node.type === next.type &&
     previous.instance.node.key === next.key
-  const instance = same ? previous.instance : new Instance(next, parent, scheduler)
+  const instance = same ? previous.instance : new Instance(next, parent, scheduler, context)
   const attempt = instance.begin(next, context)
 
   preparation.track(instance, attempt, !same)
@@ -50,23 +50,15 @@ function prepareComponent(
 
     const scope = instance.attach(dom)
 
-    try {
-      instance.output = outputPlan(scope)
+    instance.output = outputPlan(scope)
 
-      if (scope !== null) {
-        placeChildren(scope.parent, [instance.output], scope.before)
-      }
-
-      instance.commit(attempt)
-
-      return { kind: "component", instance }
-    } catch (error) {
-      if (!same) {
-        instance.unmount()
-      }
-
-      throw error
+    if (scope !== null) {
+      placeChildren(scope.parent, [instance.output], scope.before)
     }
+
+    instance.commit(attempt)
+
+    return { kind: "component", instance }
   }
 }
 
@@ -116,6 +108,14 @@ function prepare(
   }
 
   if (isReadableSignal(next)) {
+    for (let ancestor = parent; ancestor !== null; ancestor = ancestor.parent) {
+      const node = preparation.nodeFor(ancestor)
+
+      if (node.type === SignalChild && node.props.source === next) {
+        throw new Error("A signal child cannot contain itself.")
+      }
+    }
+
     return prepareComponent(
       scheduler,
       parent,

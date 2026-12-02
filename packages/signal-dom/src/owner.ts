@@ -7,11 +7,14 @@ import { type Key, isVNode } from "./node"
 interface Owner {
   readonly instance: Instance
   readonly scope: Array<Key>
+  readonly initializing?: boolean
 }
 
-let current: null | Owner = null
+type OwnerContext = null | Owner | "dom-property" | "lazy-loader"
 
-function runAsOwner<TResult>(owner: null | Owner, execute: () => TResult): TResult {
+let current: OwnerContext = null
+
+function runAsOwner<TResult>(owner: OwnerContext, execute: () => TResult): TResult {
   const previous = current
 
   current = owner
@@ -24,15 +27,33 @@ function runAsOwner<TResult>(owner: null | Owner, execute: () => TResult): TResu
 }
 
 function getOwner(caller: string): Owner {
-  if (current === null) {
+  if (current === null || typeof current === "string") {
     throw new Error(`${caller} can only be called while a component renders`)
   }
 
   return current
 }
 
+function isPropertyBinding(): boolean {
+  return current === "dom-property"
+}
+
+function isLazyLoader(): boolean {
+  return current === "lazy-loader"
+}
+
+function getHookOwner(caller: string): Owner {
+  const owner = getOwner(caller)
+
+  if (owner.initializing) {
+    throw new Error(`${caller} cannot be called inside a useRef initializer`)
+  }
+
+  return owner
+}
+
 function runInScope<TResult>(id: Key, execute: () => TResult): TResult {
-  if (current === null) {
+  if (current === null || typeof current === "string") {
     // outside a render there are no `use*` identities to scope, only a node to key
     return execute()
   }
@@ -68,4 +89,13 @@ function identify(owner: Owner, kind: Slot["kind"], id: string): string {
 }
 
 export type { Owner }
-export { getOwner, identify, keyed, runAsOwner, runInScope }
+export {
+  getHookOwner,
+  getOwner,
+  identify,
+  isLazyLoader,
+  isPropertyBinding,
+  keyed,
+  runAsOwner,
+  runInScope,
+}

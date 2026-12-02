@@ -1,4 +1,4 @@
-import { mount, use, useEffect, useRef } from "@owanturist/signal-dom"
+import { keyed, lazy, mount, use, useEffect, useRef } from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 import userEvent from "@testing-library/user-event"
 
@@ -9,9 +9,9 @@ describe("component-render", () => {
   it.each([new Error("request failed"), null, undefined])(
     "throws the exact reason %s without suspending",
     async (reason) => {
-      const promise = Object.freeze(
-        Object.assign(Promise.reject<string>(reason), { status: "rejected", reason }),
-      )
+      const promise = Promise.reject<string>(reason)
+      Object.assign(promise, { status: "rejected", reason })
+      Object.freeze(promise)
 
       promise.catch(() => undefined)
 
@@ -25,7 +25,8 @@ describe("component-render", () => {
 describe("use-reader-callback (use(reader))", () => {
   it("throws the exact promise rejection reason", async () => {
     const failure = new Error("request failed")
-    const promise = Object.assign(new Promise<string>(() => undefined), {
+    const promise = new Promise<string>(() => undefined)
+    Object.assign(promise, {
       status: "rejected",
       reason: failure,
     })
@@ -42,7 +43,8 @@ describe("use-reader-callback (use(reader))", () => {
   it("rejects promise access when the reader has no render owner", () => {
     const log: Array<string> = []
 
-    const promise = Object.assign(new Promise<string>(() => undefined), {
+    const promise = new Promise<string>(() => undefined)
+    Object.assign(promise, {
       status: "rejected",
       reason: new Error("request failed"),
     })
@@ -60,7 +62,8 @@ describe("use-ref-initializer (useRef(init))", () => {
   it.each([new Error("request failed"), null, undefined])(
     "throws the exact reason %s",
     async (reason) => {
-      const promise = Object.assign(Promise.reject<string>(reason), {
+      const promise = Promise.reject<string>(reason)
+      Object.assign(promise, {
         status: "rejected",
         reason,
       })
@@ -82,7 +85,8 @@ describe("effect-callback", () => {
   it("rejects promise access outside component rendering", () => {
     const log: Array<string> = []
 
-    const promise = Object.assign(new Promise<string>(() => undefined), {
+    const promise = new Promise<string>(() => undefined)
+    Object.assign(promise, {
       status: "rejected",
       reason: new Error("request failed"),
     })
@@ -106,7 +110,8 @@ describe("effect-cleanup", () => {
   it("rejects promise access outside component rendering", () => {
     const log: Array<string> = []
 
-    const promise = Object.assign(new Promise<string>(() => undefined), {
+    const promise = new Promise<string>(() => undefined)
+    Object.assign(promise, {
       status: "rejected",
       reason: new Error("request failed"),
     })
@@ -169,7 +174,8 @@ describe("event-handler", () => {
   it("rejects promise access outside component rendering", async () => {
     const log: Array<string> = []
 
-    const promise = Object.assign(new Promise<string>(() => undefined), {
+    const promise = new Promise<string>(() => undefined)
+    Object.assign(promise, {
       status: "rejected",
       reason: new Error("request failed"),
     })
@@ -202,7 +208,8 @@ describe("timer-callback", () => {
   it("rejects promise access outside component rendering", () => {
     const log: Array<string> = []
 
-    const promise = Object.assign(new Promise<string>(() => undefined), {
+    const promise = new Promise<string>(() => undefined)
+    Object.assign(promise, {
       status: "rejected",
       reason: new Error("request failed"),
     })
@@ -234,7 +241,8 @@ describe("promise-continuation", () => {
   it("rejects promise access outside component rendering", async () => {
     const log: Array<string> = []
 
-    const promise = Object.assign(new Promise<string>(() => undefined), {
+    const promise = new Promise<string>(() => undefined)
+    Object.assign(promise, {
       status: "rejected",
       reason: new Error("request failed"),
     })
@@ -262,7 +270,8 @@ describe("promise-continuation", () => {
 
 describe("standalone-call", () => {
   it("rejects promise access outside component rendering", () => {
-    const promise = Object.assign(new Promise<string>(() => undefined), {
+    const promise = new Promise<string>(() => undefined)
+    Object.assign(promise, {
       status: "rejected",
       reason: new Error("request failed"),
     })
@@ -274,7 +283,8 @@ describe("standalone-call", () => {
 describe("render-callback-prop", () => {
   it("throws the exact promise rejection reason", async () => {
     const failure = new Error("request failed")
-    const promise = Object.assign(new Promise<string>(() => undefined), {
+    const promise = new Promise<string>(() => undefined)
+    Object.assign(promise, {
       status: "rejected",
       reason: failure,
     })
@@ -294,7 +304,8 @@ describe("render-callback-prop", () => {
 describe("without-compiler", () => {
   it("throws the exact reason without a transform", async () => {
     const failure = new Error("failed")
-    const promise = Object.assign(new Promise<string>(() => undefined), {
+    const promise = new Promise<string>(() => undefined)
+    Object.assign(promise, {
       status: "rejected",
       reason: failure,
     })
@@ -302,5 +313,74 @@ describe("without-compiler", () => {
     const Content = () => readPromise(promise)
 
     await expect(async () => mount(<Content />)).rejects.toBe(failure)
+  })
+})
+
+describe("keyed-callback", () => {
+  it("throws the exact reason using the executing render owner", () => {
+    const failure = new Error("failed")
+    const promise = Promise.resolve("unused")
+    Object.assign(promise, {
+      status: "rejected",
+      reason: failure,
+    })
+
+    const Content = () => <p>{keyed("value", () => use(promise))}</p>
+
+    expect(() => render(<Content />)).toThrow(failure)
+  })
+})
+
+describe("readable-read", () => {
+  it("rejects promise access from an ownerless property binding", () => {
+    const failure = new Error("failed")
+    const promise = Promise.resolve("unused")
+    Object.assign(promise, {
+      status: "rejected",
+      reason: failure,
+    })
+    const title = { read: () => use(promise) }
+
+    expect(() =>
+      render(
+        <button type="button" title={title}>
+          preview
+        </button>,
+      ),
+    ).toThrow(
+      "use(promise) cannot be called inside a DOM property binding. Read the promise in the component body instead.",
+    )
+  })
+
+  it("throws the exact reason using the executing render owner", () => {
+    const failure = new Error("failed")
+    const promise = Promise.resolve("unused")
+    Object.assign(promise, {
+      status: "rejected",
+      reason: failure,
+    })
+
+    const Content = () => <p>{use({ read: () => use(promise) })}</p>
+
+    expect(() => render(<Content />)).toThrow(failure)
+  })
+})
+
+describe("lazy-loader", () => {
+  it("rejects promise access without lending the loader a render owner", () => {
+    const failure = new Error("failed")
+    const promise = Promise.resolve("unused")
+    Object.assign(promise, {
+      status: "rejected",
+      reason: failure,
+    })
+    const Content = lazy(() => {
+      use(promise)
+      return Promise.resolve({ default: () => <p>ready</p> })
+    })
+
+    expect(() => render(<Content />)).toThrow(
+      "use(promise) cannot be called inside a lazy loader. Return a promise from the loader instead.",
+    )
   })
 })

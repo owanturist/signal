@@ -71,3 +71,33 @@ describe("user-edits", () => {
     expect(input.value).toBe("hello")
   })
 })
+
+describe("removal", () => {
+  it("resets the native property when control is removed, then preserves later edits", async () => {
+    const user = userEvent.setup()
+    const controlled = Signal(true)
+    const tick = Signal(0)
+
+    const App = () => {
+      use(tick)
+      const props = use(controlled) ? { value: "first" } : {}
+      return <input aria-label="Value" {...props} />
+    }
+
+    const { act } = render(<App />)
+
+    const element = screen.getByRole("textbox", { name: "Value" })
+
+    expect(element).toHaveValue("first")
+
+    act(() => controlled.write(false))
+
+    expect(element).toHaveValue("")
+
+    await user.type(element, "edited")
+
+    act(() => tick.write(1))
+
+    expect(element).toHaveValue("edited")
+  })
+})

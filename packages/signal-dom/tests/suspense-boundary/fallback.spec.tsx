@@ -107,6 +107,34 @@ describe("enclosing-boundary", () => {
 })
 
 describe("update", () => {
+  it("allows a fallback dependency change to retry unchanged pending content", () => {
+    const log: Array<string> = []
+
+    const label = Signal("loading")
+    const pending = deferred<string>()
+
+    const Content = () => {
+      log.push("content")
+      return <p>{use(pending.promise)}</p>
+    }
+
+    const Fallback = () => <p>{use(label)}</p>
+
+    const { act } = render(
+      <SuspenseBoundary fallback={<Fallback />}>
+        <Content />
+      </SuspenseBoundary>,
+    )
+
+    expect(screen.getByText("loading")).toBeInTheDocument()
+    expect(log).toStrictEqual(["content"])
+
+    act(() => label.write("still loading"))
+
+    expect(screen.getByText("still loading")).toBeInTheDocument()
+    expect(log).toStrictEqual(["content", "content"])
+  })
+
   it("reveals content after reactive fallback text updates", async () => {
     const label = Signal("first loading")
     const pending = deferred<string>()
@@ -134,5 +162,56 @@ describe("update", () => {
 
     expect(screen.getByText("ready")).toBeInTheDocument()
     expect(screen.queryByText("second loading")).not.toBeInTheDocument()
+  })
+})
+
+describe("unmount", () => {
+  it("replaces a hidden fallback's lifecycle when its component type changes", () => {
+    const log: Array<string> = []
+
+    const changed = Signal(false)
+    const pending = deferred<string>()
+
+    const First = () => {
+      useEffect(() => {
+        log.push("first:start")
+        return () => {
+          log.push("first:stop")
+        }
+      }, [])
+      return <p>first loading</p>
+    }
+
+    const Second = () => {
+      useEffect(() => {
+        log.push("second:start")
+        return () => {
+          log.push("second:stop")
+        }
+      }, [])
+      return <p>second loading</p>
+    }
+
+    const Content = () => <p>{use(pending.promise)}</p>
+
+    const App = () => (
+      <SuspenseBoundary fallback={use(changed) ? <Second /> : <First />}>
+        <Content />
+      </SuspenseBoundary>
+    )
+
+    const { act, unmount } = render(<App />)
+
+    expect(screen.getByText("first loading")).toBeInTheDocument()
+    expect(log).toStrictEqual(["first:start"])
+
+    act(() => changed.write(true))
+
+    expect(screen.getByText("second loading")).toBeInTheDocument()
+    expect(log).toStrictEqual(["first:start", "first:stop", "second:start"])
+
+    unmount()
+
+    expect(log).toStrictEqual(["first:start", "first:stop", "second:start", "second:stop"])
   })
 })

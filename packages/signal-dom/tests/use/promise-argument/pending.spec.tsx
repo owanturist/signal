@@ -1,5 +1,13 @@
 import { Signal } from "@owanturist/signal"
-import { SuspenseBoundary, mount, use, useEffect, useRef } from "@owanturist/signal-dom"
+import {
+  SuspenseBoundary,
+  keyed,
+  lazy,
+  mount,
+  use,
+  useEffect,
+  useRef,
+} from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 import userEvent from "@testing-library/user-event"
 
@@ -346,5 +354,80 @@ describe("without-compiler", () => {
 
     expect(screen.getByText("ready")).toBeInTheDocument()
     expect(log).toStrictEqual(["ready"])
+  })
+})
+
+describe("keyed-callback", () => {
+  it("suspends and retries using the executing render owner", async () => {
+    const value = deferred<string>()
+
+    const Content = () => <p>{keyed("value", () => use(value.promise))}</p>
+
+    const { act } = render(
+      <SuspenseBoundary fallback={<p>loading</p>}>
+        <Content />
+      </SuspenseBoundary>,
+    )
+
+    expect(screen.getByText("loading")).toBeInTheDocument()
+
+    await act(async () => {
+      value.resolve("ready")
+      await value.promise
+    })
+
+    expect(screen.getByText("ready")).toBeInTheDocument()
+  })
+})
+
+describe("readable-read", () => {
+  it("rejects promise access from an ownerless property binding", () => {
+    const value = deferred<string>()
+    const title = { read: () => use(value.promise) }
+
+    expect(() =>
+      render(
+        <button type="button" title={title}>
+          preview
+        </button>,
+      ),
+    ).toThrow(
+      "use(promise) cannot be called inside a DOM property binding. Read the promise in the component body instead.",
+    )
+  })
+
+  it("suspends and retries using the executing render owner", async () => {
+    const value = deferred<string>()
+
+    const Content = () => <p>{use({ read: () => use(value.promise) })}</p>
+
+    const { act } = render(
+      <SuspenseBoundary fallback={<p>loading</p>}>
+        <Content />
+      </SuspenseBoundary>,
+    )
+
+    expect(screen.getByText("loading")).toBeInTheDocument()
+
+    await act(async () => {
+      value.resolve("ready")
+      await value.promise
+    })
+
+    expect(screen.getByText("ready")).toBeInTheDocument()
+  })
+})
+
+describe("lazy-loader", () => {
+  it("rejects promise access without lending the loader a render owner", () => {
+    const value = deferred<string>()
+    const Content = lazy(() => {
+      use(value.promise)
+      return Promise.resolve({ default: () => <p>ready</p> })
+    })
+
+    expect(() => render(<Content />)).toThrow(
+      "use(promise) cannot be called inside a lazy loader. Return a promise from the loader instead.",
+    )
   })
 })

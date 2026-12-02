@@ -1,13 +1,17 @@
 import type { Instance } from "./instance"
 
-type ErrorHandler = (error: unknown) => boolean
-
-function captureError(boundary: Instance | null, error: unknown): boolean {
+function getErrorBoundary(boundary: Instance | null): Instance | null {
   let current = boundary
 
   while (current !== null && !current.isMounted) {
     current = current.context.errorBoundary
   }
+
+  return current
+}
+
+function captureError(boundary: Instance | null, error: unknown): boolean {
+  const current = getErrorBoundary(boundary)
 
   if (current === null) {
     return false
@@ -20,5 +24,4 @@ function captureError(boundary: Instance | null, error: unknown): boolean {
   return true
 }
 
-export type { ErrorHandler }
-export { captureError }
+export { captureError, getErrorBoundary }

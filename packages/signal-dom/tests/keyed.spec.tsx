@@ -289,7 +289,10 @@ describe("lazy-loader", () => {
       log.push(keyed("node", () => <Ready />).key)
 
       const module = { default: Ready }
-      return Object.assign(Promise.resolve(module), { status: "fulfilled", value: module })
+      const promise = Promise.resolve(module)
+      Object.assign(promise, { status: "fulfilled", value: module })
+
+      return promise
     })
 
     render(<Content />)
@@ -328,5 +331,13 @@ describe("render-callback-prop", () => {
 
     expect(screen.getByText("0:10:1")).toBeInTheDocument()
     expect(log).toStrictEqual(["child", "child"])
+  })
+})
+
+describe("standalone-call", () => {
+  it("keys a node without creating a hook owner", () => {
+    const node = keyed("item", () => <p>ready</p>)
+
+    expect(node).toHaveProperty("key", "item")
   })
 })

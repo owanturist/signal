@@ -329,9 +329,9 @@ describe("commit-order-and-roots", () => {
 describe("errors-and-owner", () => {
   it("keeps hidden bindings reactive and disposes them after reveal and removal", async () => {
     const pending = deferred<string>()
-    const promise = Signal<Promise<string>>(
-      Object.assign(Promise.resolve("ready"), { status: "fulfilled", value: "ready" }),
-    )
+    const ready = Promise.resolve("ready")
+    Object.assign(ready, { status: "fulfilled", value: "ready" })
+    const promise = Signal(ready)
     const title = Signal("first")
     const active = Signal(true)
 

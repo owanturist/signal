@@ -1,5 +1,13 @@
 import { type ReadableSignal, Signal } from "@owanturist/signal"
-import { type Child, SuspenseBoundary, act, mount, use, useEffect } from "@owanturist/signal-dom"
+import {
+  type Child,
+  SuspenseBoundary,
+  act,
+  keyed,
+  mount,
+  use,
+  useEffect,
+} from "@owanturist/signal-dom"
 import { screen, within } from "@testing-library/dom"
 
 import { type Deferred, deferred, render, text } from "../helpers"
@@ -184,12 +192,12 @@ describe("update", () => {
     ({ selectProp, selectKey }) => {
       const log: Array<string> = []
 
-      const ready = Object.freeze(
-        Object.assign(Promise.resolve("cached result"), {
-          status: "fulfilled",
-          value: "cached result",
-        }),
-      )
+      const ready = Promise.resolve("cached result")
+      Object.assign(ready, {
+        status: "fulfilled",
+        value: "cached result",
+      })
+      Object.freeze(ready)
       const pending = deferred<string>()
       const cache = { ready, pending: pending.promise }
       const selected = Signal<keyof typeof cache>("pending")
@@ -228,7 +236,7 @@ describe("update", () => {
 
     const Pending = () => <p>{use(value.promise)}</p>
 
-    const source = Signal<Child>(<Pending />)
+    const source = Signal(<Pending />)
 
     const { act } = render(<SuspenseBoundary fallback={<p>loading</p>}>{source}</SuspenseBoundary>)
 
@@ -373,12 +381,12 @@ describe("errors", () => {
     async ({ selectProp, selectKey }) => {
       const log: Array<string> = []
 
-      const ready = Object.freeze(
-        Object.assign(Promise.resolve("cached"), {
-          status: "fulfilled",
-          value: "cached",
-        }),
-      )
+      const ready = Promise.resolve("cached")
+      Object.assign(ready, {
+        status: "fulfilled",
+        value: "cached",
+      })
+      Object.freeze(ready)
       const pending = deferred<string>()
       const cache = { ready, pending: pending.promise }
       const selected = Signal<keyof typeof cache>("pending")
@@ -426,7 +434,7 @@ describe("errors", () => {
 
     const Pending = () => <p>{use(value.promise)}</p>
 
-    const source = Signal<Child>(<Pending />)
+    const source = Signal(<Pending />)
 
     const { act } = render(<SuspenseBoundary fallback={<p>loading</p>}>{source}</SuspenseBoundary>)
 
@@ -662,5 +670,63 @@ describe("independent-roots", () => {
     second.unmount()
 
     expect(log).toStrictEqual(["start:second", "stop:second"])
+  })
+})
+
+describe("changed-key", () => {
+  it("disposes retained content and ignores the replaced boundary's pending promise", async () => {
+    const log: Array<string> = []
+
+    const key = Signal("first")
+    const ready = Promise.resolve("ready")
+    Object.assign(ready, { status: "fulfilled", value: "ready" })
+
+    const pending = deferred<string>()
+    const value = Signal(ready)
+
+    const Content = () => {
+      const name = use(key)
+      useEffect(() => {
+        log.push(`${name}:start`)
+        return () => {
+          log.push(`${name}:stop`)
+        }
+      }, [name])
+      return <p>{use(use(value))}</p>
+    }
+
+    const App = () =>
+      keyed(use(key), () => (
+        <SuspenseBoundary fallback={<p>loading</p>}>
+          <Content />
+        </SuspenseBoundary>
+      ))
+
+    const { act } = render(<App />)
+
+    const original = screen.getByText("ready")
+    expect(original).toBeInTheDocument()
+    expect(log).toStrictEqual(["first:start"])
+
+    act(() => value.write(pending.promise))
+
+    expect(screen.getByText("loading")).toBeInTheDocument()
+    expect(log).toStrictEqual(["first:start"])
+
+    act(() => {
+      key.write("second")
+      value.write(ready)
+    })
+
+    expect(screen.getByText("ready")).not.toBe(original)
+    expect(log).toStrictEqual(["first:start", "first:stop", "second:start"])
+
+    await act(async () => {
+      pending.resolve("obsolete")
+      await pending.promise
+    })
+
+    expect(screen.getByText("ready")).toBeInTheDocument()
+    expect(log).toStrictEqual(["first:start", "first:stop", "second:start"])
   })
 })

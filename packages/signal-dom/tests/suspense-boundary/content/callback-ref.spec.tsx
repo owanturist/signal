@@ -41,9 +41,10 @@ describe("update", () => {
   it("retains a stable ref through hiding and reveal without calling it again", async () => {
     const log: Array<Element | null> = []
 
-    const ready = Object.assign(Promise.resolve("ready"), { status: "fulfilled", value: "ready" })
+    const ready = Promise.resolve("ready")
+    Object.assign(ready, { status: "fulfilled", value: "ready" })
     const pending = deferred<string>()
-    const promise = Signal<Promise<string>>(ready)
+    const promise = Signal(ready)
     const ref = (element: Element | null) => {
       log.push(element)
     }
@@ -120,9 +121,10 @@ describe("unmount", () => {
   it("clears a retained hidden ref once on actual unmount", () => {
     const log: Array<Element | null> = []
 
-    const ready = Object.assign(Promise.resolve("ready"), { status: "fulfilled", value: "ready" })
+    const ready = Promise.resolve("ready")
+    Object.assign(ready, { status: "fulfilled", value: "ready" })
     const pending = deferred<string>()
-    const promise = Signal<Promise<string>>(ready)
+    const promise = Signal(ready)
     const ref = (element: Element | null) => {
       log.push(element)
     }

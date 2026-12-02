@@ -1,17 +1,18 @@
 import { Signal } from "@owanturist/signal"
-import { SuspenseBoundary, use } from "@owanturist/signal-dom"
+import { ErrorBoundary, SuspenseBoundary, use } from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 
 import { deferred, render } from "../../helpers"
 
 describe("update", () => {
   it("retains the detached element through suspension and reveal", async ({ monitor }) => {
-    const first = Object.assign(Promise.resolve("first"), {
+    const first = Promise.resolve("first")
+    Object.assign(first, {
       status: "fulfilled",
       value: "first",
     })
     const second = deferred<string>()
-    const promise = Signal<Promise<string>>(first)
+    const promise = Signal(first)
     const element = Signal<Element | null>(null)
 
     const Content = () => <p ref={element}>{use(use(promise))}</p>
@@ -46,12 +47,13 @@ describe("update", () => {
 
 describe("unmount", () => {
   it("clears the retained element when unmounted while suspended", ({ monitor }) => {
-    const ready = Object.assign(Promise.resolve("ready"), {
+    const ready = Promise.resolve("ready")
+    Object.assign(ready, {
       status: "fulfilled",
       value: "ready",
     })
     const pending = deferred<string>()
-    const promise = Signal<Promise<string>>(ready)
+    const promise = Signal(ready)
     const element = Signal<Element | null>(null)
 
     const Content = () => <p ref={element}>{use(use(promise))}</p>
@@ -76,5 +78,58 @@ describe("unmount", () => {
     unmount()
 
     expect(element.read(monitor)).toBeNull()
+  })
+})
+
+describe("errors", () => {
+  it("defers replacement ref writes until hidden content can reveal", async () => {
+    const log: Array<string> = []
+
+    const ready = Promise.resolve("ready")
+    Object.assign(ready, { status: "fulfilled", value: "ready" })
+
+    const pending = deferred<string>()
+    const value = Signal(ready)
+    const changed = Signal(false)
+    const first = Signal<Element | null>(null)
+    const failing = {
+      write(node: Element | null) {
+        if (node === null) {
+          log.push("clear")
+        } else {
+          log.push("attach")
+          throw new Error("ref failed")
+        }
+      },
+    }
+
+    const Content = () => <p ref={use(changed) ? failing : first}>{use(use(value))}</p>
+
+    const { act } = render(
+      <ErrorBoundary fallback={<p>failed</p>}>
+        <SuspenseBoundary fallback={<p>loading</p>}>
+          <Content />
+        </SuspenseBoundary>
+      </ErrorBoundary>,
+    )
+
+    expect(screen.getByText("ready")).toBeInTheDocument()
+    expect(log).toStrictEqual([])
+
+    act(() => {
+      value.write(pending.promise)
+      changed.write(true)
+    })
+
+    expect(screen.getByText("loading")).toBeInTheDocument()
+    expect(log).toStrictEqual([])
+
+    await act(async () => {
+      pending.resolve("next")
+      await pending.promise
+    })
+
+    expect(screen.getByText("failed")).toBeInTheDocument()
+    expect(log).toStrictEqual(["attach", "clear"])
   })
 })

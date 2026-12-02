@@ -1,4 +1,6 @@
 import { Signal } from "@owanturist/signal"
+import { use, useEffect } from "@owanturist/signal-dom"
+import { screen } from "@testing-library/dom"
 
 import { render } from "../../helpers"
 
@@ -34,5 +36,40 @@ describe("initial", () => {
 
     unmount()
     container.remove()
+  })
+})
+
+describe("update", () => {
+  it("updates children before observed attributes and runs effects after both", () => {
+    const log: Array<string> = []
+
+    const value = Signal("first")
+
+    class Probe extends HTMLElement {
+      public static observedAttributes = ["data-value"]
+      public attributeChangedCallback(_name: string, _old: string | null, next: string): void {
+        log.push(`${next}:${this.textContent}`)
+      }
+    }
+
+    customElements.define("signal-dom-updating-probe", Probe)
+
+    const App = () => {
+      const current = use(value)
+      useEffect(() => {
+        log.push(`effect:${current}`)
+      }, [current])
+      return <signal-dom-updating-probe data-value={current}>{current}</signal-dom-updating-probe>
+    }
+
+    const { act } = render(<App />)
+
+    expect(screen.getByText("first")).toBeInTheDocument()
+    expect(log).toStrictEqual(["first:first", "effect:first"])
+
+    act(() => value.write("second"))
+
+    expect(screen.getByText("second")).toBeInTheDocument()
+    expect(log).toStrictEqual(["first:first", "effect:first", "second:second", "effect:second"])
   })
 })

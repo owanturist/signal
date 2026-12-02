@@ -1,5 +1,14 @@
 import { type Monitor, Signal } from "@owanturist/signal"
-import { act, keyed, mount, use, useEffect, useRef } from "@owanturist/signal-dom"
+import {
+  SuspenseBoundary,
+  act,
+  keyed,
+  lazy,
+  mount,
+  use,
+  useEffect,
+  useRef,
+} from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 import userEvent from "@testing-library/user-event"
 
@@ -798,7 +807,7 @@ describe("unkeyed-loop", () => {
 
     const first = Signal(1)
     const second = Signal(2)
-    const sources = Signal<ReadonlyArray<Signal<number>>>([first, second])
+    const sources = Signal([first, second])
     const monitors: Array<Monitor> = []
 
     const Content = () => {
@@ -907,5 +916,77 @@ describe("keyed-loop", () => {
 
     expect(screen.getByText("3")).toBeInTheDocument()
     expect(log).toStrictEqual(["parent", "child", "child", "child", "child"])
+  })
+})
+
+describe("readable-read", () => {
+  it("supplies the binding monitor to nested readers and restores outside reads", ({ monitor }) => {
+    const log: Array<unknown> = []
+
+    const value = Signal("first")
+    const source = {
+      read(current: Monitor) {
+        return use((nested) => {
+          log.push(nested === current)
+          return value.read(nested)
+        })
+      },
+    }
+
+    const { act } = render(
+      <button type="button" title={source}>
+        preview
+      </button>,
+    )
+
+    expect(screen.getByRole("button", { name: "preview" })).toHaveAttribute("title", "first")
+    expect(log).toStrictEqual([true])
+    expect(use((current) => current)).toBe(monitor)
+
+    act(() => value.write("second"))
+
+    expect(screen.getByRole("button", { name: "preview" })).toHaveAttribute("title", "second")
+    expect(log).toStrictEqual([true, true])
+    expect(use((current) => current)).toBe(monitor)
+  })
+})
+
+describe("lazy-loader", () => {
+  it("reads untracked without subscribing the first lazy consumer", async ({ monitor }) => {
+    const log: Array<string> = []
+
+    const source = Signal("first")
+    const Loaded = () => {
+      log.push("loaded")
+      return <p>ready</p>
+    }
+    const Content = lazy(() => {
+      log.push(
+        use((current) => {
+          expect(current).toBe(monitor)
+          return source.read(current)
+        }),
+      )
+      return Promise.resolve({ default: Loaded })
+    })
+
+    const { act } = render(
+      <SuspenseBoundary fallback={<p>loading</p>}>
+        <Content />
+      </SuspenseBoundary>,
+    )
+
+    expect(screen.getByText("loading")).toBeInTheDocument()
+    expect(log).toStrictEqual(["first"])
+
+    await act(async () => undefined)
+
+    expect(screen.getByText("ready")).toBeInTheDocument()
+    expect(log).toStrictEqual(["first", "loaded"])
+
+    act(() => source.write("second"))
+
+    expect(screen.getByText("ready")).toBeInTheDocument()
+    expect(log).toStrictEqual(["first", "loaded"])
   })
 })

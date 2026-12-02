@@ -1,5 +1,5 @@
 import { Signal } from "@owanturist/signal"
-import { type Child, keyed, use, useEffect, useRef } from "@owanturist/signal-dom"
+import { keyed, use, useEffect, useRef } from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 
 import { render } from "../../helpers"
@@ -18,7 +18,7 @@ describe("reorder", () => {
       return <button type="button">{[label, ":", initial]}</button>
     }
 
-    const children = Signal<ReadonlyArray<Child>>([
+    const children = Signal([
       <Item label="a" />,
       keyed("fixed", () => <Item label="fixed" />),
       <Item label="b" />,
@@ -78,7 +78,7 @@ describe("removal", () => {
       return <button type="button">{[label, ":", initial]}</button>
     }
 
-    const children = Signal<ReadonlyArray<Child>>([
+    const children = Signal([
       <Item label="a" />,
       keyed("fixed", () => <Item label="fixed" />),
       <Item label="b" />,

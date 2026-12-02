@@ -195,3 +195,60 @@ describe("unmount", () => {
     expect(log).toStrictEqual(["start:first", "start:second", "stop:first", "stop:second"])
   })
 })
+
+describe("errors", () => {
+  it("uses render order when several pending siblings reject before retry", async () => {
+    const first = deferred<string>()
+    const second = deferred<string>()
+    const firstFailure = new Error("first failed")
+    const secondFailure = new Error("second failed")
+
+    const First = () => <p>{use(first.promise)}</p>
+
+    const Second = () => <p>{use(second.promise)}</p>
+
+    const { act } = render(
+      <SuspenseBoundary fallback={<p>loading</p>}>
+        <First />
+        <Second />
+      </SuspenseBoundary>,
+    )
+
+    expect(screen.getByText("loading")).toBeInTheDocument()
+
+    await expect(
+      act(async () => {
+        second.reject(secondFailure)
+        first.reject(firstFailure)
+        await Promise.allSettled([first.promise, second.promise])
+      }),
+    ).rejects.toBe(firstFailure)
+  })
+
+  it("reports the first failing sibling in render order without evaluating later siblings", () => {
+    const log: Array<string> = []
+
+    const first = new Error("first failed")
+    const second = new Error("second failed")
+
+    const First = () => {
+      log.push("first")
+      throw first
+    }
+    const Second = () => {
+      log.push("second")
+      throw second
+    }
+
+    expect(() =>
+      render(
+        <SuspenseBoundary fallback={<p>loading</p>}>
+          <First />
+          <Second />
+        </SuspenseBoundary>,
+      ),
+    ).toThrow(first)
+
+    expect(log).toStrictEqual(["first"])
+  })
+})

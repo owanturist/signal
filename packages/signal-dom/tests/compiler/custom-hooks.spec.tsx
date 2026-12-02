@@ -288,9 +288,10 @@ describe("errors", () => {
     const log: Array<string> = []
 
     const failure = new Error("request failed")
-    const ready = Object.assign(Promise.resolve("ready"), { status: "fulfilled", value: "ready" })
+    const ready = Promise.resolve("ready")
+    Object.assign(ready, { status: "fulfilled", value: "ready" })
     const pending = deferred<string>()
-    const promise = Signal<Promise<string>>(ready)
+    const promise = Signal(ready)
     const tick = Signal(0)
     const hooks = {
       useValue() {

@@ -175,7 +175,7 @@ describe("dependency-change", () => {
   it("reruns when the array shrinks despite equal remaining entries", () => {
     const log: Array<string> = []
 
-    const dependencies = Signal<ReadonlyArray<number>>([1, 2])
+    const dependencies = Signal([1, 2])
 
     const App = () => {
       const current = use(dependencies)

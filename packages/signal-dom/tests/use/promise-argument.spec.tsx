@@ -105,9 +105,10 @@ describe("unkeyed-loop", () => {
   })
 
   it("retries the current promise list as loop membership grows and shrinks", async () => {
-    const first = Object.assign(Promise.resolve(1), { status: "fulfilled", value: 1 })
+    const first = Promise.resolve(1)
+    Object.assign(first, { status: "fulfilled", value: 1 })
     const second = deferred<number>()
-    const promises = Signal<ReadonlyArray<Promise<number>>>([first])
+    const promises = Signal([first])
 
     const Content = () => {
       let sum = 0
@@ -150,7 +151,8 @@ describe("unkeyed-loop", () => {
 
 describe("if-else", () => {
   it("reads the selected promise branch and suspends only while that branch is pending", async () => {
-    const first = Object.assign(Promise.resolve(1), { status: "fulfilled", value: 1 })
+    const first = Promise.resolve(1)
+    Object.assign(first, { status: "fulfilled", value: 1 })
     const second = deferred<number>()
     const selected = Signal(true)
 

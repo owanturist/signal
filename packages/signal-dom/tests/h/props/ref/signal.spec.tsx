@@ -1,18 +1,18 @@
-import { Signal } from "@owanturist/signal"
+import { Signal, untracked } from "@owanturist/signal"
 import { type Ref, mount, use, useEffect } from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 
 import { render } from "../../../helpers"
 
 describe("attach", () => {
-  it("assigns the signal before effects run", ({ monitor }) => {
+  it("assigns the signal before effects run", () => {
     const log: Array<HTMLDivElement | null> = []
 
     const ref = Signal<HTMLDivElement | null>(null)
 
     const App = () => {
       useEffect(() => {
-        log.push(ref.read(monitor))
+        log.push(untracked(ref))
       }, [])
 
       return <div ref={ref}>ready</div>
@@ -38,7 +38,7 @@ describe("replacement", () => {
       const ref = use(selected) ? first : second
 
       useEffect(() => {
-        log.push(ref.read(monitor)?.textContent ?? "missing")
+        log.push(untracked(ref)?.textContent ?? "missing")
       }, [ref])
 
       return <div ref={ref}>ready</div>

@@ -1,5 +1,6 @@
 import type { DomScope } from "./dom"
 import type { Attempt, Instance } from "./instance"
+import type { ComponentVNode } from "./node"
 import type { Rendered } from "./rendered"
 
 type Plan = (dom: DomScope | null) => Rendered
@@ -9,24 +10,42 @@ type Plan = (dom: DomScope | null) => Rendered
  * commits. A suspended or failed boundary retains only subscriptions needed for retry.
  */
 class Preparation {
-  private readonly rollbacks: Array<(retained?: Set<VoidFunction>) => void> = []
+  private readonly rollbacks: Array<(retained?: Set<VoidFunction>, discard?: boolean) => void> = []
+  private readonly nodes = new Map<Instance, ComponentVNode>()
 
   public get checkpoint(): number {
     return this.rollbacks.length
   }
 
   public track(instance: Instance, attempt: Attempt, isNew: boolean): void {
-    this.rollbacks.push((retained) => {
+    const previous = this.nodes.get(instance)
+
+    this.nodes.set(instance, attempt.node)
+    this.rollbacks.push((retained, discard) => {
+      if (previous === undefined) {
+        this.nodes.delete(instance)
+      } else {
+        this.nodes.set(instance, previous)
+      }
+
       if (retained !== undefined && !attempt.committed) {
         retained.add(attempt.disconnect)
       } else {
         attempt.disconnect()
       }
 
+      if (retained !== undefined && (isNew || discard)) {
+        instance.transferSubscriptionsTo(retained)
+      }
+
       if (isNew) {
         instance.unmount()
       }
     })
+  }
+
+  public nodeFor(instance: Instance): ComponentVNode {
+    return this.nodes.get(instance) ?? instance.node
   }
 
   public retain(subscriptions: Set<VoidFunction>): void {
@@ -43,9 +62,9 @@ class Preparation {
     })
   }
 
-  public rollback(checkpoint: number, retained?: Set<VoidFunction>): void {
+  public rollback(checkpoint: number, retained?: Set<VoidFunction>, discard = false): void {
     for (const rollback of this.rollbacks.splice(checkpoint).reverse()) {
-      rollback(retained)
+      rollback(retained, discard)
     }
   }
 }

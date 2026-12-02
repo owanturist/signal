@@ -1,4 +1,6 @@
+import { runWithMonitor } from "./monitor"
 import { type Attributes, type Component, h } from "./node"
+import { runAsOwner } from "./owner"
 import { use } from "./use"
 
 type ComponentExport<TModule> = {
@@ -15,6 +17,8 @@ type ComponentProps<TComponent> = TComponent extends Component<infer TProps> ? T
  * Define the lazy component once, outside rendering. Its promise is shared
  * across all instances and retained after unmount. Pending loads suspend the
  * nearest SuspenseBoundary; failures reach the nearest ErrorBoundary.
+ * The shared loader runs untracked without a component owner. A synchronous throw
+ * can be retried; a returned promise, including its rejection, stays cached.
  */
 function lazy<TProps>(
   load: () => PromiseLike<{ readonly default: Component<TProps> }>,
@@ -33,9 +37,20 @@ function lazy<TName extends string, TProps>(
   const name = (exportName ?? "default") as TName
 
   return (props) => {
-    promise ??= load()
+    promise ??= runAsOwner("lazy-loader", () => runWithMonitor(null, load))
 
-    return h(use(promise)[name], props)
+    if (promise == null || typeof promise.then !== "function") {
+      throw new TypeError("lazy loader must return a promise.")
+    }
+
+    const module = use(promise)
+    const component = module?.[name]
+
+    if (typeof component !== "function") {
+      throw new TypeError(`lazy export "${name}" must be a component function.`)
+    }
+
+    return h(component, props)
   }
 }
 

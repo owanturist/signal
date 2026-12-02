@@ -1,44 +1,80 @@
-import { type ReadableSignal, Signal } from "@owanturist/signal"
+import { type Monitor, type ReadableSignal, Signal } from "@owanturist/signal"
 import { ErrorBoundary, SuspenseBoundary, use, useEffect } from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 
 import { deferred, render } from "../helpers"
 
 describe("update", () => {
-  it("recovers from a binding error in suspense-hidden content after replacing child inputs", () => {
+  it("recovers when a failed binding's dependency changes", () => {
+    const log: Array<string> = []
+
+    const broken = Signal(false)
+    const title = {
+      read(monitor: Monitor) {
+        log.push("read")
+        if (broken.read(monitor)) {
+          throw new Error("failed")
+        }
+        return "ready"
+      },
+    }
+
+    const Content = () => (
+      <button type="button" title={title}>
+        preview
+      </button>
+    )
+
+    const { act } = render(
+      <ErrorBoundary fallback={<p>failed</p>}>
+        <Content />
+      </ErrorBoundary>,
+    )
+
+    expect(screen.getByRole("button", { name: "preview" })).toHaveAttribute("title", "ready")
+    expect(log).toStrictEqual(["read"])
+
+    act(() => broken.write(true))
+
+    expect(screen.getByText("failed")).toBeInTheDocument()
+    expect(log).toStrictEqual(["read", "read"])
+
+    act(() => broken.write(false))
+
+    expect(screen.getByRole("button", { name: "preview" })).toHaveAttribute("title", "ready")
+    expect(log).toStrictEqual(["read", "read", "read"])
+  })
+
+  it("recovers from a binding error in suspense-hidden content when its signal changes", async () => {
     const log: Array<string> = []
 
     const pending = deferred<string>()
-    const ready = Object.assign(Promise.resolve("ready"), { status: "fulfilled", value: "ready" })
-    const promise = Signal<Promise<string>>(ready)
+    const ready = Promise.resolve("ready")
+    Object.assign(ready, { status: "fulfilled", value: "ready" })
+    const promise = Signal(ready)
     const title = Signal<unknown>("first")
-    const revision = Signal(0)
 
-    const Content = ({ version }: { version: number }) => {
+    const Content = () => {
       useEffect(() => {
         log.push("start")
         return () => {
           log.push("stop")
         }
       }, [])
-      return (
-        <p title={title}>
-          {version}:{use(use(promise))}
-        </p>
-      )
+      return <p title={title}>{use(use(promise))}</p>
     }
 
     const App = () => (
       <ErrorBoundary fallback={<p>failed</p>}>
         <SuspenseBoundary fallback={<p>loading</p>}>
-          <Content version={use(revision)} />
+          <Content />
         </SuspenseBoundary>
       </ErrorBoundary>
     )
 
     const { act } = render(<App />)
 
-    expect(screen.getByText("0:ready")).toHaveAttribute("title", "first")
+    expect(screen.getByText("ready")).toHaveAttribute("title", "first")
     expect(log).toStrictEqual(["start"])
 
     act(() => promise.write(pending.promise))
@@ -56,14 +92,67 @@ describe("update", () => {
     expect(screen.getByText("failed")).toBeInTheDocument()
     expect(log).toStrictEqual(["start", "stop"])
 
-    act(() => {
-      title.write("corrected")
-      promise.write(ready)
-      revision.write(1)
+    act(() => title.write("corrected"))
+
+    expect(screen.getByText("loading")).toBeInTheDocument()
+    expect(log).toStrictEqual(["start", "stop"])
+
+    await act(async () => {
+      pending.resolve("ready again")
+      await pending.promise
     })
 
-    expect(screen.getByText("1:ready")).toHaveAttribute("title", "corrected")
+    expect(screen.getByText("ready again")).toHaveAttribute("title", "corrected")
     expect(log).toStrictEqual(["start", "stop", "start"])
+  })
+
+  it("replaces failed dependencies on each retry and ignores the previous source", () => {
+    const log: Array<string> = []
+
+    const selected = Signal<"first" | "second">("first")
+    const sources = { first: Signal(false), second: Signal(true) }
+    const title: ReadableSignal<string> = {
+      read(monitor) {
+        const name = selected.read(monitor)
+        log.push(name)
+
+        if (sources[name].read(monitor)) {
+          throw new Error("failed")
+        }
+
+        return "ready"
+      },
+    }
+
+    const { act } = render(
+      <ErrorBoundary fallback={<p>failed</p>}>
+        <button type="button" title={title}>
+          preview
+        </button>
+      </ErrorBoundary>,
+    )
+
+    expect(screen.getByRole("button", { name: "preview" })).toHaveAttribute("title", "ready")
+    expect(log).toStrictEqual(["first"])
+
+    act(() => sources.first.write(true))
+
+    expect(screen.getByText("failed")).toBeInTheDocument()
+    expect(log).toStrictEqual(["first", "first"])
+
+    act(() => selected.write("second"))
+
+    expect(screen.getByText("failed")).toBeInTheDocument()
+    expect(log).toStrictEqual(["first", "first", "second"])
+
+    act(() => sources.first.write(false))
+
+    expect(log).toStrictEqual(["first", "first", "second"])
+
+    act(() => sources.second.write(false))
+
+    expect(screen.getByRole("button", { name: "preview" })).toHaveAttribute("title", "ready")
+    expect(log).toStrictEqual(["first", "first", "second", "second"])
   })
 
   it.each([
@@ -155,7 +244,7 @@ describe("update", () => {
     expect(screen.getByRole("button", { name: "1" })).toHaveAttribute("title", "corrected")
   })
 
-  it("shows the fallback when a bound property read fails", () => {
+  it("recovers from a property application failure when its bound signal changes", () => {
     const log: Array<string> = []
 
     const title = Signal<unknown>("ready")
@@ -195,17 +284,177 @@ describe("update", () => {
 
     expect(screen.getByText("failed")).toBeInTheDocument()
     expect(log).toStrictEqual(["start", "stop"])
+
+    act(() => title.write("corrected"))
+
+    expect(screen.getByRole("button", { name: "action" })).toHaveAttribute("title", "corrected")
+    expect(log).toStrictEqual(["start", "stop", "start"])
+  })
+})
+
+describe("enclosing-boundary", () => {
+  it("keeps failed dependencies when an enclosing suspense boundary hides and reveals content", async () => {
+    const log: Array<string> = []
+
+    const broken = Signal(true)
+    const pending = deferred<string>()
+    const ready = Promise.resolve("ready")
+    Object.assign(ready, { status: "fulfilled", value: "ready" })
+    const promise = Signal(ready)
+    const title: ReadableSignal<string> = {
+      read(monitor) {
+        log.push("read")
+
+        if (broken.read(monitor)) {
+          throw new Error("binding failed")
+        }
+
+        return "corrected"
+      },
+    }
+
+    const Sibling = () => <p>{use(use(promise))}</p>
+
+    const { act } = render(
+      <SuspenseBoundary fallback={<p>loading</p>}>
+        <ErrorBoundary fallback={<p>failed</p>}>
+          <button type="button" title={title}>
+            preview
+          </button>
+        </ErrorBoundary>
+        <Sibling />
+      </SuspenseBoundary>,
+    )
+
+    expect(screen.getByText("failed")).toBeInTheDocument()
+    expect(screen.getByText("ready")).toBeInTheDocument()
+    expect(screen.queryByText("loading")).not.toBeInTheDocument()
+    expect(log).toStrictEqual(["read"])
+
+    act(() => promise.write(pending.promise))
+
+    expect(screen.getByText("loading")).toBeInTheDocument()
+    expect(screen.queryByText("failed")).not.toBeInTheDocument()
+    expect(log).toStrictEqual(["read"])
+
+    await act(async () => {
+      pending.resolve("settled")
+      await pending.promise
+    })
+
+    expect(screen.getByText("failed")).toBeInTheDocument()
+    expect(screen.getByText("settled")).toBeInTheDocument()
+    expect(screen.queryByText("loading")).not.toBeInTheDocument()
+    expect(log).toStrictEqual(["read"])
+
+    act(() => broken.write(false))
+
+    expect(screen.getByRole("button", { name: "preview" })).toHaveAttribute("title", "corrected")
+    expect(screen.getByText("settled")).toBeInTheDocument()
+    expect(screen.queryByText("failed")).not.toBeInTheDocument()
+    expect(screen.queryByText("loading")).not.toBeInTheDocument()
+    expect(log).toStrictEqual(["read", "read"])
+  })
+
+  it("retains an initially failed binding's dependencies when its fallback also throws", () => {
+    const log: Array<string> = []
+
+    const source = Signal("broken")
+    const title: ReadableSignal<string> = {
+      read(monitor) {
+        const value = source.read(monitor)
+        log.push(value)
+
+        if (value === "broken") {
+          throw new Error("binding failed")
+        }
+
+        return value
+      },
+    }
+
+    const Fallback = () => {
+      throw new Error("fallback failed")
+    }
+
+    const { act } = render(
+      <ErrorBoundary fallback={<p>outer failed</p>}>
+        <ErrorBoundary fallback={<Fallback />}>
+          <button type="button" title={title}>
+            preview
+          </button>
+        </ErrorBoundary>
+      </ErrorBoundary>,
+    )
+
+    expect(screen.getByText("outer failed")).toBeInTheDocument()
+    expect(log).toStrictEqual(["broken"])
+
+    act(() => source.write("corrected"))
+
+    expect(screen.getByRole("button", { name: "preview" })).toHaveAttribute("title", "corrected")
+    expect(log).toStrictEqual(["broken", "corrected"])
+  })
+
+  it("retains a binding's failed update dependencies when its fallback also throws", () => {
+    const log: Array<string> = []
+
+    const source = Signal("ready")
+    const title: ReadableSignal<string> = {
+      read(monitor) {
+        const value = source.read(monitor)
+        log.push(value)
+
+        if (value === "broken") {
+          throw new Error("binding failed")
+        }
+
+        return value
+      },
+    }
+
+    const Fallback = () => {
+      throw new Error("fallback failed")
+    }
+
+    const { act } = render(
+      <ErrorBoundary fallback={<p>outer failed</p>}>
+        <ErrorBoundary fallback={<Fallback />}>
+          <button type="button" title={title}>
+            preview
+          </button>
+        </ErrorBoundary>
+      </ErrorBoundary>,
+    )
+
+    expect(screen.getByRole("button", { name: "preview" })).toHaveAttribute("title", "ready")
+    expect(log).toStrictEqual(["ready"])
+
+    act(() => source.write("broken"))
+
+    expect(screen.getByText("outer failed")).toBeInTheDocument()
+    expect(log).toStrictEqual(["ready", "broken"])
+
+    act(() => source.write("corrected"))
+
+    expect(screen.getByRole("button", { name: "preview" })).toHaveAttribute("title", "corrected")
+    expect(log).toStrictEqual(["ready", "broken", "corrected"])
   })
 })
 
 describe("initial", () => {
-  it("discards speculative refs and effects when a binding read fails initially", ({ monitor }) => {
+  it("retries failed dependencies while discarding speculative refs and effects", ({ monitor }) => {
     const log: Array<string> = []
 
+    const broken = Signal(true)
     const element = Signal<Element | null>(null)
     const title: ReadableSignal<string> = {
-      read() {
-        throw new Error("read failed")
+      read(current) {
+        if (broken.read(current)) {
+          throw new Error("read failed")
+        }
+
+        return "ready"
       },
     }
 
@@ -220,7 +469,7 @@ describe("initial", () => {
       )
     }
 
-    render(
+    const { act } = render(
       <ErrorBoundary fallback={<p>failed</p>}>
         <Content />
       </ErrorBoundary>,
@@ -229,5 +478,11 @@ describe("initial", () => {
     expect(screen.getByText("failed")).toBeInTheDocument()
     expect(element.read(monitor)).toBeNull()
     expect(log).toStrictEqual([])
+
+    act(() => broken.write(false))
+
+    expect(screen.getByRole("button", { name: "action" })).toHaveAttribute("title", "ready")
+    expect(element.read(monitor)).toBe(screen.getByRole("button", { name: "action" }))
+    expect(log).toStrictEqual(["effect"])
   })
 })

@@ -1,7 +1,9 @@
 import type { ReadableSignal } from "@owanturist/signal"
 import { MonitorFactory } from "@owanturist/signal/monitor-factory"
 
-import type { ErrorHandler } from "./error-handler"
+import { captureError, getErrorBoundary } from "./error-handler"
+import { duringRender } from "./execution"
+import type { Instance } from "./instance"
 import { runWithMonitor } from "./monitor"
 import { runAsOwner } from "./owner"
 import { isReadableSignal } from "./readable-signal"
@@ -16,6 +18,7 @@ class PropBinding {
   private readonly factory = new MonitorFactory()
   private readonly disconnect: VoidFunction
   private isDisposed = false
+  private isRetained = false
 
   public constructor(
     public readonly signal: ReadableSignal<unknown>,
@@ -23,7 +26,7 @@ class PropBinding {
     public readonly isControlled: boolean,
     public value: unknown,
     private readonly patch: Patch,
-    public onError: ErrorHandler | undefined,
+    public errorBoundary: Instance | null,
   ) {
     this.disconnect = this.factory.connect(() => this.scheduler.scheduleBinding(this))
   }
@@ -32,7 +35,7 @@ class PropBinding {
     try {
       this.update()
     } catch (error) {
-      if (!this.onError?.(error)) {
+      if (!captureError(this.errorBoundary, error)) {
         throw error
       }
     }
@@ -45,20 +48,40 @@ class PropBinding {
       return
     }
 
-    runAsOwner(null, () =>
-      runWithMonitor(null, () => {
-        const value = this.signal.read(this.factory.create())
+    const monitor = this.factory.create()
 
-        this.patch(this.value, value)
-        this.value = value
-      }),
-    )
+    try {
+      runAsOwner("dom-property", () =>
+        runWithMonitor(null, () => {
+          const value = runWithMonitor(monitor, () => duringRender(() => this.signal.read(monitor)))
+
+          this.patch(this.value, value)
+          this.value = value
+        }),
+      )
+    } catch (error) {
+      const boundary = getErrorBoundary(this.errorBoundary)
+
+      if (boundary !== null) {
+        // Dispose the DOM binding, but let its failed reads trigger a boundary retry.
+        this.isRetained = true
+        boundary.boundary.subscriptions.add(
+          this.factory.connect(() =>
+            (getErrorBoundary(boundary) ?? boundary.context.boundary)?.requestRetry(),
+          ),
+        )
+      }
+
+      throw error
+    }
   }
 
   public dispose(): void {
     this.isDisposed = true
     this.scheduler.unscheduleBinding(this)
-    this.disconnect()
+    if (!this.isRetained) {
+      this.disconnect()
+    }
   }
 }
 
@@ -69,13 +92,13 @@ function patchBinding(
   previous: unknown,
   value: unknown,
   patch: Patch,
-  onError: ErrorHandler | undefined,
+  errorBoundary: Instance | null,
 ): void {
   const existing = bindings.get(element)
   const current = existing?.get(name)
 
   if (current !== undefined && current.signal === value) {
-    current.onError = onError
+    current.errorBoundary = errorBoundary
     current.update()
 
     return
@@ -93,7 +116,7 @@ function patchBinding(
       CONTROLLED_PROPERTIES.has(name) && element.localName !== "option",
       before,
       patch,
-      onError,
+      errorBoundary,
     )
     const next = existing ?? new Map<string, PropBinding>()
 

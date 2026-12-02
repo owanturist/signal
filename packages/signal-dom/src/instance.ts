@@ -3,6 +3,7 @@ import { MonitorFactory } from "@owanturist/signal/monitor-factory"
 import { type DomScope, insert, rangeScope, remove } from "./dom"
 import type { EffectSlot } from "./effect-slot"
 import { captureError } from "./error-handler"
+import { duringRender } from "./execution"
 import { runWithMonitor } from "./monitor"
 import type { Child, ComponentVNode } from "./node"
 import { runAsOwner } from "./owner"
@@ -51,7 +52,6 @@ class Instance {
   public anchor: Comment | null = null
   public output: Rendered = null
   public isMounted = true
-  public context: RenderContext = { boundary: null, errorBoundary: null }
   private boundaryState: BoundaryState | undefined
   private readonly pendingCommits = new Set<VoidFunction>()
   private disconnect: VoidFunction = () => undefined
@@ -63,6 +63,7 @@ class Instance {
     public node: ComponentVNode,
     public readonly parent: Instance | null,
     public readonly scheduler: Scheduler,
+    public context: RenderContext,
   ) {
     this.depth = parent === null ? 0 : parent.depth + 1
   }
@@ -118,8 +119,10 @@ class Instance {
     this.attempt = attempt
 
     try {
-      return runWithMonitor(attempt.factory.create(), () =>
-        runAsOwner({ instance: this, scope: [] }, attempt.node.render),
+      return duringRender(() =>
+        runWithMonitor(attempt.factory.create(), () =>
+          runAsOwner({ instance: this, scope: [] }, attempt.node.render),
+        ),
       )
     } finally {
       this.attempt = null
@@ -241,6 +244,16 @@ class Instance {
     if (this.boundaryState !== undefined) {
       for (const disconnect of this.boundaryState.subscriptions) {
         disconnect()
+      }
+
+      this.boundaryState.subscriptions.clear()
+    }
+  }
+
+  public transferSubscriptionsTo(retained: Set<VoidFunction>): void {
+    if (this.boundaryState !== undefined) {
+      for (const disconnect of this.boundaryState.subscriptions) {
+        retained.add(disconnect)
       }
 
       this.boundaryState.subscriptions.clear()

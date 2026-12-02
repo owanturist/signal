@@ -1,5 +1,5 @@
-import { type Monitor, Signal } from "@owanturist/signal"
-import { act, mount, use, useEffect, useRef } from "@owanturist/signal-dom"
+import { type Monitor, type ReadableSignal, Signal } from "@owanturist/signal"
+import { SuspenseBoundary, act, lazy, mount, use, useEffect, useRef } from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 import userEvent from "@testing-library/user-event"
 
@@ -620,6 +620,103 @@ describe("render-callback-prop", () => {
   )
 })
 
+describe("readable-read", () => {
+  it("subscribes the rendering component through a nested read", () => {
+    const log: Array<string> = []
+
+    const value = Signal("first")
+    const source: ReadableSignal<string> = {
+      read() {
+        return use(value)
+      },
+    }
+
+    const App = () => {
+      log.push("render")
+
+      return <p>{use(source)}</p>
+    }
+
+    const { act } = render(<App />)
+
+    expect(screen.getByText("first")).toBeInTheDocument()
+    expect(log).toStrictEqual(["render"])
+
+    act(() => value.write("second"))
+
+    expect(screen.getByText("second")).toBeInTheDocument()
+    expect(log).toStrictEqual(["render", "render"])
+  })
+
+  it("subscribes the signal child through a nested read without rendering its parent", () => {
+    const log: Array<string> = []
+
+    const value = Signal("first")
+    const source: ReadableSignal<string> = {
+      read() {
+        log.push("read")
+
+        return use(value)
+      },
+    }
+
+    const App = () => {
+      log.push("render")
+
+      return <p>{source}</p>
+    }
+
+    const { act } = render(<App />)
+
+    expect(screen.getByText("first")).toBeInTheDocument()
+    expect(log).toStrictEqual(["render", "read"])
+
+    act(() => value.write("second"))
+
+    expect(screen.getByText("second")).toBeInTheDocument()
+    expect(log).toStrictEqual(["render", "read", "read"])
+  })
+
+  it("subscribes nested and explicit monitor reads to the property binding", () => {
+    const log: Array<string> = []
+
+    const tracked = Signal("first")
+    const ambient = Signal("old")
+    const source: ReadableSignal<string> = {
+      read(monitor) {
+        log.push("read")
+
+        return [tracked.read(monitor), use(ambient)].join(":")
+      },
+    }
+
+    const App = () => {
+      log.push("render")
+
+      return (
+        <button type="button" title={source}>
+          preview
+        </button>
+      )
+    }
+
+    const { act } = render(<App />)
+
+    expect(screen.getByRole("button", { name: "preview" })).toHaveAttribute("title", "first:old")
+    expect(log).toStrictEqual(["render", "read"])
+
+    act(() => ambient.write("new"))
+
+    expect(screen.getByRole("button", { name: "preview" })).toHaveAttribute("title", "first:new")
+    expect(log).toStrictEqual(["render", "read", "read"])
+
+    act(() => tracked.write("second"))
+
+    expect(screen.getByRole("button", { name: "preview" })).toHaveAttribute("title", "second:new")
+    expect(log).toStrictEqual(["render", "read", "read", "read"])
+  })
+})
+
 describe("without-compiler", () => {
   it("tracks reads without generated identities", () => {
     const log: Array<string> = []
@@ -749,7 +846,7 @@ describe("unkeyed-loop", () => {
 
     const first = Signal(1)
     const second = Signal(2)
-    const sources = Signal<ReadonlyArray<Signal<number>>>([first, second])
+    const sources = Signal([first, second])
 
     const Content = () => {
       let sum = 0
@@ -791,5 +888,40 @@ describe("unkeyed-loop", () => {
 
     expect(screen.getByText("26")).toBeInTheDocument()
     expect(log).toStrictEqual([3, 2, 3, 16, 26])
+  })
+})
+
+describe("lazy-loader", () => {
+  it("reads untracked without subscribing the first lazy consumer", async () => {
+    const log: Array<string> = []
+
+    const source = Signal("first")
+    const Loaded = () => {
+      log.push("loaded")
+      return <p>ready</p>
+    }
+    const Content = lazy(() => {
+      log.push(use(source))
+      return Promise.resolve({ default: Loaded })
+    })
+
+    const { act } = render(
+      <SuspenseBoundary fallback={<p>loading</p>}>
+        <Content />
+      </SuspenseBoundary>,
+    )
+
+    expect(screen.getByText("loading")).toBeInTheDocument()
+    expect(log).toStrictEqual(["first"])
+
+    await act(async () => undefined)
+
+    expect(screen.getByText("ready")).toBeInTheDocument()
+    expect(log).toStrictEqual(["first", "loaded"])
+
+    act(() => source.write("second"))
+
+    expect(screen.getByText("ready")).toBeInTheDocument()
+    expect(log).toStrictEqual(["first", "loaded"])
   })
 })

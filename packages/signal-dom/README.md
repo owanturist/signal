@@ -129,7 +129,7 @@ Children are passed through `props.children`. Fragments (`<>...</>`) and nested 
 
 `mount(node, container)` owns the container's children, replacing existing content and unmounting any previous root there. Elements, shadow roots, and document fragments are supported. Omitting the container renders snapshots without accessing the DOM. `root.unmount()` removes rendered nodes, listeners, and refs.
 
-For tests, `act(root, () => count.write(1))` runs an action and settles that root's pending renders, bindings, and effects before returning. Await `act(root, async () => { ... })` for asynchronous actions; only work awaited by the callback is included. Awaited `user-event` interactions do not need an extra `act` wrapper. Import `snapshot(root)` to copy the current output. Both helpers are tree-shaken when unused; mounted roots expose only `unmount()`. Production updates flush automatically in a microtask.
+For tests, `act(root, () => count.write(1))` runs an action and settles that root's pending renders, bindings, and effects before returning. Call it from test code outside the component render and lifecycle cycle, including outside component event handlers, timers, and promise continuations. Await `act(root, async () => { ... })` for asynchronous test actions; only work awaited by the callback is included. Awaited `user-event` interactions do not need an extra `act` wrapper. Import `snapshot(root)` to copy the current output. Both helpers are tree-shaken when unused; mounted roots expose only `unmount()`. Production updates flush automatically in a microtask.
 
 Props use DOM properties and attributes, including `class`/`className`, `for`/`htmlFor`, and `data-*`/`aria-*`. `onClick`, `onInput`, and other `on*` handlers receive native events; a `Capture` suffix enables capture. Updating a handler keeps its DOM listener attached and replaces only the callback. Controlled `value`, `checked`, and `selected` are restored on each render.
 
@@ -170,7 +170,7 @@ DOM bindings are one-way; input edits need an event handler to write back to the
 - **Hook lifetimes follow committed renders.** Skipping a hook drops its retained value or cleans up its effect. Calling it again starts a fresh lifetime. Declare a hook before a branch or early return when its value should survive that branch becoming inactive.
 - **Refs retain values directly.** `useRef(initial)` returns the initial value, without an object wrapper. A function is a lazy initializer called once per lifetime with an untracked monitor. To retain a function, return it from an initializer. Use signals for values that should trigger rendering.
 - **Keys cover hooks and children.** `keyed(id, fn)` scopes hooks inside `fn` and keys the node it returns; the outermost key wins. Use item keys in loops. Unkeyed children are matched by their index among siblings of the same type. For repeated children of one type, retained values stay at their positions when items reorder.
-- **Each mount is independent.** Its renders and effect re-runs batch into a microtask. A synchronous `act(root, fn)` settles only that root, and unmounting cancels its pending work. Shared signals can schedule multiple roots without coupling their queues.
+- **Each mount is independent.** Its renders and effect re-runs batch into a microtask. Unmounting cancels its pending work. Shared signals can schedule multiple roots without coupling their queues.
 - **Prepare before committing.** Component functions run synchronously. The renderer prepares their output before changing DOM or committed hooks; suspended attempts are discarded. Replacement ref initializers run during preparation, before the previous component's cleanup. Children currently re-render with their parent; memoization is not implemented.
 
 ### Signals and effects
@@ -178,6 +178,8 @@ DOM bindings are one-way; input edits need an event handler to write back to the
 `use(signal)` returns the signal's value and tracks the rendering component or running effect. Signal reads in ref initializers, cleanup, event handlers, and other code are untracked. Tracking lasts only for the synchronous call; signal reads in promise callbacks, timers, and code after `await` are untracked. Reading a signal that holds a promise returns that promise; use it separately during render to suspend.
 
 `use((monitor) => result)` supplies the same contextual monitor for custom readers or multiple reads. Use `untracked(signal)` or `untracked((monitor) => result)` from the signal package to explicitly bypass tracking.
+
+Converting a signal with `String(signal)` or serializing it with `JSON.stringify(signal)` does not subscribe the component or effect. Read it with `use(signal)` before conversion when the result should be reactive.
 
 `useEffect(listener, dependencies?)` first runs synchronously after the complete rendered tree has updated the DOM and assigned refs, children before parents. Explicit dependencies are compared by length and `Object.is`; their number can change. `[]` skips render-driven re-runs, while omitted dependencies or `undefined` request a run after every render.
 
@@ -225,13 +227,17 @@ const App = () => (
 
 `SuspenseBoundary` (also exported as `Suspense`) displays its fallback until its content is ready. Siblings reveal together; nested boundaries reveal independently. Retries render from the beginning. An initial suspended attempt retains no hook values and runs no effects. Previously committed content is detached while the fallback is visible, retaining its DOM nodes, refs, and running effects with their committed callbacks. Conditional hook cleanup happens only when a successful retry commits, or on unmount. Signal changes and promise settlement retry the enclosing boundary tree.
 
-`ErrorBoundary` handles descendant render, DOM commit, and effect errors, including ref assignments and signal-bound property updates. Its fallback is a renderable child. Changed child props or children, and changes to signals read during a failed render, automatically retry the content. A successful retry replaces the fallback; a pending promise reaches `SuspenseBoundary`; another failure keeps the fallback visible. Updates used only by the fallback do not retry unchanged failed content. Errors and suspensions in a fallback go to enclosing boundaries. Event handlers and unrelated asynchronous work remain the caller's responsibility.
+`ErrorBoundary` handles descendant render, DOM commit, and effect errors, including ref assignments and signal-bound property updates. Its fallback is a renderable child. Changed child props or children, and changes to signals read during a failed render or attribute/property binding, automatically retry the content. A successful retry replaces the fallback; a pending promise reaches `SuspenseBoundary`; another failure keeps the fallback visible. Updates used only by the fallback do not retry unchanged failed content. Errors and suspensions in a fallback go to enclosing boundaries. Event handlers and unrelated asynchronous work remain the caller's responsibility.
 
 Do not swallow `use()` suspension in `try/catch`; recover with a promise's `.catch()` before passing it to `use()`, or use an error boundary.
 
 The [tests](./tests) cover these contracts. DOM tests use Testing Library queries and `user-event` for interactions.
 
 ## Roadmap
+
+**Render-only `use` and explicit untracked reads.** Restrict all `use` overloads to component rendering, including synchronous callbacks executed by that render. Reject calls in event handlers, timers, promise continuations, ref callbacks, initializers, cleanup, and other non-render contexts with guidance to use `untracked`. Re-export the signal package's existing `untracked` function directly from signal-dom, preserving its signal and reader-callback overloads. Define an explicit replacement for tracked effect-listener reads, which currently use `use`, so this change does not silently remove effect dependencies. Reconcile the custom-reader isolation and callback coverage items with these restrictions, and update the API documentation, examples, contracts, and tests when implementing them.
+
+**Custom signal reader isolation.** Reject `use(...)` and hook registration inside a custom signal's `read(monitor)` method, including calls through nested helpers. Custom data abstractions must read dependencies with the supplied monitor so they work independently of signal-dom. Do not inject that monitor into ambient `use` or lend these methods their caller's render owner. Apply this to signals consumed through `use`, property bindings, and signal children. Preserve contextual reads and hook registration in components, render-time `keyed` callbacks, and explicit render-time `use(reader)` callbacks. Coordinate with render-only `use`; effect reads follow its replacement API. Revise the contracts and tests that currently allow injection or registration: verify rejection, tracking through the supplied monitor, and restoration of the surrounding context after successful and failed reads.
 
 **Typed DOM props.** Add element-specific attribute and property definitions accepting `Bindable<T> = T | ReadableSignal<T>` so TypeScript checks signal value types.
 
@@ -241,11 +247,35 @@ The [tests](./tests) cover these contracts. DOM tests use Testing Library querie
 
 **Portals.** Render children into a separate DOM container while preserving their place in the component tree, including context, lifecycle ownership, boundaries, and scheduling within the originating root. Support updates and cleanup when the portal is removed or its target changes. Decide event propagation semantics explicitly, including how portals interact with any future event delegation.
 
+**Raw HTML rendering.** Introduce an explicit API for inserting caller-supplied HTML, with contents managed separately from ordinary JSX children. Define updates, removal, transitions to and from managed children, and lifecycle cleanup. Make the caller's responsibility for supplying trusted or sanitized HTML clear.
+
+**Lazy-loaded static JSX.** Allow `lazy` to load static JSX exports such as `export default <div>hello</div>`, alongside component functions, for both default and named exports. Preserve prop inference for functions; static JSX accepts no component props. Shared exports must produce independent DOM and lifecycle instances at each rendered location while retaining the wrapper's shared loader cache and boundary behavior.
+
+**Suspense fallback update isolation.** Update a fallback's own dependencies without retrying unchanged suspended content. Preserve retries when content props or reactive dependencies change, or its pending promises settle, and continue routing fallback errors and suspensions to enclosing boundaries. Update the contracts and tests to verify this isolation instead of requiring extra content renders.
+
 ## Test coverage roadmap
 
-**Nested `use` calls.** Cover `use(monitor => use(source))` with signals, custom readers, and promises, plus context once implemented. Verify that nested signal reads share the callback's monitor and track the executing render or effect, while untracked callers remain untracked. Nested promise reads should preserve render-only access, suspension, rejection, and boundary handling; returning a promise from a reader without passing it to `use` should still return the promise unchanged. Verify that nesting preserves ownership and restores the surrounding monitor after errors or suspension, and that future nested context reads resolve the closest provider.
+**HTML attributes and properties with special behavior.** Extend the contracts and focused tests for:
 
-**Render callback tracking.** Add coverage for rendering functions passed through props or children that read model-level signals or signals retained by a parent's `useRef`. Verify that the executing child subscribes, while a parent that only passes the function does not. Include forwarding through intermediate components, sharing a callback between children, and conditional calls or changing signal dependencies. Check that the same callback tracks an effect when called there, and reads untracked in ref initializers, cleanup, event handlers, timers, and after `await`.
+- `textarea.value`, including its relationship to children, default text, and user edits.
+- Radio `checked` values and grouping by `name` and form ownership.
+- Number, range, and date input values, including native normalization and updates alongside constraints.
+- File inputs: clearing their value and handling rejected nonempty assignments.
+- `defaultValue`, `defaultChecked`, and `defaultSelected`, including native form reset with signal bindings.
+- `progress.value` and `max`, including removing the value to restore the indeterminate state.
+- Enumerated attributes such as `contenteditable`, `draggable`, and `spellcheck`, distinguishing `false` from omission.
+- `tabindex`: initial values, updates, removal, and signal bindings, including `0` and `-1`.
+- `autofocus`: boolean attribute updates and signal bindings; verify actual automatic focus in browser tests.
+
+Group coverage by distinct behavior rather than repeating it for every element. Cover plain values and signal bindings where their handling differs, including relevant user interactions.
+
+**Nested reader suspension restoration.** Extend the existing nested `use` coverage with explicit monitor and owner restoration checks after a nested promise read suspends, including fallback and subsequent render work. Reuse the existing signal/reader monitor, caught-error, promise-settlement, and unchanged promise-return tests. Nested context reads belong with the context feature; non-render readers follow the render-only `use` migration.
+
+**Hook registration inside hook callbacks.** Inspect every outer/inner hook pair, distinguishing initializers, listeners, and cleanup. Cover direct registration and calls through `use(reader)` where that reader is permitted, reusing existing cases. Render-time reader callbacks register hooks in the hosting component. Under render-only `use`, forbidden contexts reject before executing the reader: verify this at the reader's context cell without duplicating unreachable inner-hook combinations. Add each future hook on both axes and introduce columns for its distinct callback stages.
+
+**Conditional render callback tracking.** Cover callbacks passed through props or children that are skipped and reactivated, switch signal dependencies, or are supplied as children. Reuse the existing model-level/parent-ref source, shared-callback, and forwarding tests. After the render-only `use` change, verify that invoking the same `use`-reading callback outside render rejects rather than silently reading untracked; tracked effect callbacks follow the replacement API.
+
+**Always await `act`.** Make the test utility and its scoped render helper always return `Promise<void>`, and update callers to await every action. Report synchronous failures as promise rejections while preserving callback-error precedence and root-scoped settling. Settle the callback's awaited work and resulting root updates; do not wait for unrelated timers or requests. Update the contracts, documentation, and focused tests.
 
 ## Optimization roadmap
 
@@ -263,4 +293,4 @@ After completing the feature and test coverage roadmaps, establish repeatable pe
 
 - Improve loop detection so large batches of independent updates do not hit a total-run cap.
 - Memoization and interruptible renders.
-- Effect re-run ordering and tracking implicit signal conversions such as `String(signal)`.
+- Effect re-run ordering.

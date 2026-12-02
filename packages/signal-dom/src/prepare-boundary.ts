@@ -71,7 +71,7 @@ function prepareBoundary(
         }
 
         failure = { value: error }
-        preparation.rollback(checkpoint, subscriptions)
+        preparation.rollback(checkpoint, subscriptions, true)
       }
     }
   }
@@ -149,7 +149,7 @@ function prepareBoundary(
         }
 
         rollbackCommit()
-        preparation.rollback(checkpoint)
+        preparation.rollback(checkpoint, state.subscriptions, true)
         unmount(state.content)
         state.content = null
         state.error = { value: error }

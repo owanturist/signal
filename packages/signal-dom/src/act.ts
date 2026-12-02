@@ -1,8 +1,12 @@
 import { ROOT_STATE, type Root } from "./root"
 
 /**
- * Runs an action and settles this root's pending renders, bindings, and effects.
+ * Test utility for running an action and settling this root's pending work.
+ * Call from test code outside the component render and lifecycle cycle, including
+ * outside event handlers, timers, and promise continuations defined by components.
  * Synchronous actions settle before returning; await actions that return a promise.
+ * An async callback rejection takes precedence over a scheduled failure;
+ * its writes still receive a settling attempt.
  */
 function act(root: Root, action: () => PromiseLike<unknown>): Promise<void>
 function act(root: Root, action: VoidFunction): void
@@ -21,13 +25,24 @@ function act(
     })
 
     return Promise.resolve(result)
-      .then(() => {
-        if (failure !== undefined) {
-          throw failure.error
-        }
+      .then(
+        () => {
+          if (failure !== undefined) {
+            throw failure.error
+          }
 
-        scheduler.flush()
-      })
+          scheduler.flush()
+        },
+        (error: unknown) => {
+          // The action's own rejection wins, but writes still settle before it rejects.
+          try {
+            scheduler.flush()
+          } catch {
+            // Preserve the explicit callback failure.
+          }
+          throw error
+        },
+      )
       .finally(unsubscribe)
   }
 

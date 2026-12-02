@@ -43,12 +43,14 @@ describe("update", () => {
       const log: Array<string> = []
 
       const failure = new Error("user missing")
-      const missing = Object.assign(Promise.reject<string>(failure), {
+      const missing = Promise.reject<string>(failure)
+      Object.assign(missing, {
         status: "rejected",
         reason: failure,
       })
       const pending = deferred<string>()
-      const ready = Object.assign(Promise.resolve("Alice"), {
+      const ready = Promise.resolve("Alice")
+      Object.assign(ready, {
         status: "fulfilled",
         value: "Alice",
       })
@@ -125,12 +127,14 @@ describe("unmount", () => {
   it("recovers and disposes one failed root without affecting another shared-promise consumer", () => {
     const log: Array<string> = []
 
-    const failed = Object.assign(Promise.resolve("unused"), {
+    const failed = Promise.resolve("unused")
+    Object.assign(failed, {
       status: "rejected",
       reason: new Error("failed"),
     })
-    const ready = Object.assign(Promise.resolve("ready"), { status: "fulfilled", value: "ready" })
-    const source = Signal<Promise<string>>(failed)
+    const ready = Promise.resolve("ready")
+    Object.assign(ready, { status: "fulfilled", value: "ready" })
+    const source = Signal(failed)
 
     const Content = ({ label }: { label: string }) => {
       log.push(label)

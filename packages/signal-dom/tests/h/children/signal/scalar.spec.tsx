@@ -15,7 +15,7 @@ describe("initial", () => {
     { value: 42, expected: "42" },
     { value: "ready", expected: "ready" },
   ])("renders $value without a component read", ({ value, expected }) => {
-    const source = Signal<Child>(value)
+    const source = Signal(value)
 
     render(<output aria-label="Value">{source}</output>)
 

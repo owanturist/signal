@@ -18,7 +18,7 @@ describe("component-render", () => {
 
 describe("reorder", () => {
   it("retains distinct sibling instances for number and string keys", () => {
-    const keys = Signal<Array<number | string>>([1, "1"])
+    const keys = Signal([1, "1"])
 
     const Item = ({ label }: { label: string }) => <button type="button">{label}</button>
 

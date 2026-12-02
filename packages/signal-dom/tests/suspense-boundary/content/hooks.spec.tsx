@@ -48,12 +48,13 @@ describe("update", () => {
     const log: Array<string> = []
 
     const user = userEvent.setup()
-    const first = Object.assign(Promise.resolve("first"), {
+    const first = Promise.resolve("first")
+    Object.assign(first, {
       status: "fulfilled",
       value: "first",
     })
     const second = deferred<string>()
-    const promise = Signal<Promise<string>>(first)
+    const promise = Signal(first)
     const label = Signal("first")
     const effectTick = Signal(0)
 
@@ -132,12 +133,13 @@ describe("update", () => {
   it("applies conditional hook cleanup only when a retry commits", async () => {
     const log: Array<string> = []
 
-    const first = Object.assign(Promise.resolve("first"), {
+    const first = Promise.resolve("first")
+    Object.assign(first, {
       status: "fulfilled",
       value: "first",
     })
     const second = deferred<string>()
-    const promise = Signal<Promise<string>>(first)
+    const promise = Signal(first)
     const active = Signal(true)
 
     const Content = () => {
@@ -187,12 +189,13 @@ describe("unmount", () => {
   it("cleans up retained content and its fallback in order while suspended", () => {
     const log: Array<string> = []
 
-    const first = Object.assign(Promise.resolve("ready"), {
+    const first = Promise.resolve("ready")
+    Object.assign(first, {
       status: "fulfilled",
       value: "ready",
     })
     const second = deferred<string>()
-    const promise = Signal<Promise<string>>(first)
+    const promise = Signal(first)
 
     const Content = () => {
       const value = use(use(promise))
@@ -250,9 +253,9 @@ describe("errors", () => {
     const log: Array<string> = []
 
     const pending = deferred<string>()
-    const promise = Signal<Promise<string>>(
-      Object.assign(Promise.resolve("ready"), { status: "fulfilled", value: "ready" }),
-    )
+    const ready = Promise.resolve("ready")
+    Object.assign(ready, { status: "fulfilled", value: "ready" })
+    const promise = Signal(ready)
     const broken = Signal(false)
 
     const Content = () => {

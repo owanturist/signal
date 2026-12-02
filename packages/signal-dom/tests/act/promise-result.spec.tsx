@@ -140,6 +140,52 @@ describe("callback-failure", () => {
 })
 
 describe("scheduled-failure", () => {
+  it("settles writes before returning an action's rejection", async () => {
+    const failure = new Error("action failed")
+    const value = Signal(0)
+
+    const App = () => <p>{use(value)}</p>
+
+    const { act } = render(<App />)
+
+    expect(screen.getByText("0")).toBeInTheDocument()
+
+    await expect(
+      act(async () => {
+        value.write(1)
+        await Promise.resolve()
+        throw failure
+      }),
+    ).rejects.toBe(failure)
+
+    expect(screen.getByText("1")).toBeInTheDocument()
+  })
+
+  it("preserves the callback rejection when scheduled work also fails", async () => {
+    const callbackFailure = new Error("action failed")
+    const renderFailure = new Error("render failed")
+    const broken = Signal(false)
+
+    const App = () => {
+      if (use(broken)) {
+        throw renderFailure
+      }
+      return <p>ready</p>
+    }
+
+    const { act } = render(<App />)
+
+    expect(screen.getByText("ready")).toBeInTheDocument()
+
+    await expect(
+      act(async () => {
+        broken.write(true)
+        await Promise.resolve()
+        throw callbackFailure
+      }),
+    ).rejects.toBe(callbackFailure)
+  })
+
   it.each(["render", "effect"])(
     "rejects when a scheduled %s fails during an async action",
     async (kind) => {

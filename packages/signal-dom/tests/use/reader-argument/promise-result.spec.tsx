@@ -1,5 +1,5 @@
 import { Signal } from "@owanturist/signal"
-import { use, useEffect, useRef } from "@owanturist/signal-dom"
+import { SuspenseBoundary, lazy, use, useEffect, useRef } from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 import userEvent from "@testing-library/user-event"
 
@@ -305,5 +305,53 @@ describe("without-compiler", () => {
     expect(promise).not.toHaveProperty("status")
     expect(promise).not.toHaveProperty("value")
     expect(promise).not.toHaveProperty("reason")
+  })
+})
+
+describe("readable-read", () => {
+  it("returns the identical promise without instrumenting it", () => {
+    const log: Array<unknown> = []
+
+    const promise = Promise.resolve("value")
+    const nested = {
+      read() {
+        log.push(use(() => promise))
+        return "ready"
+      },
+    }
+
+    render(<p>{use(nested)}</p>)
+
+    expect(screen.getByText("ready")).toBeInTheDocument()
+    expect(log).toStrictEqual([promise])
+    expect(promise).not.toHaveProperty("status")
+  })
+})
+
+describe("lazy-loader", () => {
+  it("returns the identical promise without instrumenting it", async () => {
+    const log: Array<unknown> = []
+
+    const promise = Promise.resolve("value")
+    const Loaded = () => <p>ready</p>
+    const Content = lazy(() => {
+      log.push(use(() => promise))
+      return Promise.resolve({ default: Loaded })
+    })
+
+    const { act } = render(
+      <SuspenseBoundary fallback={<p>loading</p>}>
+        <Content />
+      </SuspenseBoundary>,
+    )
+
+    expect(screen.getByText("loading")).toBeInTheDocument()
+    expect(log).toStrictEqual([promise])
+
+    await act(async () => undefined)
+
+    expect(screen.getByText("ready")).toBeInTheDocument()
+    expect(log).toStrictEqual([promise])
+    expect(promise).not.toHaveProperty("status")
   })
 })

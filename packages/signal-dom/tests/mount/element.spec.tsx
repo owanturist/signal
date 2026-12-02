@@ -1,4 +1,4 @@
-import { Signal } from "@owanturist/signal"
+import { Signal, untracked } from "@owanturist/signal"
 import { mount, snapshot, use, useEffect } from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 
@@ -77,7 +77,7 @@ describe("update", () => {
 })
 
 describe("commit-order", () => {
-  it("runs child and parent effects after the entire DOM is connected", ({ monitor }) => {
+  it("runs child and parent effects after the entire DOM is connected", () => {
     const log: Array<string> = []
 
     const container = document.createElement("main")
@@ -85,7 +85,7 @@ describe("commit-order", () => {
 
     const Child = () => {
       useEffect(() => {
-        const parent = parentRef.read(monitor)
+        const parent = untracked(parentRef)
 
         log.push(`${parent?.isConnected}:${parent?.textContent}`)
       }, [])

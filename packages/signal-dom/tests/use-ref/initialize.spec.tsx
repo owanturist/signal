@@ -1,5 +1,14 @@
 import { type Monitor, Signal } from "@owanturist/signal"
-import { ErrorBoundary, act, keyed, mount, use, useEffect, useRef } from "@owanturist/signal-dom"
+import {
+  ErrorBoundary,
+  act,
+  keyed,
+  lazy,
+  mount,
+  use,
+  useEffect,
+  useRef,
+} from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 import userEvent from "@testing-library/user-event"
 
@@ -665,5 +674,133 @@ describe("errors", () => {
 
     expect(screen.getByText("1")).toBeInTheDocument()
     expect(log).toStrictEqual([0, 1])
+  })
+})
+
+describe("use-reader-callback (use(reader))", () => {
+  it("retains the value in the executing component across updates", () => {
+    const log: Array<unknown> = []
+
+    const tick = Signal(0)
+
+    const App = () => {
+      use(tick)
+      return (
+        <p>
+          {use(() => {
+            const saved = useRef(() => ({ value: "retained" }))
+            log.push(saved)
+            return saved.value
+          })}
+        </p>
+      )
+    }
+
+    const { act, unmount } = render(<App />)
+
+    expect(screen.getByText("retained")).toBeInTheDocument()
+    expect(log).toHaveLength(1)
+
+    act(() => tick.write(1))
+
+    expect(log).toHaveLength(2)
+    expect(log[1]).toBe(log[0])
+
+    unmount()
+  })
+})
+
+describe("readable-read", () => {
+  it("rejects registration without a rendering component owner", () => {
+    const log: Array<unknown> = []
+
+    const title = {
+      read() {
+        useRef(() => {
+          log.push("init")
+          return { value: "retained" }
+        })
+        return "ready"
+      },
+    }
+
+    expect(() =>
+      render(
+        <button type="button" title={title}>
+          preview
+        </button>,
+      ),
+    ).toThrow("useRef can only be called while a component renders")
+    expect(log).toStrictEqual([])
+  })
+
+  it("retains the value in the executing component across updates", () => {
+    const log: Array<unknown> = []
+
+    const tick = Signal(0)
+
+    const App = () => {
+      use(tick)
+      return (
+        <p>
+          {use({
+            read() {
+              const saved = useRef(() => ({ value: "retained" }))
+              log.push(saved)
+              return saved.value
+            },
+          })}
+        </p>
+      )
+    }
+
+    const { act, unmount } = render(<App />)
+
+    expect(screen.getByText("retained")).toBeInTheDocument()
+    expect(log).toHaveLength(1)
+
+    act(() => tick.write(1))
+
+    expect(log).toHaveLength(2)
+    expect(log[1]).toBe(log[0])
+
+    unmount()
+  })
+})
+
+describe("use-ref-initializer (useRef(init))", () => {
+  it("rejects registration inside a retained initializer", () => {
+    const log: Array<unknown> = []
+
+    const App = () => {
+      useRef(() => {
+        useRef(() => {
+          log.push("init")
+          return { value: "retained" }
+        })
+        return null
+      })
+      return null
+    }
+
+    expect(() => render(<App />)).toThrow("useRef cannot be called inside a useRef initializer")
+    expect(log).toStrictEqual([])
+  })
+})
+
+describe("lazy-loader", () => {
+  it("rejects registration without a rendering component owner", () => {
+    const log: Array<unknown> = []
+
+    const Content = lazy(() => {
+      useRef(() => {
+        log.push("init")
+        return { value: "retained" }
+      })
+      return Promise.resolve({ default: () => null })
+    })
+
+    expect(() => render(<Content />)).toThrow("useRef can only be called while a component renders")
+    expect(log).toStrictEqual([])
   })
 })

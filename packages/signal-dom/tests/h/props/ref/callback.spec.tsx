@@ -363,3 +363,75 @@ describe("public-types", () => {
     ])
   })
 })
+
+describe("errors", () => {
+  it("settles a branch removal requested by its attachment callback", () => {
+    const log: Array<string> = []
+
+    const visible = Signal(false)
+
+    const App = () =>
+      use(visible) ? (
+        <p
+          ref={(node) => {
+            log.push(node === null ? "detach" : "attach")
+            visible.write(false)
+          }}
+        >
+          temporary
+        </p>
+      ) : (
+        <p>empty</p>
+      )
+
+    const { act } = render(<App />)
+
+    expect(screen.getByText("empty")).toBeInTheDocument()
+    expect(log).toStrictEqual([])
+
+    act(() => visible.write(true))
+
+    expect(screen.getByText("empty")).toBeInTheDocument()
+    expect(log).toStrictEqual(["attach", "detach"])
+  })
+
+  it("cancels pending sibling attachments when a ref unmounts its root", () => {
+    const log: Array<string> = []
+
+    const visible = Signal(false)
+
+    const App = () =>
+      use(visible) ? (
+        <>
+          <p
+            ref={(node) => {
+              log.push(node === null ? "first:detach" : "first:attach")
+              unmount()
+            }}
+          >
+            first
+          </p>
+          <p
+            ref={(node) => {
+              log.push(node === null ? "second:detach" : "second:attach")
+            }}
+          >
+            second
+          </p>
+        </>
+      ) : (
+        <p>empty</p>
+      )
+
+    const { act, unmount } = render(<App />)
+
+    expect(screen.getByText("empty")).toBeInTheDocument()
+    expect(log).toStrictEqual([])
+
+    act(() => visible.write(true))
+
+    expect(screen.queryByText("first")).not.toBeInTheDocument()
+    expect(screen.queryByText("second")).not.toBeInTheDocument()
+    expect(log).toStrictEqual(["first:attach", "first:detach"])
+  })
+})

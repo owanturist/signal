@@ -2,7 +2,7 @@ import type { Destructor, Monitor } from "@owanturist/signal"
 
 import { EffectSlot } from "./effect-slot"
 import { getMonitor, runWithMonitor } from "./monitor"
-import { getOwner, identify } from "./owner"
+import { getHookOwner, identify, runAsOwner } from "./owner"
 
 function isInitializer<TValue>(
   initial: TValue | ((monitor: Monitor) => TValue),
@@ -11,7 +11,7 @@ function isInitializer<TValue>(
 }
 
 function useRef<TValue>(id: string, initial: TValue | ((monitor: Monitor) => TValue)): TValue {
-  const owner = getOwner("useRef")
+  const owner = getHookOwner("useRef")
   const identity = identify(owner, "ref", id)
   const slot = owner.instance.claim(identity)
 
@@ -20,7 +20,11 @@ function useRef<TValue>(id: string, initial: TValue | ((monitor: Monitor) => TVa
     return slot.value as TValue
   }
 
-  const value = isInitializer(initial) ? runWithMonitor(null, () => initial(getMonitor())) : initial
+  const value = isInitializer(initial)
+    ? runAsOwner({ ...owner, initializing: true }, () =>
+        runWithMonitor(null, () => initial(getMonitor())),
+      )
+    : initial
 
   owner.instance.store(identity, { kind: "ref", value })
 
@@ -32,7 +36,7 @@ function useEffect(
   listener: () => Destructor,
   dependencies?: ReadonlyArray<unknown>,
 ): void {
-  const owner = getOwner("useEffect")
+  const owner = getHookOwner("useEffect")
   const identity = identify(owner, "effect", id)
   const slot = owner.instance.claim(identity)
 

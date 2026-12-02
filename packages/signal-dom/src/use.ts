@@ -1,7 +1,7 @@
 import type { Monitor, ReadableSignal } from "@owanturist/signal"
 
 import { getMonitor } from "./monitor"
-import { getOwner } from "./owner"
+import { getOwner, isLazyLoader, isPropertyBinding } from "./owner"
 
 interface PendingPromise {
   status: "pending"
@@ -28,6 +28,23 @@ interface InstrumentedPromise extends PromiseLike<unknown> {
   reason?: unknown
 }
 
+function publish(promise: object, name: string, value: unknown): boolean {
+  try {
+    return Reflect.set(promise, name, value)
+  } catch {
+    // Promise metadata is an optional optimization; internal records remain authoritative.
+    return false
+  }
+}
+
+function isPending(promise: InstrumentedPromise): boolean {
+  try {
+    return promise.status === "pending"
+  } catch {
+    return false
+  }
+}
+
 const records = new WeakMap<object, PromiseRecord>()
 
 class Suspension {
@@ -52,12 +69,19 @@ function settledState(
 
 function recordPromise(promise: PromiseLike<unknown>): PromiseRecord {
   const settled = settledState(promise)
+  const previous = records.get(promise)
 
-  if (settled !== undefined) {
-    return { state: settled }
+  // Metadata setters may accept an assignment without storing its actual value.
+  // Once observed, a terminal result belongs to this promise identity.
+  if (previous !== undefined && previous.state.status !== "pending") {
+    return previous
   }
 
-  const previous = records.get(promise)
+  if (settled !== undefined) {
+    const record = { state: settled }
+    records.set(promise, record)
+    return record
+  }
 
   if (previous !== undefined) {
     return previous
@@ -70,18 +94,14 @@ function recordPromise(promise: PromiseLike<unknown>): PromiseRecord {
 
   const instrumented: InstrumentedPromise = promise
   const ownsStatus =
-    typeof instrumented.status !== "string" && Reflect.set(instrumented, "status", "pending")
+    typeof instrumented.status !== "string" && publish(instrumented, "status", "pending")
 
   Promise.resolve(promise).then(
     (value) => {
       record.state = { status: "fulfilled", value }
 
-      if (
-        ownsStatus &&
-        instrumented.status === "pending" &&
-        Reflect.set(instrumented, "value", value)
-      ) {
-        Reflect.set(instrumented, "status", "fulfilled")
+      if (ownsStatus && isPending(instrumented) && publish(instrumented, "value", value)) {
+        publish(instrumented, "status", "fulfilled")
       }
 
       for (const listener of listeners) {
@@ -93,12 +113,8 @@ function recordPromise(promise: PromiseLike<unknown>): PromiseRecord {
     (error: unknown) => {
       record.state = { status: "rejected", error }
 
-      if (
-        ownsStatus &&
-        instrumented.status === "pending" &&
-        Reflect.set(instrumented, "reason", error)
-      ) {
-        Reflect.set(instrumented, "status", "rejected")
+      if (ownsStatus && isPending(instrumented) && publish(instrumented, "reason", error)) {
+        publish(instrumented, "status", "rejected")
       }
 
       for (const listener of listeners) {
@@ -123,6 +139,8 @@ function isPromiseLike<TValue>(
  *
  * Signals use the active render or effect monitor, or read untracked elsewhere.
  * A reader callback receives that same monitor for custom types or multiple reads.
+ * Nested reads inside a custom signal's read method use its consuming monitor,
+ * including an independent monitor for a direct DOM property binding.
  * Tracking lasts only for synchronous execution; signal reads in ref initializers,
  * DOM ref callbacks, cleanup, event handlers, timers, and code after await are untracked.
  *
@@ -135,6 +153,8 @@ function isPromiseLike<TValue>(
  * Promises with status "fulfilled" expose their value immediately; status
  * "rejected" throws their reason. Ordinary mutable promises receive these fields
  * as they settle; an existing string status remains owned by its provider.
+ * Metadata writes are best effort. The first observed terminal result is retained;
+ * changing its metadata does not restart a promise. Use a new identity for new work.
  * Do not swallow suspension with try/catch; handle rejection on the promise or
  * with an ErrorBoundary.
  */
@@ -143,6 +163,18 @@ function use<TValue>(
 ): TValue {
   if (!isPromiseLike(source)) {
     return typeof source === "function" ? source(getMonitor()) : source.read(getMonitor())
+  }
+
+  if (isPropertyBinding()) {
+    throw new Error(
+      "use(promise) cannot be called inside a DOM property binding. Read the promise in the component body instead.",
+    )
+  }
+
+  if (isLazyLoader()) {
+    throw new Error(
+      "use(promise) cannot be called inside a lazy loader. Return a promise from the loader instead.",
+    )
   }
 
   getOwner("use")

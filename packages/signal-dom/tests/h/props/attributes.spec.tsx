@@ -1,5 +1,5 @@
 import { Signal } from "@owanturist/signal"
-import { use } from "@owanturist/signal-dom"
+import { h, use } from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 
 import { render } from "../../helpers"
@@ -103,5 +103,20 @@ describe("removal", () => {
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "send" }).disabled).toBe(false)
 
     unmount()
+  })
+})
+
+describe("input-contract", () => {
+  it.each(["innerHTML", "outerHTML", "textContent"])(
+    "rejects %s so props cannot bypass child ownership",
+    (property) => {
+      expect(() => render(h("div", { [property]: "replacement" }))).toThrow(
+        `Use child nodes instead of the ${property} property.`,
+      )
+    },
+  )
+
+  it.each([false, 1, "ref", {}])("rejects an invalid native ref: %s", (ref) => {
+    expect(() => render(h("div", { ref }))).toThrow("ref must be a writable signal or a callback.")
   })
 })

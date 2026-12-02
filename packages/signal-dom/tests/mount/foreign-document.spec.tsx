@@ -67,6 +67,7 @@ describe("update", () => {
     expect(queries.getByText("activate").ownerDocument).toBe(owner)
     expect(log).toStrictEqual([])
 
+    // This document has no window, which user-event requires.
     queries.getByText("activate").click()
 
     expect(log).toStrictEqual(["click"])
