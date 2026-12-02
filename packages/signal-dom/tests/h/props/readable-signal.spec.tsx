@@ -1,4 +1,4 @@
-import { type Monitor, type ReadableSignal, Signal } from "@owanturist/signal"
+import { type Monitor, type ReadableSignal, Signal, untracked } from "@owanturist/signal"
 import { use } from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 
@@ -115,7 +115,7 @@ describe("commit-order-and-roots", () => {
 })
 
 describe("errors-and-owner", () => {
-  it("keeps native property application outside binding-read tracking", () => {
+  it("rejects ambient reads during native value coercion", () => {
     const log: Array<string> = []
 
     const tracked = Signal(0)
@@ -124,7 +124,15 @@ describe("errors-and-owner", () => {
       read(monitor: Monitor) {
         tracked.read(monitor)
         log.push("read")
-        return { toString: () => use(unrelated) }
+        return {
+          toString() {
+            log.push("coerce")
+            expect(() => use(unrelated)).toThrow(
+              "use cannot be called inside a DOM property binding",
+            )
+            return untracked(unrelated)
+          },
+        }
       },
     }
 
@@ -135,17 +143,17 @@ describe("errors-and-owner", () => {
     )
 
     expect(screen.getByRole("button", { name: "preview" })).toHaveAttribute("title", "first")
-    expect(log).toStrictEqual(["read"])
+    expect(log).toStrictEqual(["read", "coerce"])
 
     act(() => unrelated.write("second"))
 
     expect(screen.getByRole("button", { name: "preview" })).toHaveAttribute("title", "first")
-    expect(log).toStrictEqual(["read"])
+    expect(log).toStrictEqual(["read", "coerce"])
 
     act(() => tracked.write(1))
 
     expect(screen.getByRole("button", { name: "preview" })).toHaveAttribute("title", "second")
-    expect(log).toStrictEqual(["read", "read"])
+    expect(log).toStrictEqual(["read", "coerce", "read", "coerce"])
   })
 
   it.each([

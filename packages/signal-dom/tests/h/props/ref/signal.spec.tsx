@@ -47,7 +47,7 @@ describe("replacement", () => {
     const { act, container, unmount } = render(<App />)
     const element = first.read(monitor)
 
-    expect(container.textContent).toBe("ready")
+    expect(container).toHaveTextContent("ready")
     expect(element).toBe(screen.getByText("ready"))
     expect(second.read(monitor)).toBeNull()
     expect(log).toStrictEqual(["ready"])

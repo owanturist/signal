@@ -27,7 +27,7 @@ describe("replacement", () => {
 
     const { act, container, unmount } = render(<App />)
 
-    expect(container.textContent).toBe("click")
+    expect(container).toHaveTextContent("click")
     expect(log).toStrictEqual([])
 
     const element = screen.getByRole("button", { name: "click" })
@@ -99,7 +99,7 @@ describe("unmount", () => {
     const addListener = vi.spyOn(element, "addEventListener")
     const removeListener = vi.spyOn(element, "removeEventListener")
 
-    expect(container.textContent).toBe("click")
+    expect(container).toHaveTextContent("click")
     expect(log).toStrictEqual([])
 
     act(() => {
@@ -169,16 +169,18 @@ describe("unmount", () => {
 })
 
 describe("tracking-owner", () => {
-  it("keeps reads untracked even when dispatched by an effect", async ({ monitor }) => {
-    const log: Array<number> = []
+  it("keeps handler reads untracked and restores the dispatching effect's tracking", async () => {
+    const log: Array<number | string> = []
 
     const user = userEvent.setup()
     const source = Signal(0)
+    const tick = Signal(0)
     const ref = Signal<HTMLButtonElement | null>(null)
 
     const App = () => {
       useEffect(() => {
         untracked(ref)!.click()
+        log.push(`effect:${use(tick)}`)
       }, [])
 
       return (
@@ -186,7 +188,6 @@ describe("tracking-owner", () => {
           type="button"
           ref={ref}
           onClick={() => {
-            expect(use((current) => current)).toBe(monitor)
             log.push(use(source))
           }}
         >
@@ -197,18 +198,24 @@ describe("tracking-owner", () => {
 
     const { act, container, unmount } = render(<App />)
 
-    expect(container.textContent).toBe("click")
-    expect(log).toStrictEqual([0])
+    expect(container).toHaveTextContent("click")
+    expect(log).toStrictEqual([0, "effect:0"])
 
     act(() => {
       source.write(1)
     })
 
-    expect(log).toStrictEqual([0])
+    expect(log).toStrictEqual([0, "effect:0"])
+
+    act(() => {
+      tick.write(1)
+    })
+
+    expect(log).toStrictEqual([0, "effect:0", 1, "effect:1"])
 
     await user.click(screen.getByRole("button", { name: "click" }))
 
-    expect(log).toStrictEqual([0, 1])
+    expect(log).toStrictEqual([0, "effect:0", 1, "effect:1", 1])
 
     unmount()
   })

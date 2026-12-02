@@ -135,7 +135,7 @@ Props use DOM properties and attributes, including `class`/`className`, `for`/`h
 
 `style` accepts CSS text or an object. Numeric lengths use `px`; unitless properties and CSS custom properties retain raw numbers. SVG elements and HTML inside `foreignObject` use their respective namespaces.
 
-An element's `ref` accepts a callback or a writable signal. Callbacks receive the DOM element as their first argument before effects run, and `null` when detached or replaced. Passing a signal is shorthand for a callback that writes the received value into it. Reusing the same ref skips reassignment on re-render; changing it clears the old ref before assigning the new one. Signal reads through `use` in ref callbacks are untracked, and JSX infers the element type for built-in tags. Custom components receive `ref` as an ordinary prop.
+An element's `ref` accepts a callback or a writable signal. Callbacks receive the DOM element as their first argument before effects run, and `null` when detached or replaced. Passing a signal is shorthand for a callback that writes the received value into it. Reusing the same ref skips reassignment on re-render; changing it clears the old ref before assigning the new one. Signal reads through `use` in ref callbacks are untracked. JSX infers the element type for built-in tags. Custom components receive `ref` as an ordinary prop.
 
 ### Signals first, updates stay local
 
@@ -175,19 +175,35 @@ DOM bindings are one-way; input edits need an event handler to write back to the
 
 ### Signals and effects
 
-`use(signal)` returns the signal's value and tracks the rendering component or running effect. Signal reads in ref initializers, cleanup, event handlers, and other code are untracked. Tracking lasts only for the synchronous call; signal reads in promise callbacks, timers, and code after `await` are untracked. Reading a signal that holds a promise returns that promise; use it separately during render to suspend.
+`use(signal)` returns the signal's value and tracks the rendering component or running effect. Signal and reader calls read untracked during ref initialization, DOM ref callbacks, effect cleanup, and JSX event handlers. Synchronous helpers, `keyed` callbacks, and nested reader callbacks share their caller's monitor. Calls in timers, promise continuations, manually registered event listeners, and ordinary outside code throw rather than silently reading untracked. Reading a signal that holds a promise returns that promise; use it separately during render to suspend.
 
-`use((monitor) => result)` supplies the same contextual monitor for custom readers or multiple reads. Use `untracked(signal)` or `untracked((monitor) => result)` from the signal package to explicitly bypass tracking.
+`use((monitor) => result)` supplies the active monitor for custom readers or multiple reads. Without a monitor supplied by signal-dom, use `untracked(signal)` or `untracked((monitor) => result)` from `@owanturist/signal` for signal reads. It can also bypass tracking during render or an effect. A `useRef` initializer receives an untracked monitor, and `use` inside it uses that same monitor. A function returned by the initializer uses the context where it is later called: it tracks during render or an effect, and rejects ordinary outside calls.
 
-Converting a signal with `String(signal)` or serializing it with `JSON.stringify(signal)` does not subscribe the component or effect. Read it with `use(signal)` before conversion when the result should be reactive.
+JSX event handlers supply an untracked monitor only for their synchronous execution. After `await`, use `untracked` for signal reads. Handlers registered directly with `addEventListener` do not receive a monitor from signal-dom. Promise reads and hook registration still require rendering.
+
+Custom signals' `read(monitor)` methods use their supplied monitor to read dependencies. They cannot call `use` or register hooks, even when consumed during a component render or effect. This keeps custom data abstractions independent of signal-dom.
+
+Converting a signal with `String(signal)` or serializing it with `JSON.stringify(signal)` does not subscribe. Read the value with `use(signal)` before conversion during render or an effect when the result should be reactive.
 
 `useEffect(listener, dependencies?)` first runs synchronously after the complete rendered tree has updated the DOM and assigned refs, children before parents. Explicit dependencies are compared by length and `Object.is`; their number can change. `[]` skips render-driven re-runs, while omitted dependencies or `undefined` request a run after every render.
 
-Listeners receive no arguments; signals read with `use(signal)` can also trigger re-runs, independently of the array. Each run replaces those subscriptions and uses the latest render's closure. Pending renders settle before effect re-runs, and cleanup runs before a re-run, when the hook becomes inactive, or on unmount.
+Listeners receive no arguments. Signals read with `use(signal)` can also trigger re-runs, independently of the dependency array:
+
+```tsx
+const count = useRef(() => Signal(0))
+
+useEffect(() => {
+  console.log(label, use(count))
+}, [label])
+```
+
+Here `label` comes from the render's closure, while `count` is a signal retained by `useRef`. Each run replaces its signal subscriptions and uses the latest render's closure. Tracking belongs to the synchronous listener; `use` reads in cleanup are untracked. Use `untracked` for reads in timers, promise callbacks, or code after `await`. Pending renders settle before effect re-runs, and cleanup runs before a re-run, when the hook becomes inactive, or on unmount.
 
 ### Promises and boundaries
 
 `use(promise)` reads a promise during synchronous rendering. It returns fulfilled values, suspends on pending promises, and throws rejection reasons. It can appear in branches and loops and does not require the compiler. The caller owns promise creation, caching, invalidation, and retries; provide the same promise across render attempts. A cached `import()` promise works the same way and returns the module containing the component.
+
+Ref initializers run during render, so they may also call `use(promise)`: pending promises suspend initialization and fulfillment retries it. Effects cannot read promises, even when already fulfilled; read them during render before passing their values to an effect.
 
 Externally tracked promises can expose `status: "fulfilled"` with `value`, or `status: "rejected"` with `reason`, to be read immediately on their first render. Ordinary mutable promises receive `status: "pending"` when first read, followed by `"fulfilled"` with `value` or `"rejected"` with `reason` when they settle. Existing string statuses remain owned by their provider.
 
@@ -235,11 +251,9 @@ The [tests](./tests) cover these contracts. DOM tests use Testing Library querie
 
 ## Roadmap
 
-**Render-only `use` and explicit untracked reads.** Restrict all `use` overloads to component rendering, including synchronous callbacks executed by that render. Reject calls in event handlers, timers, promise continuations, ref callbacks, initializers, cleanup, and other non-render contexts with guidance to use `untracked`. Re-export the signal package's existing `untracked` function directly from signal-dom, preserving its signal and reader-callback overloads. Define an explicit replacement for tracked effect-listener reads, which currently use `use`, so this change does not silently remove effect dependencies. Reconcile the custom-reader isolation and callback coverage items with these restrictions, and update the API documentation, examples, contracts, and tests when implementing them.
-
-**Custom signal reader isolation.** Reject `use(...)` and hook registration inside a custom signal's `read(monitor)` method, including calls through nested helpers. Custom data abstractions must read dependencies with the supplied monitor so they work independently of signal-dom. Do not inject that monitor into ambient `use` or lend these methods their caller's render owner. Apply this to signals consumed through `use`, property bindings, and signal children. Preserve contextual reads and hook registration in components, render-time `keyed` callbacks, and explicit render-time `use(reader)` callbacks. Coordinate with render-only `use`; effect reads follow its replacement API. Revise the contracts and tests that currently allow injection or registration: verify rejection, tracking through the supplied monitor, and restoration of the surrounding context after successful and failed reads.
-
 **Typed DOM props.** Add element-specific attribute and property definitions accepting `Bindable<T> = T | ReadableSignal<T>` so TypeScript checks signal value types.
+
+**Zero-argument ref initializers.** Remove the monitor argument from `useRef(init)` and recommend `untracked` from `@owanturist/signal` for explicit initial reads. Preserve untracked synchronous `use` reads and the invocation context of functions returned by initializers. Update types, documentation, contracts, and focused tests.
 
 **Context.** Introduce typed context providers and `use(context)` to read the closest provider's value during rendering. Complete this before adding contextual error boundary access.
 
@@ -269,11 +283,11 @@ The [tests](./tests) cover these contracts. DOM tests use Testing Library querie
 
 Group coverage by distinct behavior rather than repeating it for every element. Cover plain values and signal bindings where their handling differs, including relevant user interactions.
 
-**Nested reader suspension restoration.** Extend the existing nested `use` coverage with explicit monitor and owner restoration checks after a nested promise read suspends, including fallback and subsequent render work. Reuse the existing signal/reader monitor, caught-error, promise-settlement, and unchanged promise-return tests. Nested context reads belong with the context feature; non-render readers follow the render-only `use` migration.
+**Nested reader suspension restoration.** Extend the existing nested `use` coverage with explicit monitor and owner restoration checks after a nested promise read suspends during render, including fallback and subsequent render work. Reuse the existing render/effect signal-reader monitor, caught-error, promise-settlement, and unchanged promise-return tests. Nested context reads belong with the context feature.
 
-**Hook registration inside hook callbacks.** Inspect every outer/inner hook pair, distinguishing initializers, listeners, and cleanup. Cover direct registration and calls through `use(reader)` where that reader is permitted, reusing existing cases. Render-time reader callbacks register hooks in the hosting component. Under render-only `use`, forbidden contexts reject before executing the reader: verify this at the reader's context cell without duplicating unreachable inner-hook combinations. Add each future hook on both axes and introduce columns for its distinct callback stages.
+**Hook registration inside hook callbacks.** Inspect every outer/inner hook pair, distinguishing initializers, listeners, and cleanup. Cover direct registration and calls through `use(reader)` where that reader is permitted, reusing existing cases. Reader callbacks preserve their caller's permissions: during render their hooks belong to the hosting component; during effects they can read signals but cannot register hooks; during cleanup, DOM ref callbacks, or JSX event handlers their signal reads are untracked and hook registration is rejected; during initialization their signal reads are untracked and hook registration is rejected. Forbidden `use` contexts reject before executing the reader: verify this at the reader's context cell without duplicating unreachable inner-hook combinations. Add each future hook on both axes and introduce columns for its distinct callback stages.
 
-**Conditional render callback tracking.** Cover callbacks passed through props or children that are skipped and reactivated, switch signal dependencies, or are supplied as children. Reuse the existing model-level/parent-ref source, shared-callback, and forwarding tests. After the render-only `use` change, verify that invoking the same `use`-reading callback outside render rejects rather than silently reading untracked; tracked effect callbacks follow the replacement API.
+**Conditional render callback tracking.** Cover callbacks passed through props or children that are skipped and reactivated, switch signal dependencies, or are supplied as children. Reuse the existing model-level/parent-ref source, shared-callback, and forwarding tests. Verify that the same `use`-reading callback tracks an effect when called by its listener, reads untracked during initialization, cleanup, or DOM ref callbacks, and rejects ordinary outside calls.
 
 **Always await `act`.** Make the test utility and its scoped render helper always return `Promise<void>`, and update callers to await every action. Report synchronous failures as promise rejections while preserving callback-error precedence and root-scoped settling. Settle the callback's awaited work and resulting root updates; do not wait for unrelated timers or requests. Update the contracts, documentation, and focused tests.
 

@@ -71,10 +71,9 @@ describe("replacement", () => {
 
     const { act } = render(source)
 
-    expect(screen.getAllByRole("button").map((button) => button.textContent)).toStrictEqual([
-      "first:0",
-      "second:0",
-    ])
+    expect(screen.getAllByRole("button")).toHaveLength(2)
+    expect(screen.getAllByRole("button")[0]).toHaveTextContent("first:0")
+    expect(screen.getAllByRole("button")[1]).toHaveTextContent("second:0")
     expect(log).toStrictEqual(["start:first", "start:second"])
 
     const button = screen.getByRole("button", { name: "first:0" })
@@ -87,10 +86,9 @@ describe("replacement", () => {
       source.write([second, first])
     })
 
-    expect(screen.getAllByRole("button").map((button) => button.textContent)).toStrictEqual([
-      "second:0",
-      "first:1",
-    ])
+    expect(screen.getAllByRole("button")).toHaveLength(2)
+    expect(screen.getAllByRole("button")[0]).toHaveTextContent("second:0")
+    expect(screen.getAllByRole("button")[1]).toHaveTextContent("first:1")
     expect(screen.getByRole("button", { name: "first:1" })).toBe(button)
     expect(log).toStrictEqual(["start:first", "start:second"])
   })

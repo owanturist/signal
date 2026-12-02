@@ -6,7 +6,7 @@ import { duringRender } from "./execution"
 import type { Instance } from "./instance"
 import { runWithMonitor } from "./monitor"
 import { runAsOwner } from "./owner"
-import { isReadableSignal } from "./readable-signal"
+import { isReadableSignal, readSignal } from "./readable-signal"
 import type { Scheduler } from "./scheduler"
 
 type Patch = (previous: unknown, value: unknown) => void
@@ -53,7 +53,7 @@ class PropBinding {
     try {
       runAsOwner("dom-property", () =>
         runWithMonitor(null, () => {
-          const value = runWithMonitor(monitor, () => duringRender(() => this.signal.read(monitor)))
+          const value = duringRender(() => readSignal(this.signal, monitor, "dom-property"))
 
           this.patch(this.value, value)
           this.value = value

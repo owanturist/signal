@@ -1,11 +1,12 @@
 import type { WritableSignal } from "@owanturist/signal"
 
-import { runWithMonitor } from "./monitor"
+import { runWithMonitor, untrackedMonitor } from "./monitor"
 import { runAsOwner } from "./owner"
 
 /**
  * Receives the DOM element before effects run, and null when detached or replaced.
  * A writable signal is shorthand for a callback that writes the received value.
+ * Callback signal reads through `use` are untracked.
  */
 type Ref<TElement extends Element = Element> =
   | WritableSignal<TElement | null>
@@ -37,7 +38,7 @@ function writeRef(ref: unknown, element: Element | null): void {
   }
 
   runAsOwner(null, () =>
-    runWithMonitor(null, () => {
+    runWithMonitor(typeof ref === "function" ? untrackedMonitor : null, () => {
       if (typeof ref === "function") {
         ref(element)
       } else {

@@ -130,7 +130,9 @@ describe("keyed-reorder", () => {
 })
 
 describe("errors", () => {
-  it("restores untracked reads after a throw", ({ monitor }) => {
+  it("rejects use without a runtime monitor after a signal-driven listener error", ({
+    monitor,
+  }) => {
     const log: Array<number> = []
 
     const source = Signal(0)
@@ -152,7 +154,6 @@ describe("errors", () => {
     const root = mount(<App />)
 
     expect(log).toStrictEqual([0])
-    expect(use((current) => current)).toBe(monitor)
 
     expect(() =>
       act(root, () => {
@@ -160,8 +161,10 @@ describe("errors", () => {
       }),
     ).toThrow("effect failed")
     expect(log).toStrictEqual([0])
-    expect(use((current) => current)).toBe(monitor)
-    expect(use(source)).toBe(1)
+    expect(source.read(monitor)).toBe(1)
+    expect(() => use(source)).toThrow(
+      "use can only be called during rendering, hook callbacks, ref callbacks, or JSX event handlers. Use untracked for reads elsewhere.",
+    )
 
     root.unmount()
   })

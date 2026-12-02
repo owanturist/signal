@@ -1,14 +1,5 @@
 import { type Monitor, Signal } from "@owanturist/signal"
-import {
-  SuspenseBoundary,
-  act,
-  keyed,
-  lazy,
-  mount,
-  use,
-  useEffect,
-  useRef,
-} from "@owanturist/signal-dom"
+import { act, keyed, lazy, mount, use, useEffect, useRef } from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 import userEvent from "@testing-library/user-event"
 
@@ -59,7 +50,7 @@ describe("component-render", () => {
     root.unmount()
   })
 
-  it("propagates reader failures and restores the outside monitor", ({ monitor }) => {
+  it("propagates reader failures without leaking render access", () => {
     const failure = new Error("reader failed")
 
     const Content = () =>
@@ -68,8 +59,42 @@ describe("component-render", () => {
       })
 
     expect(() => render(<Content />)).toThrow(failure)
-    expect(use((current) => current)).toBe(monitor)
+    expect(() => use(() => 1)).toThrow(
+      "use can only be called during rendering, hook callbacks, ref callbacks, or JSX event handlers. Use untracked for reads elsewhere.",
+    )
   })
+  it.each([{ value: undefined }, { value: null }, { value: "metadata" }])(
+    "reads and tracks a reader with noncallable then metadata: $value",
+    ({ value: then }) => {
+      const log: Array<number> = []
+
+      const first = Signal(1)
+      const second = Signal(2)
+      const sum = Object.assign((monitor: Monitor) => first.read(monitor) + second.read(monitor), {
+        then,
+      })
+
+      const Content = () => {
+        const value = use(sum)
+        expectTypeOf(value).toEqualTypeOf<number>()
+        log.push(value)
+        return <p>{value}</p>
+      }
+
+      const { act } = render(<Content />)
+
+      expect(screen.getByText("3")).toBeInTheDocument()
+      expect(log).toStrictEqual([3])
+
+      act(() => {
+        first.write(3)
+        second.write(4)
+      })
+
+      expect(screen.getByText("7")).toBeInTheDocument()
+      expect(log).toStrictEqual([3, 7])
+    },
+  )
 })
 
 describe("use-reader-callback (use(reader))", () => {
@@ -121,7 +146,7 @@ describe("use-reader-callback (use(reader))", () => {
     expect(log).toStrictEqual([3, 5, 7, 8])
   })
 
-  it("preserves render tracking after a caught nested failure", ({ monitor }) => {
+  it("preserves render tracking after a caught nested failure", () => {
     const log: Array<unknown> = []
 
     const source = Signal(1)
@@ -146,7 +171,9 @@ describe("use-reader-callback (use(reader))", () => {
 
     expect(screen.getByText("1")).toBeInTheDocument()
     expect(log).toStrictEqual([1])
-    expect(use((current) => current)).toBe(monitor)
+    expect(() => use(() => 1)).toThrow(
+      "use can only be called during rendering, hook callbacks, ref callbacks, or JSX event handlers. Use untracked for reads elsewhere.",
+    )
 
     act(() => {
       source.write(2)
@@ -156,7 +183,7 @@ describe("use-reader-callback (use(reader))", () => {
     expect(log).toStrictEqual([1, 2])
   })
 
-  it("preserves effect tracking after a caught nested failure", ({ monitor }) => {
+  it("preserves effect tracking after a caught nested failure", () => {
     const log: Array<unknown> = []
 
     const source = Signal(1)
@@ -182,7 +209,9 @@ describe("use-reader-callback (use(reader))", () => {
     const { act } = render(<Content />)
 
     expect(log).toStrictEqual(["render", 1])
-    expect(use((current) => current)).toBe(monitor)
+    expect(() => use(() => 1)).toThrow(
+      "use can only be called during rendering, hook callbacks, ref callbacks, or JSX event handlers. Use untracked for reads elsewhere.",
+    )
 
     act(() => {
       source.write(2)
@@ -193,34 +222,47 @@ describe("use-reader-callback (use(reader))", () => {
 })
 
 describe("use-ref-initializer (useRef(init))", () => {
-  it("reads sources without subscribing the component", ({ monitor }) => {
-    const log: Array<unknown> = []
+  it("shares the untracked monitor across nested readers and restores render tracking", ({
+    monitor,
+  }) => {
+    const log: Array<string> = []
 
-    const source = Signal(1)
+    const first = Signal(1)
+    const second = Signal(2)
+    const tick = Signal(0)
 
     const Content = () => {
-      log.push("render")
-      useRef(() => {
-        log.push(
-          use((current) => {
-            expect(current).toBe(monitor)
-            return source.read(current)
-          }),
-        )
-      })
-
-      return null
+      const initial = useRef(() =>
+        use((outer) => {
+          expect(outer).toBe(monitor)
+          return use((inner) => {
+            expect(inner).toBe(outer)
+            log.push("init")
+            return first.read(inner) + second.read(inner)
+          })
+        }),
+      )
+      log.push(`render:${use(tick)}`)
+      return <p>{initial}</p>
     }
 
     const { act } = render(<Content />)
 
-    expect(log).toStrictEqual(["render", 1])
+    expect(screen.getByText("3")).toBeInTheDocument()
+    expect(log).toStrictEqual(["init", "render:0"])
 
     act(() => {
-      source.write(2)
+      first.write(10)
+      second.write(20)
     })
 
-    expect(log).toStrictEqual(["render", 1])
+    expect(screen.getByText("3")).toBeInTheDocument()
+    expect(log).toStrictEqual(["init", "render:0"])
+
+    act(() => tick.write(1))
+
+    expect(screen.getByText("3")).toBeInTheDocument()
+    expect(log).toStrictEqual(["init", "render:0", "render:1"])
   })
 })
 
@@ -260,7 +302,7 @@ describe("effect-callback", () => {
     root.unmount()
   })
 
-  it("propagates reader failures and restores the outside monitor", ({ monitor }) => {
+  it("propagates reader failures without leaking the effect monitor", () => {
     const failure = new Error("reader failed")
 
     const Content = () => {
@@ -274,7 +316,9 @@ describe("effect-callback", () => {
     }
 
     expect(() => mount(<Content />)).toThrow(failure)
-    expect(use((current) => current)).toBe(monitor)
+    expect(() => use(() => 1)).toThrow(
+      "use can only be called during rendering, hook callbacks, ref callbacks, or JSX event handlers. Use untracked for reads elsewhere.",
+    )
   })
 })
 
@@ -454,13 +498,15 @@ describe("dom-ref-callback", () => {
     unmount()
 
     expect(log).toStrictEqual(["render", 1, 2])
-    expect(use((current) => current)).toBe(monitor)
+    expect(() => use((current) => current)).toThrow("Use untracked for reads elsewhere.")
   })
 })
 
 describe("event-handler", () => {
-  it("reads current sources without subscribing the component", async ({ monitor }) => {
-    const log: Array<unknown> = []
+  it("supplies the untracked monitor to nested readers without subscribing the component", async ({
+    monitor,
+  }) => {
+    const log: Array<string | number> = []
 
     const source = Signal(1)
     const user = userEvent.setup()
@@ -470,14 +516,17 @@ describe("event-handler", () => {
       return (
         <button
           type="button"
-          onClick={() =>
+          onClick={() => {
             log.push(
-              use((current) => {
-                expect(current).toBe(monitor)
-                return source.read(current)
+              use((outer) => {
+                expect(outer).toBe(monitor)
+                return use((inner) => {
+                  expect(inner).toBe(outer)
+                  return source.read(inner)
+                })
               }),
             )
-          }
+          }}
         >
           Read
         </button>
@@ -486,15 +535,15 @@ describe("event-handler", () => {
 
     const { act } = render(<Content />)
 
+    expect(screen.getByRole("button", { name: "Read" })).toBeInTheDocument()
     expect(log).toStrictEqual(["render"])
 
     await user.click(screen.getByRole("button", { name: "Read" }))
 
     expect(log).toStrictEqual(["render", 1])
+    expect(() => use(() => 1)).toThrow("Use untracked for reads elsewhere.")
 
-    act(() => {
-      source.write(2)
-    })
+    act(() => source.write(2))
 
     expect(log).toStrictEqual(["render", 1])
 
@@ -505,116 +554,102 @@ describe("event-handler", () => {
 })
 
 describe("timer-callback", () => {
-  it.for([
+  it.each([
     { host: "render", schedule: (work: VoidFunction) => work() },
+    { host: "initializer", schedule: (work: VoidFunction) => useRef(work) },
     { host: "effect", schedule: (work: VoidFunction) => useEffect(work, [work]) },
-  ])("reads current sources untracked after $host", ({ schedule }, { monitor }) => {
-    const log: Array<unknown> = []
+    { host: "cleanup", schedule: (work: VoidFunction) => useEffect(() => work, [work]) },
+  ])("rejects before executing a reader scheduled by $host", ({ schedule }) => {
+    const log: Array<string> = []
 
-    const source = Signal(1)
     vi.useFakeTimers()
 
     const Content = () => {
       log.push("render")
       schedule(() => {
         setTimeout(() => {
-          log.push(
-            use((current) => {
-              expect(current).toBe(monitor)
-              return source.read(current)
+          log.push("timer")
+          expect(() =>
+            use(() => {
+              log.push("reader")
+              return 1
             }),
+          ).toThrow(
+            "use can only be called during rendering, hook callbacks, ref callbacks, or JSX event handlers. Use untracked for reads elsewhere.",
           )
         }, 0)
       })
-      return null
+      return <p>ready</p>
     }
 
-    const { act } = render(<Content />)
+    const { unmount } = render(<Content />)
 
+    expect(screen.getByText("ready")).toBeInTheDocument()
     expect(log).toStrictEqual(["render"])
 
-    act(() => {
-      source.write(2)
-    })
+    unmount()
     vi.runAllTimers()
 
-    expect(log).toStrictEqual(["render", 2])
-
-    act(() => {
-      source.write(3)
-    })
-    vi.runAllTimers()
-
-    expect(log).toStrictEqual(["render", 2])
+    expect(log).toStrictEqual(["render", "timer"])
     vi.useRealTimers()
   })
 })
 
 describe("promise-continuation", () => {
-  it.for([
+  it.each([
     { host: "render", schedule: (work: VoidFunction) => work() },
+    { host: "initializer", schedule: (work: VoidFunction) => useRef(work) },
     { host: "effect", schedule: (work: VoidFunction) => useEffect(work, [work]) },
-  ])("reads current sources untracked after $host", async ({ schedule }, { monitor }) => {
-    const log: Array<unknown> = []
+    { host: "cleanup", schedule: (work: VoidFunction) => useEffect(() => work, [work]) },
+  ])("rejects before executing a reader scheduled by $host", async ({ schedule }) => {
+    const log: Array<string> = []
 
-    const source = Signal(1)
     let continuation = Promise.resolve()
 
     const Content = () => {
       log.push("render")
       schedule(() => {
         continuation = Promise.resolve().then(() => {
-          log.push(
-            use((current) => {
-              expect(current).toBe(monitor)
-              return source.read(current)
+          log.push("continuation")
+          expect(() =>
+            use(() => {
+              log.push("reader")
+              return 1
             }),
+          ).toThrow(
+            "use can only be called during rendering, hook callbacks, ref callbacks, or JSX event handlers. Use untracked for reads elsewhere.",
           )
         })
       })
-      return null
+      return <p>ready</p>
     }
 
-    const { act } = render(<Content />)
+    const { unmount } = render(<Content />)
 
+    expect(screen.getByText("ready")).toBeInTheDocument()
     expect(log).toStrictEqual(["render"])
 
-    act(() => {
-      source.write(2)
-    })
+    unmount()
     await continuation
 
-    expect(log).toStrictEqual(["render", 2])
-
-    act(() => {
-      source.write(3)
-    })
-    await continuation
-
-    expect(log).toStrictEqual(["render", 2])
+    expect(log).toStrictEqual(["render", "continuation"])
   })
 })
 
 describe("standalone-call", () => {
-  it.for([{ value: undefined }, { value: null }, { value: "metadata" }])(
-    "supplies the untracked monitor and ignores noncallable then metadata: $value",
-    ({ value: then }, { monitor }) => {
-      const first = Signal(1)
-      const second = Signal(2)
-      const sum = Object.assign((monitor: Monitor) => first.read(monitor) + second.read(monitor), {
-        then,
-      })
+  it("rejects before executing the reader", () => {
+    const log: Array<string> = []
 
-      expect(use((current) => current)).toBe(monitor)
-      expect(use(sum)).toBe(3)
-      expectTypeOf(use(sum)).toEqualTypeOf<number>()
-
-      first.write(3)
-      second.write(4)
-
-      expect(use(sum)).toBe(7)
-    },
-  )
+    expect(() =>
+      use(() => {
+        log.push("reader")
+        return 1
+      }),
+    ).toThrow(
+      "use can only be called during rendering, hook callbacks, ref callbacks, or JSX event handlers. Use untracked for reads elsewhere.",
+    )
+    expect(log).toStrictEqual([])
+  })
 })
 
 describe("render-callback-prop", () => {
@@ -622,7 +657,7 @@ describe("render-callback-prop", () => {
     { storage: "model", retain: (source: Signal<number>) => source },
     {
       storage: "parent ref",
-      retain: (source: Signal<number>) => useRef(() => Signal(use(source))),
+      retain: (source: Signal<number>) => useRef((monitor) => Signal(source.read(monitor))),
     },
   ])(
     "subscribes receiving children through shared and forwarded callbacks: $storage",
@@ -920,73 +955,157 @@ describe("keyed-loop", () => {
 })
 
 describe("readable-read", () => {
-  it("supplies the binding monitor to nested readers and restores outside reads", ({ monitor }) => {
-    const log: Array<unknown> = []
+  it("rejects before executing the reader and restores subsequent render tracking", () => {
+    const log: Array<string> = []
 
-    const value = Signal("first")
+    const sourceValue = Signal(1)
+    const tail = Signal(10)
     const source = {
-      read(current: Monitor) {
-        return use((nested) => {
-          log.push(nested === current)
-          return value.read(nested)
+      read(monitor: Monitor) {
+        sourceValue.read(monitor)
+        log.push("read")
+        return use(() => {
+          log.push("reader")
+          return 1
         })
       },
     }
 
-    const { act } = render(
-      <button type="button" title={source}>
-        preview
-      </button>,
+    const Content = () => {
+      expect(() => use(source)).toThrow(
+        "use cannot be called inside a signal's read method. Use its supplied monitor instead.",
+      )
+      const value = use(tail)
+      log.push(`render:${value}`)
+      return <p>{value}</p>
+    }
+
+    const { act } = render(<Content />)
+
+    expect(screen.getByText("10")).toBeInTheDocument()
+    expect(log).toStrictEqual(["read", "render:10"])
+
+    act(() => sourceValue.write(2))
+
+    expect(screen.getByText("10")).toBeInTheDocument()
+    expect(log).toStrictEqual(["read", "render:10", "read", "render:10"])
+
+    act(() => tail.write(11))
+
+    expect(screen.getByText("11")).toBeInTheDocument()
+    expect(log).toStrictEqual(["read", "render:10", "read", "render:10", "read", "render:11"])
+  })
+
+  it("rejects before executing the reader and restores subsequent effect tracking", () => {
+    const log: Array<string> = []
+
+    const sourceValue = Signal(1)
+    const tail = Signal(10)
+    const source = {
+      read(monitor: Monitor) {
+        sourceValue.read(monitor)
+        log.push("read")
+        return use(() => {
+          log.push("reader")
+          return 1
+        })
+      },
+    }
+
+    const Content = () => {
+      log.push("render")
+      useEffect(() => {
+        expect(() => use(source)).toThrow(
+          "use cannot be called inside a signal's read method. Use its supplied monitor instead.",
+        )
+        log.push(`effect:${use(tail)}`)
+      }, [])
+      return <p>ready</p>
+    }
+
+    const { act } = render(<Content />)
+
+    expect(screen.getByText("ready")).toBeInTheDocument()
+    expect(log).toStrictEqual(["render", "read", "effect:10"])
+
+    act(() => sourceValue.write(2))
+
+    expect(log).toStrictEqual(["render", "read", "effect:10", "read", "effect:10"])
+
+    act(() => tail.write(11))
+
+    expect(log).toStrictEqual([
+      "render",
+      "read",
+      "effect:10",
+      "read",
+      "effect:10",
+      "read",
+      "effect:11",
+    ])
+  })
+
+  it("rejects before executing a reader inside a signal child", () => {
+    const log: Array<string> = []
+
+    const source = {
+      read() {
+        log.push("read")
+        return use(() => {
+          log.push("reader")
+          return "never"
+        })
+      },
+    }
+
+    expect(() => render(<p>{source}</p>)).toThrow(
+      "use cannot be called inside a signal's read method. Use its supplied monitor instead.",
     )
+    expect(log).toStrictEqual(["read"])
+  })
 
-    expect(screen.getByRole("button", { name: "preview" })).toHaveAttribute("title", "first")
-    expect(log).toStrictEqual([true])
-    expect(use((current) => current)).toBe(monitor)
+  it("rejects before executing a reader inside an ownerless property binding", () => {
+    const log: Array<string> = []
 
-    act(() => value.write("second"))
+    const source = {
+      read() {
+        log.push("read")
+        return use(() => {
+          log.push("reader")
+          return "never"
+        })
+      },
+    }
 
-    expect(screen.getByRole("button", { name: "preview" })).toHaveAttribute("title", "second")
-    expect(log).toStrictEqual([true, true])
-    expect(use((current) => current)).toBe(monitor)
+    expect(() =>
+      render(
+        <button type="button" title={source}>
+          preview
+        </button>,
+      ),
+    ).toThrow(
+      "use cannot be called inside a DOM property binding. Read values in the component body, or use the supplied monitor or untracked for signal reads.",
+    )
+    expect(log).toStrictEqual(["read"])
   })
 })
 
 describe("lazy-loader", () => {
-  it("reads untracked without subscribing the first lazy consumer", async ({ monitor }) => {
+  it("rejects before executing the reader", () => {
     const log: Array<string> = []
 
-    const source = Signal("first")
-    const Loaded = () => {
-      log.push("loaded")
-      return <p>ready</p>
-    }
     const Content = lazy(() => {
-      log.push(
-        use((current) => {
-          expect(current).toBe(monitor)
-          return source.read(current)
-        }),
-      )
-      return Promise.resolve({ default: Loaded })
+      log.push("loader")
+      use(() => {
+        log.push("reader")
+        return 1
+      })
+      return Promise.resolve({ default: () => <p>ready</p> })
     })
 
-    const { act } = render(
-      <SuspenseBoundary fallback={<p>loading</p>}>
-        <Content />
-      </SuspenseBoundary>,
+    expect(() => render(<Content />)).toThrow(
+      "use cannot be called inside a lazy loader. Return a promise from the loader, or use untracked for signal reads.",
     )
-
-    expect(screen.getByText("loading")).toBeInTheDocument()
-    expect(log).toStrictEqual(["first"])
-
-    await act(async () => undefined)
-
-    expect(screen.getByText("ready")).toBeInTheDocument()
-    expect(log).toStrictEqual(["first", "loaded"])
-
-    act(() => source.write("second"))
-
-    expect(screen.getByText("ready")).toBeInTheDocument()
-    expect(log).toStrictEqual(["first", "loaded"])
+    expect(log).toStrictEqual(["loader"])
   })
 })

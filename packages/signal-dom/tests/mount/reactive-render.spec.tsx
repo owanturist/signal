@@ -128,27 +128,27 @@ describe("independent-roots", () => {
 
     const first = render(<App />)
 
-    expect(first.container.textContent).toBe("0")
+    expect(first.container).toHaveTextContent("0")
 
     const second = render(<App />)
 
-    expect(second.container.textContent).toBe("0")
+    expect(second.container).toHaveTextContent("0")
 
     first.act(() => {
       count.write(1)
     })
 
-    expect(first.container.textContent).toBe("1")
-    expect(second.container.textContent).toBe("0")
+    expect(first.container).toHaveTextContent("1")
+    expect(second.container).toHaveTextContent("0")
 
     second.act(() => undefined)
 
-    expect(second.container.textContent).toBe("1")
+    expect(second.container).toHaveTextContent("1")
 
     first.unmount()
 
     expect(first.container.childNodes).toHaveLength(0)
-    expect(second.container.textContent).toBe("1")
+    expect(second.container).toHaveTextContent("1")
 
     second.unmount()
   })

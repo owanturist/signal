@@ -32,20 +32,20 @@ describe("same-identity", () => {
 
     const { act, container, unmount } = render(<App />)
 
-    expect(container.textContent).toBe("a:0b:0")
+    expect(container).toHaveTextContent("a:0b:0")
 
     const first = screen.getByRole("button", { name: "a:0" })
     const second = screen.getByRole("button", { name: "b:0" })
 
     await user.click(first)
 
-    expect(container.textContent).toBe("a:1b:0")
+    expect(container).toHaveTextContent("a:1b:0")
 
     act(() => {
       items.write(["b", "a"])
     })
 
-    expect(container.textContent).toBe("b:1a:0")
+    expect(container).toHaveTextContent("b:1a:0")
     expect(screen.getAllByRole("button")[0]).toBe(first)
     expect(screen.getAllByRole("button")[1]).toBe(second)
 
@@ -77,7 +77,7 @@ describe("reorder", () => {
 
     const { act, container, unmount } = render(<App />)
 
-    expect(container.textContent).toBe("ab")
+    expect(container).toHaveTextContent("ab")
     expect(log).toStrictEqual(["start:a", "start:b"])
 
     const first = screen.getByText("a")
@@ -87,7 +87,7 @@ describe("reorder", () => {
       items.write(["b", "a"])
     })
 
-    expect(container.textContent).toBe("ba")
+    expect(container).toHaveTextContent("ba")
     expect(screen.getAllByText(ROW_LABEL)[0]).toBe(second)
     expect(screen.getAllByText(ROW_LABEL)[1]).toBe(first)
     expect(log).toStrictEqual(["start:a", "start:b"])
@@ -96,7 +96,7 @@ describe("reorder", () => {
       items.write(["b"])
     })
 
-    expect(container.textContent).toBe("b")
+    expect(container).toHaveTextContent("b")
     expect(log).toStrictEqual(["start:a", "start:b", "stop:a"])
 
     unmount()
@@ -129,14 +129,14 @@ describe("empty-region", () => {
 
     const { act, container, unmount } = render(<App />)
 
-    expect(container.textContent).toBe("beforeafter")
+    expect(container).toHaveTextContent("beforeafter")
     expect(log).toStrictEqual(["parent"])
 
     act(() => {
       mode.write(1)
     })
 
-    expect(container.textContent).toBe("beforemiddleafter")
+    expect(container).toHaveTextContent("beforemiddleafter")
     expect(screen.queryByText("middle")).toBeNull()
     expect(log).toStrictEqual(["parent"])
 
@@ -144,14 +144,14 @@ describe("empty-region", () => {
       mode.write(2)
     })
 
-    expect(container.textContent).toBe("beforemiddleafter")
-    expect(screen.getByText("middle").textContent).toBe("middle")
+    expect(container).toHaveTextContent("beforemiddleafter")
+    expect(screen.getByText("middle")).toHaveTextContent("middle")
 
     act(() => {
       mode.write(0)
     })
 
-    expect(container.textContent).toBe("beforeafter")
+    expect(container).toHaveTextContent("beforeafter")
     expect(screen.queryByText("middle")).toBeNull()
     expect(log).toStrictEqual(["parent"])
 
@@ -168,19 +168,19 @@ describe("empty-region", () => {
 
     const { act, container, unmount } = render(<App />)
 
-    expect(container.textContent).toBe("")
+    expect(container).toHaveTextContent("")
 
     act(() => {
       items.write(["b", "a"])
     })
 
-    expect(container.textContent).toBe("")
+    expect(container).toHaveTextContent("")
 
     act(() => {
       active.write(true)
     })
 
-    expect(container.textContent).toBe("ba")
+    expect(container).toHaveTextContent("ba")
 
     unmount()
   })

@@ -19,7 +19,7 @@ describe("initial", () => {
 
     render(<output aria-label="Value">{source}</output>)
 
-    expect(screen.getByRole("status", { name: "Value" }).textContent).toBe(expected)
+    expect(screen.getByRole("status", { name: "Value" })).toHaveTextContent(expected)
   })
 })
 

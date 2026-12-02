@@ -1,16 +1,16 @@
 import { type Monitor, untracked } from "@owanturist/signal"
 
 const untrackedMonitor = untracked((monitor) => monitor)
-let currentMonitor: Monitor = untrackedMonitor
+let currentMonitor: null | Monitor = null
 
 /**
  * Supplies a monitor only for the synchronous execution of `execute`.
- * A null monitor explicitly suspends tracking.
+ * A null monitor disables `use` calls.
  */
 function runWithMonitor<TResult>(monitor: null | Monitor, execute: () => TResult): TResult {
   const previous = currentMonitor
 
-  currentMonitor = monitor ?? untrackedMonitor
+  currentMonitor = monitor
 
   try {
     return execute()
@@ -19,8 +19,14 @@ function runWithMonitor<TResult>(monitor: null | Monitor, execute: () => TResult
   }
 }
 
-function getMonitor(): Monitor {
+function getActiveMonitor(): Monitor {
+  if (currentMonitor == null) {
+    throw new Error(
+      "use can only be called during rendering, hook callbacks, ref callbacks, or JSX event handlers. Use untracked for reads elsewhere.",
+    )
+  }
+
   return currentMonitor
 }
 
-export { getMonitor, runWithMonitor }
+export { getActiveMonitor, runWithMonitor, untrackedMonitor }

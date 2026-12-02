@@ -15,7 +15,7 @@ describe("initial", () => {
     const { unmount } = render(<App />, { container })
 
     expect(screen.queryByRole("complementary")).toBeNull()
-    expect(container.textContent).toBe("")
+    expect(container).toHaveTextContent("")
 
     unmount()
   })
@@ -29,15 +29,15 @@ describe("update", () => {
 
     const { container, unmount } = render(<App />)
 
-    expect(container.textContent).toBe("0")
+    expect(container).toHaveTextContent("0")
 
     count.write(1)
 
-    expect(container.textContent).toBe("0")
+    expect(container).toHaveTextContent("0")
 
     await Promise.resolve()
 
-    expect(container.textContent).toBe("1")
+    expect(container).toHaveTextContent("1")
 
     unmount()
   })
@@ -50,26 +50,26 @@ describe("update", () => {
 
     const { act, unmount } = render(<App />, { container })
 
-    expect(container.textContent).toBe("")
+    expect(container).toHaveTextContent("")
 
     act(() => {
       mode.write(1)
     })
 
-    expect(container.textContent).toBe("hello")
+    expect(container).toHaveTextContent("hello")
     expect(screen.getByText("hello")).toBe(container)
 
     act(() => {
       mode.write(2)
     })
 
-    expect(screen.getByText("hello").textContent).toBe("hello")
+    expect(screen.getByText("hello")).toHaveTextContent("hello")
 
     act(() => {
       mode.write(0)
     })
 
-    expect(container.textContent).toBe("")
+    expect(container).toHaveTextContent("")
     expect(screen.queryByText("hello")).toBeNull()
 
     unmount()
@@ -110,7 +110,7 @@ describe("commit-order", () => {
 
     const { unmount } = render(<App />, { container })
 
-    expect(container.textContent).toBe("childsibling")
+    expect(container).toHaveTextContent("childsibling")
     expect(log).toStrictEqual(["true:childsibling", "childsibling"])
 
     unmount()
@@ -139,14 +139,14 @@ describe("commit-order", () => {
 
     const { act, unmount } = render(<App />, { container })
 
-    expect(container.textContent).toBe("0")
+    expect(container).toHaveTextContent("0")
     expect(log).toStrictEqual(["start:0:0"])
 
     act(() => {
       count.write(1)
     })
 
-    expect(container.textContent).toBe("1")
+    expect(container).toHaveTextContent("1")
     expect(log).toStrictEqual(["start:0:0", "stop:0", "start:1:1"])
 
     unmount()
@@ -180,7 +180,7 @@ describe("commit-order", () => {
 
     const { act, unmount } = render(<App />, { container })
 
-    expect(container.textContent).toBe("closedold")
+    expect(container).toHaveTextContent("closedold")
     expect(log).toStrictEqual([])
 
     act(() => {
@@ -188,7 +188,7 @@ describe("commit-order", () => {
       label.write("new")
     })
 
-    expect(container.textContent).toBe("opennew")
+    expect(container).toHaveTextContent("opennew")
     expect(log).toStrictEqual(["opennew"])
 
     unmount()
@@ -213,7 +213,7 @@ describe("unmount", () => {
 
     const { container, unmount } = render(<App />)
 
-    expect(container.textContent).toBe("hello")
+    expect(container).toHaveTextContent("hello")
     expect(log).toStrictEqual(["start"])
 
     unmount()
@@ -251,14 +251,14 @@ describe("unmount", () => {
     const first = render(<App label="first" />)
     const { container } = first
 
-    expect(container.textContent).toBe("first:0")
+    expect(container).toHaveTextContent("first:0")
     expect(log).toStrictEqual(["start:first"])
 
     count.write(1)
 
     const second = render(<App label="second" />, { container })
 
-    expect(container.textContent).toBe("second:1")
+    expect(container).toHaveTextContent("second:1")
     expect(snapshot(first.root)).toBeNull()
     expect(log).toStrictEqual(["start:first", "stop:first", "start:second"])
 
@@ -269,7 +269,7 @@ describe("unmount", () => {
       count.write(2)
     })
 
-    expect(container.textContent).toBe("second:2")
+    expect(container).toHaveTextContent("second:2")
     expect(log).toStrictEqual(["start:first", "stop:first", "start:second"])
 
     second.unmount()
@@ -321,7 +321,7 @@ describe("errors", () => {
 
     const { unmount } = render(<div>healthy</div>, { container })
 
-    expect(container.textContent).toBe("healthy")
+    expect(container).toHaveTextContent("healthy")
 
     unmount()
   })

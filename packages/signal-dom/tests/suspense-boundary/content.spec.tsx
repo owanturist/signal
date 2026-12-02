@@ -45,11 +45,13 @@ describe("update", () => {
     const inner: ReadableSignal<Child> = {
       read() {
         log.push("inner")
-        return <p>{use(pending.promise)}</p>
+        return <Pending />
       },
     }
     const outer = Signal<Child>()
     outer.write(inner)
+
+    const Pending = () => <p>{use(pending.promise)}</p>
 
     const { act } = render(<SuspenseBoundary fallback={<p>loading</p>}>{outer}</SuspenseBoundary>)
 

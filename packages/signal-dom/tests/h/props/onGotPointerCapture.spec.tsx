@@ -14,7 +14,7 @@ describe("event-handler", () => {
       />,
     )
 
-    expect(container.textContent).toBe("")
+    expect(container).toHaveTextContent("")
     expect(log).toStrictEqual([])
 
     const element = screen.getByRole("region", { name: "Pointer target" })

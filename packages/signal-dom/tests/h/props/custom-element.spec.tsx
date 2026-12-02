@@ -29,7 +29,7 @@ describe("initial", () => {
       { container },
     )
 
-    expect(container.textContent).toBe("child")
+    expect(container).toHaveTextContent("child")
     expect(ref.read(monitor)).toBeInstanceOf(Probe)
     expect(ref.read(monitor)?.isConnected).toBe(true)
     expect(log).toStrictEqual(["yes:child"])

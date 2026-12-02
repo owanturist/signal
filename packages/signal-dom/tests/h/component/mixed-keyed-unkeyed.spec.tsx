@@ -28,11 +28,10 @@ describe("reorder", () => {
 
     const { act } = render(<App />)
 
-    expect(screen.getAllByRole("button").map((element) => element.textContent)).toStrictEqual([
-      "a:a",
-      "fixed:fixed",
-      "b:b",
-    ])
+    expect(screen.getAllByRole("button")).toHaveLength(3)
+    expect(screen.getAllByRole("button")[0]).toHaveTextContent("a:a")
+    expect(screen.getAllByRole("button")[1]).toHaveTextContent("fixed:fixed")
+    expect(screen.getAllByRole("button")[2]).toHaveTextContent("b:b")
     expect(log).toStrictEqual(["init:a", "init:fixed", "init:b"])
 
     const first = screen.getByRole("button", { name: "a:a" })
@@ -88,11 +87,10 @@ describe("removal", () => {
 
     const { act } = render(<App />)
 
-    expect(screen.getAllByRole("button").map((element) => element.textContent)).toStrictEqual([
-      "a:a",
-      "fixed:fixed",
-      "b:b",
-    ])
+    expect(screen.getAllByRole("button")).toHaveLength(3)
+    expect(screen.getAllByRole("button")[0]).toHaveTextContent("a:a")
+    expect(screen.getAllByRole("button")[1]).toHaveTextContent("fixed:fixed")
+    expect(screen.getAllByRole("button")[2]).toHaveTextContent("b:b")
     expect(log).toStrictEqual(["start:a", "start:fixed", "start:b"])
 
     const first = screen.getByRole("button", { name: "a:a" })

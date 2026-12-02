@@ -501,41 +501,28 @@ describe("readable-read", () => {
     expect(log).toStrictEqual([])
   })
 
-  it("registers and cleans the executing component effect", () => {
+  it("rejects registration inside a signal read during component rendering", () => {
     const log: Array<unknown> = []
 
-    const tick = Signal(0)
+    const App = () => (
+      <p>
+        {use({
+          read() {
+            log.push("read")
+            useEffect(() => {
+              log.push("start")
+              return () => {
+                log.push("stop")
+              }
+            }, [])
+            return "ready"
+          },
+        })}
+      </p>
+    )
 
-    const App = () => {
-      use(tick)
-      return (
-        <p>
-          {use({
-            read() {
-              useEffect(() => {
-                log.push("start")
-                return () => {
-                  log.push("stop")
-                }
-              }, [])
-              return "ready"
-            },
-          })}
-        </p>
-      )
-    }
-
-    const { act, unmount } = render(<App />)
-
-    expect(screen.getByText("ready")).toBeInTheDocument()
-    expect(log).toStrictEqual(["start"])
-
-    act(() => tick.write(1))
-
-    expect(log).toStrictEqual(["start"])
-
-    unmount()
-    expect(log).toStrictEqual(["start", "stop"])
+    expect(() => render(<App />)).toThrow("useEffect can only be called while a component renders")
+    expect(log).toStrictEqual(["read"])
   })
 })
 

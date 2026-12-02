@@ -24,13 +24,14 @@
 - Create native promises before assigning status metadata with `Object.assign(promise, fields)`, so the variable retains its promise type without a cast.
 - Prefer inferred types. Add annotations only when needed for later values, empty initializers, API signatures, or explicit type checks.
 - Inline callbacks unless their value or identity matters, or they are reused.
-- Keep simulated application code representative of production: use `use`, `untracked`, or monitors supplied by the public API. Use the test-context monitor for test setup, reads in assertions, and monitor-identity checks.
+- Keep simulated application code representative of production: use `use` for contextual reads, `untracked` for explicit untracked reads, and supplied monitors in custom signal readers and ref initializers. Use the test-context monitor for test setup, reads in assertions, and monitor-identity checks.
 - Use `expect` instead of diagnostic throws. Prefer combined matchers such as `toHaveBeenCalledExactlyOnceWith` over separate count and argument assertions.
 
 ## DOM interactions
 
 - Prefer the DOM `render` helper. Call production mounting APIs directly when testing those APIs.
 - Use `screen` queries by role and accessible name, label, or text; narrow with `within` when needed. Avoid CSS selectors and test IDs when meaningful queries exist.
+- Assert DOM text with `expect(element).toHaveTextContent(...)`, rather than comparing `.textContent`. Prefer plain expected strings. For windowless documents, use exact Testing Library text queries. Native text reads remain appropriate in application code or lifecycle logs.
 - Drive interactions from the test with awaited `userEvent` calls. Use native APIs or `fireEvent` when the scenario requires them, and make the reason clear.
 - Inside simulated application code, use production APIs rather than testing helpers. For example, an effect that programmatically clicks a ref should call `untracked(ref)!.click()`.
 - Create user-event instances and custom containers only where needed.

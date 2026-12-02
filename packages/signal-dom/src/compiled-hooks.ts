@@ -1,7 +1,7 @@
 import type { Destructor, Monitor } from "@owanturist/signal"
 
 import { EffectSlot } from "./effect-slot"
-import { getMonitor, runWithMonitor } from "./monitor"
+import { runWithMonitor, untrackedMonitor } from "./monitor"
 import { getHookOwner, identify, runAsOwner } from "./owner"
 
 function isInitializer<TValue>(
@@ -22,7 +22,7 @@ function useRef<TValue>(id: string, initial: TValue | ((monitor: Monitor) => TVa
 
   const value = isInitializer(initial)
     ? runAsOwner({ ...owner, initializing: true }, () =>
-        runWithMonitor(null, () => initial(getMonitor())),
+        runWithMonitor(untrackedMonitor, () => initial(untrackedMonitor)),
       )
     : initial
 

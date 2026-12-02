@@ -55,19 +55,6 @@ describe("use-reader-callback (use(reader))", () => {
     expect(screen.getByText("ready")).toBeInTheDocument()
     expect(log).toStrictEqual(["ready"])
   })
-
-  it("rejects promise access when the reader has no render owner", () => {
-    const log: Array<string> = []
-
-    const promise = new Promise<string>(() => undefined)
-    expect(() =>
-      use(() => {
-        log.push("reader")
-        return use(promise)
-      }),
-    ).toThrow("use can only be called while a component renders")
-    expect(log).toStrictEqual(["reader"])
-  })
 })
 
 describe("use-ref-initializer (useRef(init))", () => {
@@ -127,7 +114,9 @@ describe("effect-callback", () => {
     const Content = () => {
       useEffect(() => {
         log.push("effect")
-        expect(() => use(promise)).toThrow("use can only be called while a component renders")
+        expect(() => use(promise)).toThrow(
+          "use(promise) can only be called while a component renders",
+        )
       }, [])
 
       return null
@@ -149,7 +138,9 @@ describe("effect-cleanup", () => {
       useEffect(
         () => () => {
           log.push("cleanup")
-          expect(() => use(promise)).toThrow("use can only be called while a component renders")
+          expect(() => use(promise)).toThrow(
+            "use(promise) can only be called while a component renders",
+          )
         },
         [],
       )
@@ -177,7 +168,9 @@ describe("dom-ref-callback", () => {
     const { unmount } = render(
       <p
         ref={(element: HTMLParagraphElement | null) => {
-          expect(() => use(promise)).toThrow("use can only be called while a component renders")
+          expect(() => use(promise)).toThrow(
+            "use(promise) can only be called while a component renders",
+          )
 
           log.push(element)
         }}
@@ -209,7 +202,9 @@ describe("event-handler", () => {
         type="button"
         onClick={() => {
           log.push("event")
-          expect(() => use(promise)).toThrow("use can only be called while a component renders")
+          expect(() => use(promise)).toThrow(
+            "use(promise) can only be called while a component renders",
+          )
         }}
       >
         Read
@@ -237,7 +232,9 @@ describe("timer-callback", () => {
     const Content = () => {
       setTimeout(() => {
         log.push("timer")
-        expect(() => use(promise)).toThrow("use can only be called while a component renders")
+        expect(() => use(promise)).toThrow(
+          "use can only be called during rendering, hook callbacks, ref callbacks, or JSX event handlers. Use untracked for reads elsewhere.",
+        )
       }, 0)
 
       return null
@@ -266,7 +263,9 @@ describe("promise-continuation", () => {
     const Content = () => {
       continuation = Promise.resolve().then(() => {
         log.push("continuation")
-        expect(() => use(promise)).toThrow("use can only be called while a component renders")
+        expect(() => use(promise)).toThrow(
+          "use can only be called during rendering, hook callbacks, ref callbacks, or JSX event handlers. Use untracked for reads elsewhere.",
+        )
       })
 
       return null
@@ -283,10 +282,13 @@ describe("promise-continuation", () => {
 })
 
 describe("standalone-call", () => {
-  it("rejects promise access outside component rendering", () => {
+  it("rejects before observing the promise", () => {
     const promise = new Promise<string>(() => undefined)
 
-    expect(() => use(promise)).toThrow("use can only be called while a component renders")
+    expect(() => use(promise)).toThrow(
+      "use can only be called during rendering, hook callbacks, ref callbacks, or JSX event handlers. Use untracked for reads elsewhere.",
+    )
+    expect(promise).not.toHaveProperty("status")
   })
 })
 
@@ -392,29 +394,19 @@ describe("readable-read", () => {
         </button>,
       ),
     ).toThrow(
-      "use(promise) cannot be called inside a DOM property binding. Read the promise in the component body instead.",
+      "use cannot be called inside a DOM property binding. Read values in the component body, or use the supplied monitor or untracked for signal reads.",
     )
   })
 
-  it("suspends and retries using the executing render owner", async () => {
+  it("rejects nested promise access without suspending or observing the promise", () => {
     const value = deferred<string>()
 
     const Content = () => <p>{use({ read: () => use(value.promise) })}</p>
 
-    const { act } = render(
-      <SuspenseBoundary fallback={<p>loading</p>}>
-        <Content />
-      </SuspenseBoundary>,
+    expect(() => render(<Content />)).toThrow(
+      "use cannot be called inside a signal's read method. Use its supplied monitor instead.",
     )
-
-    expect(screen.getByText("loading")).toBeInTheDocument()
-
-    await act(async () => {
-      value.resolve("ready")
-      await value.promise
-    })
-
-    expect(screen.getByText("ready")).toBeInTheDocument()
+    expect(value.promise).not.toHaveProperty("status")
   })
 })
 
@@ -427,7 +419,7 @@ describe("lazy-loader", () => {
     })
 
     expect(() => render(<Content />)).toThrow(
-      "use(promise) cannot be called inside a lazy loader. Return a promise from the loader instead.",
+      "use cannot be called inside a lazy loader. Return a promise from the loader, or use untracked for signal reads.",
     )
   })
 })

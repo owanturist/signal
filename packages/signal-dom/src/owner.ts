@@ -1,4 +1,7 @@
+import type { Monitor } from "@owanturist/signal"
+
 import type { Instance, Slot } from "./instance"
+import { getActiveMonitor } from "./monitor"
 import { type Key, isVNode } from "./node"
 
 /**
@@ -10,7 +13,7 @@ interface Owner {
   readonly initializing?: boolean
 }
 
-type OwnerContext = null | Owner | "dom-property" | "lazy-loader"
+type OwnerContext = null | Owner | "dom-property" | "lazy-loader" | "readable-read"
 
 let current: OwnerContext = null
 
@@ -34,12 +37,26 @@ function getOwner(caller: string): Owner {
   return current
 }
 
-function isPropertyBinding(): boolean {
-  return current === "dom-property"
-}
+function getUseMonitor(): Monitor {
+  if (current === "dom-property") {
+    throw new Error(
+      "use cannot be called inside a DOM property binding. Read values in the component body, or use the supplied monitor or untracked for signal reads.",
+    )
+  }
 
-function isLazyLoader(): boolean {
-  return current === "lazy-loader"
+  if (current === "lazy-loader") {
+    throw new Error(
+      "use cannot be called inside a lazy loader. Return a promise from the loader, or use untracked for signal reads.",
+    )
+  }
+
+  if (current === "readable-read") {
+    throw new Error(
+      "use cannot be called inside a signal's read method. Use its supplied monitor instead.",
+    )
+  }
+
+  return getActiveMonitor()
 }
 
 function getHookOwner(caller: string): Owner {
@@ -89,13 +106,4 @@ function identify(owner: Owner, kind: Slot["kind"], id: string): string {
 }
 
 export type { Owner }
-export {
-  getHookOwner,
-  getOwner,
-  identify,
-  isLazyLoader,
-  isPropertyBinding,
-  keyed,
-  runAsOwner,
-  runInScope,
-}
+export { getHookOwner, getOwner, getUseMonitor, identify, keyed, runAsOwner, runInScope }

@@ -1,7 +1,7 @@
 import type { Monitor, ReadableSignal } from "@owanturist/signal"
 
-import { getMonitor } from "./monitor"
-import { getOwner, isLazyLoader, isPropertyBinding } from "./owner"
+import { getOwner, getUseMonitor } from "./owner"
+import { readSignal } from "./readable-signal"
 
 interface PendingPromise {
   status: "pending"
@@ -137,15 +137,21 @@ function isPromiseLike<TValue>(
 /**
  * Reads a signal, custom reader, or promise without requiring the hooks compiler.
  *
- * Signals use the active render or effect monitor, or read untracked elsewhere.
- * A reader callback receives that same monitor for custom types or multiple reads.
- * Nested reads inside a custom signal's read method use its consuming monitor,
- * including an independent monitor for a direct DOM property binding.
- * Tracking lasts only for synchronous execution; signal reads in ref initializers,
- * DOM ref callbacks, cleanup, event handlers, timers, and code after await are untracked.
+ * Signals and reader callbacks track a component render or an effect listener,
+ * and read untracked during a ref initializer, DOM ref callback, effect cleanup, or JSX event handler.
+ * The runtime supplies the appropriate monitor to `use`; a reader callback also
+ * receives it for custom types or multiple reads. Nested readers share that monitor.
+ * Functions created by an initializer use the monitor active when called
+ * rather than capturing the initializer's monitor.
+ * Signal read methods receive an explicit monitor without an ambient `use` monitor
+ * or hook owner. Custom data abstractions must read through the supplied monitor.
+ * Timers, promise continuations, and manually registered event handlers do not
+ * receive a monitor from signal-dom. Monitor injection lasts only for synchronous execution.
+ * Use `untracked` when no runtime-provided monitor is available.
  *
- * Promises can only be read during render. Pending promises suspend the nearest
- * SuspenseBoundary; rejected promises throw their reason to the nearest ErrorBoundary.
+ * Promises can only be read during render, including ref initialization.
+ * Pending promises suspend the nearest SuspenseBoundary; rejected promises
+ * throw their reason to the nearest ErrorBoundary.
  *
  * The caller owns promise creation, caching, and invalidation. Reuse the same
  * promise across retries. Calls can appear in branches and loops, without an id
@@ -161,23 +167,13 @@ function isPromiseLike<TValue>(
 function use<TValue>(
   source: ReadableSignal<TValue> | ((monitor: Monitor) => TValue) | PromiseLike<TValue>,
 ): TValue {
+  const monitor = getUseMonitor()
+
   if (!isPromiseLike(source)) {
-    return typeof source === "function" ? source(getMonitor()) : source.read(getMonitor())
+    return typeof source === "function" ? source(monitor) : readSignal(source, monitor)
   }
 
-  if (isPropertyBinding()) {
-    throw new Error(
-      "use(promise) cannot be called inside a DOM property binding. Read the promise in the component body instead.",
-    )
-  }
-
-  if (isLazyLoader()) {
-    throw new Error(
-      "use(promise) cannot be called inside a lazy loader. Return a promise from the loader instead.",
-    )
-  }
-
-  getOwner("use")
+  getOwner("use(promise)")
 
   const record = recordPromise(source)
   const { state } = record

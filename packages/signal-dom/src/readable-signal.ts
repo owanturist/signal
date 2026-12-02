@@ -1,4 +1,7 @@
-import type { ReadableSignal } from "@owanturist/signal"
+import type { Monitor, ReadableSignal } from "@owanturist/signal"
+
+import { runWithMonitor } from "./monitor"
+import { runAsOwner } from "./owner"
 
 function isReadableSignal(value: unknown): value is ReadableSignal<unknown> {
   return (
@@ -9,4 +12,12 @@ function isReadableSignal(value: unknown): value is ReadableSignal<unknown> {
   )
 }
 
-export { isReadableSignal }
+function readSignal<TValue>(
+  signal: ReadableSignal<TValue>,
+  monitor: Monitor,
+  context: "readable-read" | "dom-property" = "readable-read",
+): TValue {
+  return runAsOwner(context, () => runWithMonitor(null, () => signal.read(monitor)))
+}
+
+export { isReadableSignal, readSignal }

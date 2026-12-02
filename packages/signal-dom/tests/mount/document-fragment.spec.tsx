@@ -7,7 +7,7 @@ describe("initial", () => {
 
     const root = mount(<span>fragment</span>, fragment)
 
-    expect(fragment.textContent).toBe("fragment")
+    expect(fragment).toHaveTextContent("fragment")
 
     root.unmount()
   })
@@ -23,21 +23,21 @@ describe("update", () => {
 
     const root = mount(<App />, fragment)
 
-    expect(fragment.textContent).toBe("")
+    expect(fragment).toHaveTextContent("")
 
     act(root, () => {
       container.append(fragment)
       active.write(true)
     })
 
-    expect(container.textContent).toBe("visible")
+    expect(container).toHaveTextContent("visible")
     expect(fragment.childNodes).toHaveLength(0)
 
     act(root, () => {
       active.write(false)
     })
 
-    expect(container.textContent).toBe("")
+    expect(container).toHaveTextContent("")
 
     root.unmount()
   })
@@ -49,7 +49,7 @@ describe("unmount", () => {
 
     const root = mount(<span>fragment</span>, fragment)
 
-    expect(fragment.textContent).toBe("fragment")
+    expect(fragment).toHaveTextContent("fragment")
 
     root.unmount()
 
@@ -62,11 +62,11 @@ describe("unmount", () => {
 
     const root = mount(<span>fragment</span>, fragment)
 
-    expect(fragment.textContent).toBe("fragment")
+    expect(fragment).toHaveTextContent("fragment")
 
     container.append(fragment)
 
-    expect(container.textContent).toBe("fragment")
+    expect(container).toHaveTextContent("fragment")
 
     root.unmount()
 
@@ -90,11 +90,11 @@ describe("errors", () => {
 
     const root = mount(<App />, fragment)
 
-    expect(fragment.textContent).toBe("ready")
+    expect(fragment).toHaveTextContent("ready")
 
     host.append(fragment)
 
-    expect(host.textContent).toBe("ready")
+    expect(host).toHaveTextContent("ready")
 
     expect(() => act(root, () => broken.write(true))).toThrow(failure)
 

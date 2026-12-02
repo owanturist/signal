@@ -2,7 +2,7 @@ import { CONTROLLED_PROPERTIES, disposeBindings, patchBinding } from "./dom-bind
 import { writeRef } from "./dom-refs"
 import { captureError } from "./error-handler"
 import type { Instance } from "./instance"
-import { runWithMonitor } from "./monitor"
+import { runWithMonitor, untrackedMonitor } from "./monitor"
 import type { Props } from "./node"
 import { runAsOwner } from "./owner"
 import { isReadableSignal } from "./readable-signal"
@@ -133,7 +133,7 @@ function patchEvent(element: Element, name: string, value: unknown): void {
     callback: value,
     listener: (event) =>
       runAsOwner(null, () =>
-        runWithMonitor(null, () => Reflect.apply(handler.callback, element, [event])),
+        runWithMonitor(untrackedMonitor, () => Reflect.apply(handler.callback, element, [event])),
       ),
   }
   const next = handlers ?? new Map<string, Handler>()

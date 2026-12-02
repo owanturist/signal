@@ -1,7 +1,7 @@
 import type { Destructor } from "@owanturist/signal"
 import { MonitorFactory } from "@owanturist/signal/monitor-factory"
 
-import { runWithMonitor } from "./monitor"
+import { runWithMonitor, untrackedMonitor } from "./monitor"
 import { runAsOwner } from "./owner"
 import type { Scheduler } from "./scheduler"
 
@@ -96,7 +96,7 @@ class EffectSlot {
 
     if (typeof cleanup === "function") {
       try {
-        runAsOwner(null, () => runWithMonitor(null, cleanup))
+        runAsOwner(null, () => runWithMonitor(untrackedMonitor, cleanup))
       } catch (error) {
         if (!this.onError(error)) {
           throw error

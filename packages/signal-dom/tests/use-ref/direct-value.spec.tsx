@@ -499,37 +499,24 @@ describe("readable-read", () => {
     ).toThrow("useRef can only be called while a component renders")
   })
 
-  it("retains the value in the executing component across updates", () => {
+  it("rejects registration inside a signal read during component rendering", () => {
     const log: Array<unknown> = []
 
-    const tick = Signal(0)
+    const App = () => (
+      <p>
+        {use({
+          read() {
+            log.push("read")
+            const saved = useRef({ value: "retained" })
+            log.push(saved)
+            return saved.value
+          },
+        })}
+      </p>
+    )
 
-    const App = () => {
-      use(tick)
-      return (
-        <p>
-          {use({
-            read() {
-              const saved = useRef({ value: "retained" })
-              log.push(saved)
-              return saved.value
-            },
-          })}
-        </p>
-      )
-    }
-
-    const { act, unmount } = render(<App />)
-
-    expect(screen.getByText("retained")).toBeInTheDocument()
-    expect(log).toHaveLength(1)
-
-    act(() => tick.write(1))
-
-    expect(log).toHaveLength(2)
-    expect(log[1]).toBe(log[0])
-
-    unmount()
+    expect(() => render(<App />)).toThrow("useRef can only be called while a component renders")
+    expect(log).toStrictEqual(["read"])
   })
 })
 

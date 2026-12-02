@@ -16,7 +16,7 @@ describe("replacement", () => {
       </section>,
     )
 
-    expect(screen.getByRole("region", { name: "Preview" }).textContent).toBe("before||after")
+    expect(screen.getByRole("region", { name: "Preview" })).toHaveTextContent("before||after")
 
     const before = screen.getByText("before|")
     const after = screen.getByText("|after")
@@ -25,20 +25,20 @@ describe("replacement", () => {
       source.write(["a", [<strong>b</strong>, null, 2]])
     })
 
-    expect(screen.getByRole("region", { name: "Preview" }).textContent).toBe("before|ab2|after")
+    expect(screen.getByRole("region", { name: "Preview" })).toHaveTextContent("before|ab2|after")
 
     act(() => {
       source.write(false)
     })
 
-    expect(screen.getByRole("region", { name: "Preview" }).textContent).toBe("before||after")
+    expect(screen.getByRole("region", { name: "Preview" })).toHaveTextContent("before||after")
     expect(screen.queryByText("b")).not.toBeInTheDocument()
 
     act(() => {
       source.write(<em>again</em>)
     })
 
-    expect(screen.getByRole("region", { name: "Preview" }).textContent).toBe("before|again|after")
+    expect(screen.getByRole("region", { name: "Preview" })).toHaveTextContent("before|again|after")
     expect(screen.getByText("before|")).toBe(before)
     expect(screen.getByText("|after")).toBe(after)
   })

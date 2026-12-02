@@ -42,20 +42,20 @@ describe("changed-identity", () => {
 
     const { act, container, unmount } = render(<App />)
 
-    expect(container.textContent).toBe("before|aabb|after")
+    expect(container).toHaveTextContent("before|aabb|after")
     expect(log).toStrictEqual(["start:a", "start:b"])
 
     act(() => {
       labels.write(["b", "a"])
     })
 
-    expect(container.textContent).toBe("before|bbaa|after")
+    expect(container).toHaveTextContent("before|bbaa|after")
 
     act(() => {
       labels.write(["b"])
     })
 
-    expect(container.textContent).toBe("before|bb|after")
+    expect(container).toHaveTextContent("before|bb|after")
     expect(log).toStrictEqual(["start:a", "start:b", "stop:a"])
 
     unmount()
@@ -107,7 +107,7 @@ describe("reorder", () => {
 
     const { act, container } = render(<App />)
 
-    expect(container.textContent).toBe("before|a:0ab:0b|after")
+    expect(container).toHaveTextContent("before|a:0ab:0b|after")
     expect(screen.getAllByText(FRAGMENT_LABEL)).toHaveLength(4)
     expect(log).toStrictEqual(["start:a", "start:b"])
 
@@ -120,7 +120,7 @@ describe("reorder", () => {
 
     const [first] = screen.getAllByRole("button")
     expect(first).toBe(second)
-    expect(container.textContent).toBe("before|b:1ba:0a|after")
+    expect(container).toHaveTextContent("before|b:1ba:0a|after")
     expect(log).toStrictEqual(["start:a", "start:b"])
   })
 })
@@ -175,19 +175,19 @@ describe("empty-region", () => {
       </div>,
     )
 
-    expect(container.textContent).toBe("beforeafter")
+    expect(container).toHaveTextContent("beforeafter")
 
     act(() => {
       active.write(true)
     })
 
-    expect(container.textContent).toBe("beforemiddleafter")
+    expect(container).toHaveTextContent("beforemiddleafter")
 
     act(() => {
       active.write(false)
     })
 
-    expect(container.textContent).toBe("beforeafter")
+    expect(container).toHaveTextContent("beforeafter")
 
     unmount()
   })

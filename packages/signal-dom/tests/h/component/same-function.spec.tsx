@@ -294,23 +294,23 @@ describe("removal", () => {
 
     const { act, container } = render(<App />)
 
-    expect(container.textContent).toBe("b:0a:0")
+    expect(container).toHaveTextContent("b:0a:0")
 
     await user.click(screen.getByRole("button", { name: "a:0" }))
 
-    expect(container.textContent).toBe("b:0a:1")
+    expect(container).toHaveTextContent("b:0a:1")
 
     act(() => {
       labels.write(["a"])
     })
 
-    expect(container.textContent).toBe("a:0")
+    expect(container).toHaveTextContent("a:0")
 
     act(() => {
       labels.write(["a", "b"])
     })
 
-    expect(container.textContent).toBe("a:0b:0")
+    expect(container).toHaveTextContent("a:0b:0")
   })
 })
 

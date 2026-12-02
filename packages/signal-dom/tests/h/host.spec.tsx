@@ -38,7 +38,7 @@ describe("same-identity", () => {
 
     const { act, container, unmount } = render(<App />)
 
-    expect(container.textContent).toBe("count:0")
+    expect(container).toHaveTextContent("count:0")
     expect(screen.getByText("count:0").title).toBe("0")
 
     const element = screen.getByText("count:0")
@@ -49,7 +49,7 @@ describe("same-identity", () => {
       count.write(2)
     })
 
-    expect(container.textContent).toBe("count:2")
+    expect(container).toHaveTextContent("count:2")
     expect(screen.getByText("count:2")).toBe(element)
     expect(element?.firstChild).toBe(label)
     expect(element?.lastChild).toBe(value)
@@ -74,7 +74,7 @@ describe("same-identity", () => {
 
     const { act, container, unmount } = render(<App />)
 
-    expect(container.textContent).toBe("active")
+    expect(container).toHaveTextContent("active")
 
     const element = screen.getByText("active")
 
@@ -84,14 +84,14 @@ describe("same-identity", () => {
       active.write(false)
     })
 
-    expect(container.textContent).toBe("inactive")
+    expect(container).toHaveTextContent("inactive")
     expect(screen.getByText("inactive")).toBe(element)
 
     act(() => {
       active.write(true)
     })
 
-    expect(container.textContent).toBe("active")
+    expect(container).toHaveTextContent("active")
     expect(screen.getByText("active")).toBe(element)
 
     unmount()
@@ -112,7 +112,7 @@ describe("changed-identity", () => {
 
     const { act, container, unmount } = render(<App />)
 
-    expect(container.textContent).toBe("active")
+    expect(container).toHaveTextContent("active")
 
     const first = screen.getByText("active")
 
@@ -122,7 +122,7 @@ describe("changed-identity", () => {
       active.write(false)
     })
 
-    expect(container.textContent).toBe("inactive")
+    expect(container).toHaveTextContent("inactive")
 
     const second = screen.getByText("inactive")
 
@@ -134,7 +134,7 @@ describe("changed-identity", () => {
       active.write(true)
     })
 
-    expect(container.textContent).toBe("active")
+    expect(container).toHaveTextContent("active")
     expect(screen.getByText("active")).not.toBe(first)
     expect(screen.getByText("active")).not.toBe(second)
     expect(second?.parentNode).toBeNull()
@@ -150,7 +150,7 @@ describe("changed-identity", () => {
 
     const { act, unmount } = render(<App />)
 
-    expect(screen.getByText("content").textContent).toBe("content")
+    expect(screen.getByText("content")).toHaveTextContent("content")
 
     const first = screen.getByText("content")
 
@@ -161,7 +161,7 @@ describe("changed-identity", () => {
     })
 
     expect(screen.getByText("content").tagName).toBe("SPAN")
-    expect(screen.getByText("content").textContent).toBe("content")
+    expect(screen.getByText("content")).toHaveTextContent("content")
     expect(first?.parentNode).toBeNull()
 
     const second = screen.getByText("content")
@@ -170,7 +170,7 @@ describe("changed-identity", () => {
       identity.write("second")
     })
 
-    expect(screen.getByText("content").textContent).toBe("content")
+    expect(screen.getByText("content")).toHaveTextContent("content")
     expect(screen.getByText("content")).not.toBe(second)
     expect(second?.parentNode).toBeNull()
 
@@ -199,7 +199,7 @@ describe("reorder", () => {
 
     const { act, container, unmount } = render(<App />)
 
-    expect(container.textContent).toBe("ab")
+    expect(container).toHaveTextContent("ab")
     expect(log).toStrictEqual([])
 
     const first = screen.getByRole("button", { name: "a" })
@@ -213,7 +213,7 @@ describe("reorder", () => {
       items.write(["b", "c", "a"])
     })
 
-    expect(container.textContent).toBe("bca")
+    expect(container).toHaveTextContent("bca")
     expect(screen.getAllByRole("button")[0]).toBe(second)
     expect(screen.getAllByRole("button")[2]).toBe(first)
 

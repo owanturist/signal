@@ -10,7 +10,7 @@ describe("initial", () => {
 
     const root = mount(<div>shadow</div>, shadow)
 
-    expect(shadow.textContent).toBe("shadow")
+    expect(shadow).toHaveTextContent("shadow")
 
     root.unmount()
   })
@@ -23,7 +23,7 @@ describe("unmount", () => {
 
     const root = mount(<div>shadow</div>, shadow)
 
-    expect(shadow.textContent).toBe("shadow")
+    expect(shadow).toHaveTextContent("shadow")
 
     root.unmount()
 
@@ -112,7 +112,7 @@ describe("errors", () => {
       ),
     ).toThrow(failure)
     expect(target.childNodes).toHaveLength(0)
-    expect(sibling.textContent).toBe("outside")
+    expect(sibling).toHaveTextContent("outside")
     expect(sibling.parentNode).toBe(host)
     expect(queries.queryByText("speculative")).toBeNull()
   })

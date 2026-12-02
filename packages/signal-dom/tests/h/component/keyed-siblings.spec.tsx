@@ -102,10 +102,9 @@ describe("removal", () => {
 
     const { act } = render(<App />)
 
-    expect(screen.getAllByRole("button").map((element) => element.textContent)).toStrictEqual([
-      "a",
-      "b",
-    ])
+    expect(screen.getAllByRole("button")).toHaveLength(2)
+    expect(screen.getAllByRole("button")[0]).toHaveTextContent("a")
+    expect(screen.getAllByRole("button")[1]).toHaveTextContent("b")
     expect(log).toStrictEqual(["render:a:0", "render:b:0", "start:a:0", "start:b:0"])
 
     const survivor = screen.getByRole("button", { name: "b" })

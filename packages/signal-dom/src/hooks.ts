@@ -13,9 +13,11 @@ function requireCompiler(hook: string, ..._args: ReadonlyArray<unknown>): never 
  * Requires the signal-dom hooks compiler. Enclosing keys and custom hook scopes define its identity.
  *
  * A function is a lazy initializer, called once with an untracked monitor.
- * Reads through `use(signal)` inside it are also untracked. To retain a function,
- * return it from an initializer. Later initial arguments do not replace the saved value.
- * Initializers cannot register hooks; promise reads may still suspend their render.
+ * Signal reads through `use`, the supplied monitor, or `untracked` are untracked.
+ * To retain a function, return it from an initializer. Its later reads follow
+ * the context where that function is called.
+ * Later initial arguments do not replace the saved value.
+ * Initializers cannot register hooks; promise reads may suspend their render.
  *
  * The first committed render that skips this hook drops the value.
  * Calling it again starts a fresh lifetime. Declare it before a branch or early return
@@ -33,9 +35,12 @@ function useRef<TValue>(initial: TValue | ((monitor: Monitor) => TValue)): TValu
  * An empty array skips render-driven re-runs. Omitted or undefined dependencies
  * request a run after every render.
  *
- * The listener receives no arguments. Synchronous signals read through `use(signal)`
+ * The listener receives no arguments. Synchronous signals read through `use`
  * also trigger re-runs, independently of the dependency array. Each run replaces
- * those subscriptions. Reads in promises, timers, and code after await are untracked.
+ * those subscriptions. The runtime provides the effect's tracked monitor to `use`;
+ * promise reads and hook registration still require component rendering.
+ * Cleanup supplies an untracked monitor to `use`. Use `untracked` for reads
+ * in timers and promise continuations.
  *
  * Re-runs wait for this root's pending renders and use the latest render's closure.
  * The listener's returned cleanup runs untracked before a re-run, when a committed

@@ -28,10 +28,9 @@ describe("reorder", () => {
 
     const { act } = render(<App />)
 
-    expect(screen.getAllByRole("button").map((node) => node.textContent)).toStrictEqual([
-      "number",
-      "string",
-    ])
+    expect(screen.getAllByRole("button")).toHaveLength(2)
+    expect(screen.getAllByRole("button")[0]).toHaveTextContent("number")
+    expect(screen.getAllByRole("button")[1]).toHaveTextContent("string")
 
     const number = screen.getByRole("button", { name: "number" })
     const string = screen.getByRole("button", { name: "string" })

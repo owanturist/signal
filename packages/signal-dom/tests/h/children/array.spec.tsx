@@ -10,7 +10,7 @@ describe("initial", () => {
       <div>{["a", [<span>b</span>, null, false, true, undefined, 2]]}</div>,
     )
 
-    expect(container.textContent).toBe("ab2")
+    expect(container).toHaveTextContent("ab2")
     expect(snapshot(root)).toStrictEqual({
       tag: "div",
       props: {},

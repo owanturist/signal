@@ -9,7 +9,7 @@ describe("initial", () => {
 
     const root = mount(<div>other</div>, container)
 
-    expect(container.textContent).toBe("other")
+    expect(within(container).getByText("other", { exact: true })).toBe(container.firstChild)
     expect(container.firstChild?.ownerDocument).toBe(otherDocument)
 
     root.unmount()
@@ -23,7 +23,7 @@ describe("unmount", () => {
 
     const root = mount(<div>other</div>, container)
 
-    expect(container.textContent).toBe("other")
+    expect(within(container).getByText("other", { exact: true })).toBe(container.firstChild)
 
     root.unmount()
 
@@ -110,7 +110,7 @@ describe("errors", () => {
       ),
     ).toThrow(failure)
     expect(target.childNodes).toHaveLength(0)
-    expect(sibling.textContent).toBe("outside")
+    expect(within(owner.body).getByText("outside", { exact: true })).toBe(sibling)
     expect(sibling.parentNode).toBe(owner.body)
     expect(queries.queryByText("speculative")).toBeNull()
   })
