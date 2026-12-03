@@ -3,12 +3,11 @@ import {
   type ErrorBoundaryProps,
   SuspenseBoundary,
 } from "./boundaries"
-import { type DomScope, placeChildren } from "./dom"
 import type { Attempt, Instance, RenderContext } from "./instance"
 import { type ComponentElement, type Node, h } from "./node"
 import type { Plan, Preparation, RetryDependencies } from "./preparation"
 import { prepare } from "./reconcile"
-import { type Rendered, unmount } from "./rendered"
+import type { Rendered } from "./rendered"
 import { sameChild } from "./same-child"
 import type { Scheduler } from "./scheduler"
 import { Suspension } from "./use"
@@ -39,14 +38,6 @@ function fallbackChild(
     : fallback
 }
 
-function hide(rendered: Rendered, scope: DomScope | null): void {
-  if (scope !== null) {
-    const storage = scope.parent.ownerDocument.createDocumentFragment()
-
-    placeChildren(storage, [rendered])
-  }
-}
-
 function prepareBoundary(
   scheduler: Scheduler,
   instance: Instance,
@@ -57,13 +48,13 @@ function prepareBoundary(
   const { node: next } = attempt
   const state = instance.boundary
   const suspense = next.type === SuspenseBoundary
+  const fallbackContext: RenderContext = { ...context, boundary: context.boundary ?? instance }
   const childContext: RenderContext = {
-    ...context,
-    boundary: context.boundary ?? instance,
+    ...fallbackContext,
     errorBoundary: suspense ? context.errorBoundary : instance,
     suspenseBoundary: suspense ? instance : context.suspenseBoundary,
   }
-  const { checkpoint } = preparation
+  const { commit } = preparation
   const { retryVersion } = state
   const canSkipContent = suspense ? state.showingFallback : state.error !== undefined
   const retry =
@@ -75,73 +66,18 @@ function prepareBoundary(
     subscriptions: new Set(),
     settlements: new Set(),
     providers: retry ? new Map() : state.providers,
+    discarded: new Set(),
   }
-  let failure = retry ? undefined : state.error
-  let contentPlan: Plan | undefined
-  let pending: Suspension | undefined
-
-  if (retry) {
-    try {
-      contentPlan = prepare(
-        scheduler,
-        instance,
-        state.content,
-        next.render(),
-        childContext,
-        preparation,
-      )
-    } catch (error) {
-      if (error instanceof Suspension) {
-        if (!suspense) {
-          throw error
-        }
-
-        pending = error
-        preparation.rollback(checkpoint, dependencies)
-      } else {
-        if (suspense) {
-          throw error
-        }
-
-        failure = { value: error }
-        preparation.rollback(checkpoint, dependencies, true)
-      }
-    }
-  }
-
-  if (pending !== undefined) {
-    for (const record of pending.promises) {
-      if (record.state.status === "pending") {
-        const { listeners } = record.state
-        const onSettled = () => instance.retrySuspendedContent()
-
-        listeners.add(onSettled)
-        dependencies.settlements.add(() => listeners.delete(onSettled))
-      }
-    }
-  }
-
+  const content = preparation.branch()
   preparation.retain(dependencies)
 
-  const showingFallback = contentPlan === undefined
-  const fallbackPlan = showingFallback
-    ? prepare(
-        scheduler,
-        instance,
-        state.fallback,
-        fallbackChild(next, failure, state.reset),
-        {
-          ...context,
-          boundary: context.boundary ?? instance,
-          errorBoundary: context.errorBoundary,
-        },
-        preparation,
-      )
-    : undefined
-
-  return (scope) => {
+  function saveRetryState(): void {
     if (retry) {
       instance.clearSubscriptions()
+
+      for (const discarded of dependencies.discarded) {
+        discarded.transferFailedSubscriptionsTo(dependencies.subscriptions)
+      }
 
       for (const disconnect of dependencies.subscriptions) {
         state.subscriptions.add(disconnect)
@@ -154,66 +90,104 @@ function prepareBoundary(
       state.renderedVersion = retryVersion
       state.providers = dependencies.providers
     }
+  }
 
-    state.error = failure
+  function prepareFallback(failure: typeof state.error): Plan {
+    const plan = prepare(
+      scheduler,
+      instance,
+      state.fallback,
+      fallbackChild(next, failure, state.reset),
+      fallbackContext,
+      preparation,
+    )
 
-    if (fallbackPlan !== undefined) {
+    return (scope) => {
       if (!state.showingFallback) {
-        if (suspense) {
-          hide(state.content, scope)
-        } else {
-          unmount(state.content)
+        if (!suspense) {
+          commit.remove(state.content)
+        } else if (scope !== null) {
+          const storage = scope.parent.ownerDocument.createDocumentFragment()
+          commit.place({ parent: storage, before: null }, [state.content])
+        }
+      }
+
+      const fallback = plan(scope)
+
+      commit.after(() => {
+        saveRetryState()
+        state.error = failure
+        state.showingFallback = true
+        state.fallback = fallback
+
+        if (!suspense) {
           state.content = null
         }
-      }
+      })
 
-      state.showingFallback = true
-      state.fallback = fallbackPlan(scope)
+      return fallback
+    }
+  }
 
-      return state.fallback
+  function recover(error: unknown): Plan {
+    const pending = error instanceof Suspension
+
+    if (suspense !== pending) {
+      throw error
     }
 
-    if (contentPlan !== undefined) {
-      const rollbackCommit = scheduler.checkpoint()
+    content.rollback(dependencies, !pending)
 
-      try {
-        const content = contentPlan(scope)
+    if (pending) {
+      for (const record of error.promises) {
+        if (record.state.status === "pending") {
+          const { listeners } = record.state
+          const onSettled = () => instance.retrySuspendedContent()
 
-        unmount(state.fallback)
-        state.fallback = null
-        state.content = content
-        state.showingFallback = false
-
-        return content
-      } catch (error) {
-        if (suspense || error instanceof Suspension) {
-          throw error
+          listeners.add(onSettled)
+          dependencies.settlements.add(() => listeners.delete(onSettled))
         }
-
-        rollbackCommit()
-        preparation.rollback(checkpoint, state, true)
-        unmount(state.content)
-        state.content = null
-        state.error = { value: error }
-        state.showingFallback = true
-        state.fallback = prepare(
-          scheduler,
-          instance,
-          state.fallback,
-          fallbackChild(next, state.error, state.reset),
-          {
-            ...context,
-            boundary: context.boundary ?? instance,
-            errorBoundary: context.errorBoundary,
-          },
-          preparation,
-        )(scope)
-
-        return state.fallback
       }
     }
 
-    return null
+    return prepareFallback(pending ? undefined : { value: error })
+  }
+
+  if (!retry) {
+    return prepareFallback(state.error)
+  }
+
+  let current: Plan
+
+  try {
+    current = content.run(() =>
+      prepare(scheduler, instance, state.content, next.render(), childContext, preparation),
+    )
+  } catch (error) {
+    return recover(error)
+  }
+
+  return (scope) => {
+    const rollback = commit.checkpoint()
+    let rendered: Rendered
+
+    try {
+      rendered = content.run(() => current(scope))
+    } catch (error) {
+      rollback()
+      return recover(error)(scope)
+    }
+
+    commit.remove(state.fallback)
+    commit.after(() => {
+      saveRetryState()
+      state.error = undefined
+      state.content = rendered
+      state.fallback = null
+      state.showingFallback = false
+    })
+
+    return rendered
   }
 }
 

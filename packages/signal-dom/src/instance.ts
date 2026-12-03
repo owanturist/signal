@@ -1,6 +1,7 @@
 // biome-ignore lint/style/noExcessiveLinesPerFile: Keep instance lifecycle and retry state together.
 import { MonitorFactory } from "@owanturist/signal/monitor-factory"
 
+import type { Commit } from "./commit"
 import {
   type ContextReads,
   type ContextValues,
@@ -9,7 +10,7 @@ import {
   runWithProviders,
   subscribeContexts,
 } from "./context-environment"
-import { type DomScope, insert, rangeScope, remove } from "./dom"
+import { type DomScope, rangeScope, remove } from "./dom"
 import type { EffectSlot } from "./effect-slot"
 import { captureError } from "./error-handler"
 import { duringRender } from "./execution"
@@ -56,7 +57,7 @@ interface Attempt {
   committed: boolean
 }
 
-interface BoundaryState extends RetryDependencies {
+interface BoundaryState extends Omit<RetryDependencies, "discarded"> {
   content: Rendered
   fallback: Rendered
   showingFallback: boolean
@@ -182,15 +183,21 @@ class Instance {
     }
   }
 
-  public attach(dom: DomScope | null): DomScope | null {
-    this.dom = dom
-
+  public attach(dom: DomScope | null, commit: Commit): DomScope | null {
     if (dom === null) {
       return null
     }
 
+    const previousDom = this.dom
+    const previousAnchor = this.anchor
+
+    commit.record(() => {
+      this.dom = previousDom
+      this.anchor = previousAnchor
+    })
+    this.dom = dom
     this.anchor ??= dom.parent.ownerDocument.createComment("")
-    insert(dom, this.anchor)
+    commit.insert(dom, this.anchor)
 
     return rangeScope(this.anchor, dom)
   }
@@ -322,23 +329,13 @@ class Instance {
     }
   }
 
-  public transferSubscriptionsTo(retained: RetryDependencies, discard: boolean): void {
+  public transferFailedSubscriptionsTo(retained: Set<VoidFunction>): void {
     if (this.boundaryState !== undefined) {
       for (const disconnect of this.boundaryState.subscriptions) {
-        retained.subscriptions.add(disconnect)
+        retained.add(disconnect)
       }
 
       this.boundaryState.subscriptions.clear()
-
-      for (const disconnect of this.boundaryState.settlements) {
-        if (discard) {
-          disconnect()
-        } else {
-          retained.settlements.add(disconnect)
-        }
-      }
-
-      this.boundaryState.settlements.clear()
     }
   }
 

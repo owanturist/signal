@@ -1,3 +1,4 @@
+import { Commit } from "./commit"
 import { type ContextReads, type ProviderState, subscribeContexts } from "./context-environment"
 import type { DomScope } from "./dom"
 import type { Attempt, Instance } from "./instance"
@@ -13,20 +14,53 @@ interface RetryDependencies {
   readonly subscriptions: Set<VoidFunction>
   readonly settlements: Set<VoidFunction>
   readonly providers: RetryProviders
+  readonly discarded: Set<Instance>
 }
+
+type Rollback = (retained?: RetryDependencies, discard?: boolean) => void
 
 /**
  * Owns temporary hook subscriptions and new instances until a prepared tree
  * commits. A suspended or failed boundary retains only subscriptions needed for retry.
  */
 class Preparation {
+  public readonly commit: Commit
   public readonly values = new Map<ProviderState, unknown>()
-  private readonly rollbacks: Array<(retained?: RetryDependencies, discard?: boolean) => void> = []
+  private rollbacks: Array<Rollback> = []
   private readonly nodes = new Map<Instance, ComponentElement>()
   private readonly retainedContextReads = new Map<VoidFunction, ContextReads>()
 
-  public get checkpoint(): number {
-    return this.rollbacks.length
+  public constructor(scheduler: Scheduler) {
+    this.commit = new Commit(scheduler)
+  }
+
+  /** Gives a boundary ownership of its content's preparation and commit-time retries. */
+  public branch(): {
+    run: <TResult>(execute: () => TResult) => TResult
+    rollback: Rollback
+  } {
+    const callbacks: Array<Rollback> = []
+    const rollback: Rollback = (retained, discard) => {
+      for (const revert of callbacks.splice(0).reverse()) {
+        revert(retained, discard)
+      }
+    }
+
+    this.rollbacks.push(rollback)
+
+    return {
+      rollback,
+      run: (execute) => {
+        const previous = this.rollbacks
+        this.rollbacks = callbacks
+
+        try {
+          return execute()
+        } finally {
+          this.rollbacks = previous
+        }
+      },
+    }
   }
 
   public track(instance: Instance, attempt: Attempt, isNew: boolean): void {
@@ -46,8 +80,8 @@ class Preparation {
         attempt.disconnect()
       }
 
-      if (retained !== undefined && (isNew || discard)) {
-        instance.transferSubscriptionsTo(retained, discard === true)
+      if (retained !== undefined && discard && !isNew) {
+        retained.discarded.add(instance)
       }
 
       if (isNew) {
@@ -146,16 +180,33 @@ class Preparation {
         for (const [provider, value] of dependencies.providers) {
           retained.providers.set(provider, value)
         }
+
+        if (discard) {
+          for (const instance of dependencies.discarded) {
+            retained.discarded.add(instance)
+          }
+        }
       }
 
       dependencies.subscriptions.clear()
       dependencies.settlements.clear()
+      dependencies.discarded.clear()
     })
   }
 
-  public rollback(checkpoint: number, retained?: RetryDependencies, discard = false): void {
-    for (const rollback of this.rollbacks.splice(checkpoint).reverse()) {
-      rollback(retained, discard)
+  public retainSubscription(disconnect: VoidFunction): void {
+    this.rollbacks.push((retained) => {
+      if (retained === undefined) {
+        disconnect()
+      } else {
+        retained.subscriptions.add(disconnect)
+      }
+    })
+  }
+
+  public rollback(): void {
+    for (const rollback of this.rollbacks.splice(0).reverse()) {
+      rollback()
     }
   }
 }

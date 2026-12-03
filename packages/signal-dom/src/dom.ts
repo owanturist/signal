@@ -11,15 +11,11 @@ interface DomScope {
   readonly before: Node | null
 }
 
-function insert(scope: DomScope, node: Node): void {
-  scope.parent.insertBefore(node, scope.before)
-}
-
 function remove(node: Node | null): void {
   node?.parentNode?.removeChild(node)
 }
 
-function isContainer(parent: ParentNode | null): parent is Container {
+function isContainer(parent: Node | null): parent is Container {
   return (
     parent !== null &&
     (parent.nodeType === parent.ELEMENT_NODE || parent.nodeType === parent.DOCUMENT_FRAGMENT_NODE)
@@ -76,30 +72,5 @@ function* nodes(rendered: Rendered): Generator<Node> {
   }
 }
 
-/**
- * Moves retained nodes rather than recreating them. Component anchors also preserve
- * the positions of components whose current output is empty.
- */
-function placeChildren(
-  parent: Container,
-  children: ReadonlyArray<Rendered>,
-  before: Node | null = null,
-): void {
-  let cursor = before
-  const ordered = children.flatMap((child) => [...nodes(child)])
-
-  for (let index = ordered.length - 1; index >= 0; index -= 1) {
-    const node = ordered[index]
-
-    if (node !== undefined) {
-      if (node.parentNode !== parent || node.nextSibling !== cursor) {
-        parent.insertBefore(node, cursor)
-      }
-
-      cursor = node
-    }
-  }
-}
-
 export type { Container, DomScope }
-export { createElement, insert, placeChildren, rangeScope, remove }
+export { createElement, isContainer, nodes, rangeScope, remove }

@@ -4,7 +4,7 @@ import { type Key, type Node, isChildArray } from "./node"
 import type { Plan, Preparation } from "./preparation"
 import { isReadableSignal } from "./readable-signal"
 import { prepare } from "./reconcile"
-import { type Rendered, unmount } from "./rendered"
+import type { Rendered } from "./rendered"
 import type { Scheduler } from "./scheduler"
 import { SignalChild } from "./signal-child"
 import { type PromiseRecord, Suspension } from "./use"
@@ -146,21 +146,13 @@ function prepareChildren(
   return (dom) => {
     const children: Array<Rendered> = []
 
-    try {
-      for (const plan of plans) {
-        children.push(plan(dom))
-      }
-    } catch (error) {
-      for (const child of children) {
-        unmount(child)
-      }
+    for (const plan of plans) {
+      children.push(plan(dom))
+    }
 
-      throw error
-    } finally {
-      for (const slots of available.values()) {
-        for (const rest of slots.values()) {
-          unmount(rest)
-        }
+    for (const slots of available.values()) {
+      for (const rest of slots.values()) {
+        preparation.commit.remove(rest)
       }
     }
 

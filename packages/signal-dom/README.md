@@ -389,7 +389,7 @@ const App = () => (
 
 `error` is the value that was thrown. `reset()` schedules another attempt to render the failed content.
 
-Changed child inputs and changes to signals read during a failed render or property binding also retry the content. Success replaces the fallback, pending work reaches `SuspenseBoundary`, and another failure updates the error. Updates used only by the fallback stay local to it. Fallback errors and render-phase suspensions reach enclosing boundaries. A fallback rendered while recovering from a DOM commit failure must return without suspending. Event handlers and unrelated asynchronous work remain the caller's responsibility.
+Changed child inputs and changes to signals read during a failed render or property binding also retry the content. Success replaces the fallback, pending work reaches `SuspenseBoundary`, and another failure updates the error. Updates used only by the fallback stay local to it. Fallback errors and suspensions reach enclosing boundaries, including when a DOM commit failure triggered the fallback. An enclosing `SuspenseBoundary` retains previously committed content while recovery is pending. Event handlers and unrelated asynchronous work remain the caller's responsibility.
 
 Do not swallow `use()` suspension in `try/catch`; recover with a promise's `.catch()` before passing it to `use()`, or use an error boundary.
 
@@ -402,8 +402,6 @@ The [tests](./tests) cover these contracts. DOM tests use Testing Library querie
 **Raw HTML rendering.** Introduce an explicit API for inserting caller-supplied HTML, with contents managed separately from ordinary JSX children. Define updates, removal, transitions to and from managed children, and lifecycle cleanup. Make the caller's responsibility for supplying trusted or sanitized HTML clear.
 
 **Lazy-loaded static JSX.** Allow `lazy` to load static JSX exports such as `export default <div>hello</div>`, alongside component functions, for both default and named exports. Preserve prop inference for functions; static JSX accepts no component props. Shared exports must produce independent DOM and lifecycle instances at each rendered location while retaining the wrapper's shared loader cache and boundary behavior.
-
-**Suspense during DOM commit recovery.** Route suspension from an error fallback to the enclosing `SuspenseBoundary` even when a DOM commit failure triggered the fallback. Preserve committed content and discard partial DOM and lifecycle changes from the failed attempt.
 
 **`useMemo` hook.** Cache a computed value across renders while its dependencies stay unchanged. Support conditional and keyed calls through the same identity and lifecycle rules as other hooks.
 

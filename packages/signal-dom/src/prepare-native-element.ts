@@ -1,11 +1,11 @@
-import { type DomScope, createElement, insert, placeChildren, remove } from "./dom"
-import { disposeProps, patchProps, patchRef } from "./dom-props"
+import { type DomScope, createElement } from "./dom"
+import { patchProps, patchRef } from "./dom-props"
 import { validateRef } from "./dom-refs"
 import type { Instance, RenderContext } from "./instance"
 import type { NativeElement, Props } from "./node"
 import type { Plan, Preparation } from "./preparation"
 import { prepareChildren } from "./prepare-children"
-import { type Rendered, unmount } from "./rendered"
+import type { Rendered } from "./rendered"
 import type { Scheduler } from "./scheduler"
 
 function prepareNativeElement(
@@ -27,43 +27,47 @@ function prepareNativeElement(
     preparation,
   )
 
+  const { commit } = preparation
+
   return (scope) => {
     if (!same) {
-      unmount(previous)
+      commit.remove(previous)
     }
 
     const dom = same ? previous.dom : createElement(scope, next)
     const before = same ? previous.node.props : {}
-    let children: Array<Rendered> = []
 
-    try {
-      children = childrenPlan(dom === null ? null : { parent: dom, before: null })
+    if (same && dom?.localName === "select") {
+      // Changing the options can change selection before the select props are patched.
+      // biome-ignore lint/nursery/noUnsafeTypeAssertion: A native select exposes its options collection.
+      const select = dom as HTMLSelectElement
+      const selected = Array.from(select.options).filter((option) => option.selected)
 
-      if (dom !== null) {
-        commitNativeElement(
-          scheduler,
-          dom,
-          before,
-          next.props,
-          children,
-          same ? null : scope,
-          context,
-        )
-      }
+      commit.record(() => {
+        select.selectedIndex = -1
 
-      return { kind: "native", node: next, children, dom }
-    } catch (error) {
-      for (const child of children) {
-        unmount(child)
-      }
-
-      if (dom !== null) {
-        disposeProps(dom)
-        remove(dom)
-      }
-
-      throw error
+        for (const option of selected) {
+          option.selected = true
+        }
+      })
     }
+
+    const children = childrenPlan(dom === null ? null : { parent: dom, before: null })
+
+    if (dom !== null) {
+      commitNativeElement(
+        scheduler,
+        dom,
+        before,
+        next.props,
+        children,
+        same ? null : scope,
+        context,
+        preparation,
+      )
+    }
+
+    return { kind: "native", node: next, children, dom }
   }
 }
 
@@ -75,9 +79,11 @@ function commitNativeElement(
   children: ReadonlyArray<Rendered>,
   scope: DomScope | null,
   context: RenderContext,
+  preparation: Preparation,
 ): void {
-  placeChildren(dom, children)
-  patchProps(scheduler, dom, previous, next, context.errorBoundary, context.providers)
+  const { commit } = preparation
+  commit.place({ parent: dom, before: null }, children)
+  patchProps(scheduler, dom, previous, next, context.errorBoundary, context.providers, preparation)
   validateRef(next.ref)
 
   if (scope !== null && dom.localName === "select" && "value" in next) {
@@ -95,7 +101,7 @@ function commitNativeElement(
   }
 
   if (scope !== null) {
-    insert(scope, dom)
+    commit.insert(scope, dom)
   }
 
   if (!Object.is(previous.ref, next.ref)) {

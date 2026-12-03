@@ -1,9 +1,8 @@
-import { insert, placeChildren, remove } from "./dom"
 import type { Instance, RenderContext } from "./instance"
 import type { Node } from "./node"
 import type { Plan, Preparation } from "./preparation"
 import { prepareChildren } from "./prepare-children"
-import { type Rendered, unmount } from "./rendered"
+import type { Rendered } from "./rendered"
 import type { Scheduler } from "./scheduler"
 
 function prepareFragment(
@@ -24,37 +23,27 @@ function prepareFragment(
     preparation,
   )
 
+  const { commit } = preparation
+
   return (scope) => {
     if (!same) {
-      unmount(previous)
+      commit.remove(previous)
     }
 
     const anchor = same ? previous.anchor : (scope?.parent.ownerDocument.createComment("") ?? null)
+    const dom = scope === null || anchor === null ? null : { parent: scope.parent, before: anchor }
 
     if (scope !== null && anchor !== null) {
-      insert(scope, anchor)
+      commit.insert(scope, anchor)
     }
 
-    const dom = scope === null || anchor === null ? null : { parent: scope.parent, before: anchor }
-    let children: Array<Rendered> = []
+    const children = childrenPlan(dom)
 
-    try {
-      children = childrenPlan(dom)
-
-      if (dom !== null) {
-        placeChildren(dom.parent, children, dom.before)
-      }
-
-      return { kind: "fragment", children, anchor }
-    } catch (error) {
-      for (const child of children) {
-        unmount(child)
-      }
-
-      remove(anchor)
-
-      throw error
+    if (dom !== null) {
+      commit.place(dom, children)
     }
+
+    return { kind: "fragment", children, anchor }
   }
 }
 

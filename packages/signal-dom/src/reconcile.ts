@@ -1,7 +1,7 @@
 import { ErrorBoundary, SuspenseBoundary } from "./boundaries"
 import { isContext } from "./context"
 import { EMPTY_PROVIDERS, ProviderState } from "./context-environment"
-import { type DomScope, insert, placeChildren } from "./dom"
+import type { DomScope } from "./dom"
 import { Instance, type RenderContext } from "./instance"
 import { type ComponentElement, type Node, h, isChildArray } from "./node"
 import { type Plan, Preparation } from "./preparation"
@@ -9,7 +9,7 @@ import { prepareBoundary } from "./prepare-boundary"
 import { prepareFragment } from "./prepare-fragment"
 import { prepareNativeElement } from "./prepare-native-element"
 import { isReadableSignal } from "./readable-signal"
-import { type Rendered, unmount } from "./rendered"
+import type { Rendered } from "./rendered"
 import type { Scheduler } from "./scheduler"
 import { SignalChild } from "./signal-child"
 import { Suspension } from "./use"
@@ -61,20 +61,27 @@ function prepareComponent(
         preparation,
       )
 
+  const { commit } = preparation
+
   return (dom) => {
     if (!same) {
-      unmount(previous)
+      preparation.commit.remove(previous)
     }
 
-    const scope = instance.attach(dom)
+    const scope = instance.attach(dom, commit)
 
+    const { output } = instance
+
+    commit.record(() => {
+      instance.output = output
+    })
     instance.output = outputPlan(scope)
 
     if (scope !== null) {
-      placeChildren(scope.parent, [instance.output], scope.before)
+      commit.place(scope, [instance.output])
     }
 
-    instance.commit(attempt)
+    commit.after(() => instance.commit(attempt))
 
     if (instance.provider !== undefined) {
       const { provider } = instance
@@ -95,7 +102,7 @@ function prepare(
 ): Plan {
   if (next == null || typeof next === "boolean") {
     return () => {
-      unmount(previous)
+      preparation.commit.remove(previous)
 
       return null
     }
@@ -106,7 +113,7 @@ function prepare(
       const same = previous?.kind === "text"
 
       if (!same) {
-        unmount(previous)
+        preparation.commit.remove(previous)
       }
 
       const value = String(next)
@@ -114,11 +121,16 @@ function prepare(
 
       if (dom !== null) {
         if (dom.data !== value) {
+          const { data } = dom
+
+          preparation.commit.record(() => {
+            dom.data = data
+          })
           dom.data = value
         }
 
         if (scope !== null) {
-          insert(scope, dom)
+          preparation.commit.insert(scope, dom)
         }
       }
 
@@ -165,16 +177,16 @@ function reconcile(
   dom: DomScope | null,
   context: RenderContext = ROOT_CONTEXT,
 ): Rendered {
-  const preparation = new Preparation()
+  const preparation = new Preparation(scheduler)
+  const rollback = preparation.commit.checkpoint()
+
+  let rendered: Rendered
 
   try {
-    const rendered = prepare(scheduler, parent, previous, next, context, preparation)(dom)
-
-    preparation.subscribeRetainedContexts(scheduler)
-
-    return rendered
+    rendered = prepare(scheduler, parent, previous, next, context, preparation)(dom)
   } catch (error) {
-    preparation.rollback(0)
+    rollback()
+    preparation.rollback()
 
     if (error instanceof Suspension) {
       throw new Error('A component suspended without a "SuspenseBoundary".', { cause: error })
@@ -182,6 +194,11 @@ function reconcile(
 
     throw error
   }
+
+  preparation.commit.finish()
+  preparation.subscribeRetainedContexts(scheduler)
+
+  return rendered
 }
 
 function renderInstance(instance: Instance): void {
