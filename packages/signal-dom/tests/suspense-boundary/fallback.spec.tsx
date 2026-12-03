@@ -71,6 +71,36 @@ describe("errors", () => {
 
     expect(screen.getByText("failed")).toBeInTheDocument()
   })
+
+  it("delegates an error from an updated fallback to the enclosing error boundary", () => {
+    const broken = Signal(false)
+    const pending = deferred<string>()
+
+    const Content = () => <p>{use(pending.promise)}</p>
+
+    const Fallback = () => {
+      if (use(broken)) {
+        throw new Error("Fallback failed.")
+      }
+
+      return <p>loading</p>
+    }
+
+    const { act } = render(
+      <ErrorBoundary fallback={<p>failed</p>}>
+        <SuspenseBoundary fallback={<Fallback />}>
+          <Content />
+        </SuspenseBoundary>
+      </ErrorBoundary>,
+    )
+
+    expect(screen.getByText("loading")).toBeInTheDocument()
+
+    act(() => broken.write(true))
+
+    expect(screen.getByText("failed")).toBeInTheDocument()
+    expect(screen.queryByText("loading")).not.toBeInTheDocument()
+  })
 })
 
 describe("enclosing-boundary", () => {
@@ -104,10 +134,123 @@ describe("enclosing-boundary", () => {
 
     expect(screen.getByText("ready")).toBeInTheDocument()
   })
+
+  it("reveals ready content while an abandoned inner fallback is still pending", async () => {
+    const content = deferred<string>()
+    const fallback = deferred<string>()
+
+    const Content = () => <p>{use(content.promise)}</p>
+
+    const InnerFallback = () => <p>{use(fallback.promise)}</p>
+
+    const { act } = render(
+      <SuspenseBoundary fallback={<p>outer loading</p>}>
+        <SuspenseBoundary fallback={<InnerFallback />}>
+          <Content />
+        </SuspenseBoundary>
+      </SuspenseBoundary>,
+    )
+
+    expect(screen.getByText("outer loading")).toBeInTheDocument()
+
+    await act(async () => {
+      content.resolve("ready")
+      await content.promise
+    })
+
+    expect(screen.getByText("ready")).toBeInTheDocument()
+    expect(screen.queryByText("outer loading")).not.toBeInTheDocument()
+  })
+
+  it("ignores content settlement after an error replaces it with a pending fallback", async () => {
+    const log: Array<string> = []
+
+    const content = deferred<string>()
+    const fallback = deferred<string>()
+
+    const Content = () => <p>{use(content.promise)}</p>
+
+    const BrokenSibling = () => {
+      throw new Error("Sibling failed.")
+    }
+
+    const ErrorFallback = () => {
+      log.push("error fallback")
+
+      return <p>{use(fallback.promise)}</p>
+    }
+
+    const { act } = render(
+      <SuspenseBoundary fallback={<p>outer loading</p>}>
+        <ErrorBoundary fallback={<ErrorFallback />}>
+          <SuspenseBoundary fallback={<p>inner loading</p>}>
+            <Content />
+          </SuspenseBoundary>
+          <BrokenSibling />
+        </ErrorBoundary>
+      </SuspenseBoundary>,
+    )
+
+    expect(screen.getByText("outer loading")).toBeInTheDocument()
+    expect(log).toStrictEqual(["error fallback"])
+
+    await act(async () => {
+      content.resolve("ready")
+      await content.promise
+    })
+
+    expect(screen.getByText("outer loading")).toBeInTheDocument()
+    expect(log).toStrictEqual(["error fallback"])
+  })
+
+  it("routes a fallback update that suspends without retrying its content", async () => {
+    const log: Array<string> = []
+
+    const delay = Signal(false)
+    const content = deferred<string>()
+    const fallback = deferred<string>()
+
+    const Content = () => {
+      log.push("content")
+      return <p>{use(content.promise)}</p>
+    }
+
+    const InnerFallback = () => {
+      if (use(delay)) {
+        use(fallback.promise)
+      }
+
+      return <p>inner loading</p>
+    }
+
+    const { act } = render(
+      <SuspenseBoundary fallback={<p>outer loading</p>}>
+        <SuspenseBoundary fallback={<InnerFallback />}>
+          <Content />
+        </SuspenseBoundary>
+      </SuspenseBoundary>,
+    )
+
+    expect(screen.getByText("inner loading")).toBeInTheDocument()
+    expect(log).toStrictEqual(["content"])
+
+    act(() => delay.write(true))
+
+    expect(screen.getByText("outer loading")).toBeInTheDocument()
+    expect(log).toStrictEqual(["content"])
+
+    await act(async () => {
+      fallback.resolve("ready")
+      await fallback.promise
+    })
+
+    expect(screen.getByText("inner loading")).toBeInTheDocument()
+    expect(log).toStrictEqual(["content"])
+  })
 })
 
 describe("update", () => {
-  it("allows a fallback dependency change to retry unchanged pending content", () => {
+  it("reveals content on promise settlement after a fallback signal update", async () => {
     const log: Array<string> = []
 
     const label = Signal("loading")
@@ -132,28 +275,7 @@ describe("update", () => {
     act(() => label.write("still loading"))
 
     expect(screen.getByText("still loading")).toBeInTheDocument()
-    expect(log).toStrictEqual(["content", "content"])
-  })
-
-  it("reveals content after reactive fallback text updates", async () => {
-    const label = Signal("first loading")
-    const pending = deferred<string>()
-
-    const Content = () => <p>{use(pending.promise)}</p>
-
-    const Fallback = () => <p>{use(label)}</p>
-
-    const { act } = render(
-      <SuspenseBoundary fallback={<Fallback />}>
-        <Content />
-      </SuspenseBoundary>,
-    )
-
-    expect(screen.getByText("first loading")).toBeInTheDocument()
-
-    act(() => label.write("second loading"))
-
-    expect(screen.getByText("second loading")).toBeInTheDocument()
+    expect(log).toStrictEqual(["content"])
 
     await act(async () => {
       pending.resolve("ready")
@@ -161,7 +283,35 @@ describe("update", () => {
     })
 
     expect(screen.getByText("ready")).toBeInTheDocument()
-    expect(screen.queryByText("second loading")).not.toBeInTheDocument()
+    expect(log).toStrictEqual(["content", "content"])
+  })
+
+  it("updates a fallback prop without retrying unchanged pending content", () => {
+    const log: Array<string> = []
+
+    const label = Signal("loading")
+    const pending = deferred<string>()
+
+    const Content = () => {
+      log.push("content")
+      return <p>{use(pending.promise)}</p>
+    }
+
+    const App = () => (
+      <SuspenseBoundary fallback={<p>{use(label)}</p>}>
+        <Content />
+      </SuspenseBoundary>
+    )
+
+    const { act } = render(<App />)
+
+    expect(screen.getByText("loading")).toBeInTheDocument()
+    expect(log).toStrictEqual(["content"])
+
+    act(() => label.write("still loading"))
+
+    expect(screen.getByText("still loading")).toBeInTheDocument()
+    expect(log).toStrictEqual(["content"])
   })
 })
 

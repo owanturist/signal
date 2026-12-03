@@ -17,7 +17,7 @@ function sameProps(previous: Props, next: Props): boolean {
 
 /**
  * Compares supplied child inputs without treating freshly created JSX nodes as
- * changed props. Used only while an error fallback is showing.
+ * changed props. Used when a boundary can reuse its pending or failed attempt.
  */
 function sameChild(previous: unknown, next: unknown): boolean {
   if (Object.is(previous, next)) {

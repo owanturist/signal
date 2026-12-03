@@ -6,7 +6,7 @@ import {
 import { type DomScope, placeChildren } from "./dom"
 import type { Attempt, Instance, RenderContext } from "./instance"
 import { type ComponentElement, type Node, h } from "./node"
-import type { Plan, Preparation } from "./preparation"
+import type { Plan, Preparation, RetryDependencies } from "./preparation"
 import { prepare } from "./reconcile"
 import { type Rendered, unmount } from "./rendered"
 import { sameChild } from "./same-child"
@@ -61,19 +61,26 @@ function prepareBoundary(
     ...context,
     boundary: context.boundary ?? instance,
     errorBoundary: suspense ? context.errorBoundary : instance,
+    suspenseBoundary: suspense ? instance : context.suspenseBoundary,
   }
   const { checkpoint } = preparation
-  const subscriptions = new Set<VoidFunction>()
   const { retryVersion } = state
+  const canSkipContent = suspense ? state.showingFallback : state.error !== undefined
   const retry =
-    state.error === undefined ||
+    !canSkipContent ||
     retryVersion !== state.renderedVersion ||
+    (suspense && preparation.hasChangedProviders(state.providers)) ||
     !sameChild(instance.node.props.children, next.props.children)
+  const dependencies: RetryDependencies = {
+    subscriptions: new Set(),
+    settlements: new Set(),
+    providers: retry ? new Map() : state.providers,
+  }
   let failure = retry ? undefined : state.error
   let contentPlan: Plan | undefined
   let pending: Suspension | undefined
 
-  if (failure === undefined) {
+  if (retry) {
     try {
       contentPlan = prepare(
         scheduler,
@@ -90,14 +97,14 @@ function prepareBoundary(
         }
 
         pending = error
-        preparation.rollback(checkpoint, subscriptions)
+        preparation.rollback(checkpoint, dependencies)
       } else {
         if (suspense) {
           throw error
         }
 
         failure = { value: error }
-        preparation.rollback(checkpoint, subscriptions, true)
+        preparation.rollback(checkpoint, dependencies, true)
       }
     }
   }
@@ -106,15 +113,15 @@ function prepareBoundary(
     for (const record of pending.promises) {
       if (record.state.status === "pending") {
         const { listeners } = record.state
-        const onSettled = () => instance.requestRender()
+        const onSettled = () => instance.retrySuspendedContent()
 
         listeners.add(onSettled)
-        subscriptions.add(() => listeners.delete(onSettled))
+        dependencies.settlements.add(() => listeners.delete(onSettled))
       }
     }
   }
 
-  preparation.retain(subscriptions)
+  preparation.retain(dependencies)
 
   const showingFallback = contentPlan === undefined
   const fallbackPlan = showingFallback
@@ -136,11 +143,16 @@ function prepareBoundary(
     if (retry) {
       instance.clearSubscriptions()
 
-      for (const disconnect of subscriptions) {
+      for (const disconnect of dependencies.subscriptions) {
         state.subscriptions.add(disconnect)
       }
 
+      for (const disconnect of dependencies.settlements) {
+        state.settlements.add(disconnect)
+      }
+
       state.renderedVersion = retryVersion
+      state.providers = dependencies.providers
     }
 
     state.error = failure
@@ -179,7 +191,7 @@ function prepareBoundary(
         }
 
         rollbackCommit()
-        preparation.rollback(checkpoint, state.subscriptions, true)
+        preparation.rollback(checkpoint, state, true)
         unmount(state.content)
         state.content = null
         state.error = { value: error }

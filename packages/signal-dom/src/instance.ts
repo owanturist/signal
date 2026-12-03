@@ -1,3 +1,4 @@
+// biome-ignore lint/style/noExcessiveLinesPerFile: Keep instance lifecycle and retry state together.
 import { MonitorFactory } from "@owanturist/signal/monitor-factory"
 
 import {
@@ -15,6 +16,7 @@ import { duringRender } from "./execution"
 import { runWithMonitor } from "./monitor"
 import type { ComponentElement, Node } from "./node"
 import { runAsOwner } from "./owner"
+import type { RetryDependencies } from "./preparation"
 import { renderInstance } from "./reconcile"
 import { type Rendered, unmount } from "./rendered"
 import type { Scheduler } from "./scheduler"
@@ -29,7 +31,18 @@ type Slot =
 interface RenderContext {
   readonly boundary: Instance | null
   readonly errorBoundary: Instance | null
+  readonly suspenseBoundary: Instance | null
   readonly providers: ProviderEnvironment
+}
+
+function invalidateSuspenseContent(context: RenderContext): void {
+  for (
+    let boundary = context.suspenseBoundary;
+    boundary !== null;
+    boundary = boundary.context.suspenseBoundary
+  ) {
+    boundary.boundary.retryVersion += 1
+  }
 }
 
 interface Attempt {
@@ -43,7 +56,7 @@ interface Attempt {
   committed: boolean
 }
 
-interface BoundaryState {
+interface BoundaryState extends RetryDependencies {
   content: Rendered
   fallback: Rendered
   showingFallback: boolean
@@ -51,7 +64,7 @@ interface BoundaryState {
   readonly reset: () => void
   retryVersion: number
   renderedVersion: number
-  readonly subscriptions: Set<VoidFunction>
+  providers: RetryDependencies["providers"]
 }
 
 /**
@@ -82,6 +95,7 @@ class Instance {
 
   public requestRender = (): void => {
     if (this.isMounted) {
+      invalidateSuspenseContent(this.context)
       this.scheduler.scheduleRender(this.context.boundary ?? this)
     }
   }
@@ -97,6 +111,25 @@ class Instance {
     }
   }
 
+  public retrySuspendedContent(): void {
+    if (this.isMounted) {
+      this.requestRetry()
+      return
+    }
+
+    // An enclosing suspense boundary may still be waiting on this abandoned attempt.
+    for (
+      let boundary = this.context.suspenseBoundary;
+      boundary !== null;
+      boundary = boundary.context.suspenseBoundary
+    ) {
+      if (boundary.isMounted && boundary.boundary.showingFallback) {
+        boundary.requestRetry()
+        return
+      }
+    }
+  }
+
   public begin(node: ComponentElement, context: RenderContext): Attempt {
     const factory = new MonitorFactory()
     const target = context.boundary ?? this
@@ -108,6 +141,7 @@ class Instance {
         if (attempt.committed) {
           this.requestRender()
         } else {
+          invalidateSuspenseContent(context)
           const boundary = context.errorBoundary
 
           if (boundary?.isMounted) {
@@ -179,6 +213,8 @@ class Instance {
       retryVersion: 0,
       renderedVersion: 0,
       subscriptions: new Set(),
+      settlements: new Set(),
+      providers: new Map(),
     }
 
     return this.boundaryState
@@ -277,16 +313,32 @@ class Instance {
       }
 
       this.boundaryState.subscriptions.clear()
+
+      for (const disconnect of this.boundaryState.settlements) {
+        disconnect()
+      }
+
+      this.boundaryState.settlements.clear()
     }
   }
 
-  public transferSubscriptionsTo(retained: Set<VoidFunction>): void {
+  public transferSubscriptionsTo(retained: RetryDependencies, discard: boolean): void {
     if (this.boundaryState !== undefined) {
       for (const disconnect of this.boundaryState.subscriptions) {
-        retained.add(disconnect)
+        retained.subscriptions.add(disconnect)
       }
 
       this.boundaryState.subscriptions.clear()
+
+      for (const disconnect of this.boundaryState.settlements) {
+        if (discard) {
+          disconnect()
+        } else {
+          retained.settlements.add(disconnect)
+        }
+      }
+
+      this.boundaryState.settlements.clear()
     }
   }
 

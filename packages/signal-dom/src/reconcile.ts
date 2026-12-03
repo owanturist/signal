@@ -17,6 +17,7 @@ import { Suspension } from "./use"
 const ROOT_CONTEXT: RenderContext = {
   boundary: null,
   errorBoundary: null,
+  suspenseBoundary: null,
   providers: EMPTY_PROVIDERS,
 }
 
@@ -167,7 +168,11 @@ function reconcile(
   const preparation = new Preparation()
 
   try {
-    return prepare(scheduler, parent, previous, next, context, preparation)(dom)
+    const rendered = prepare(scheduler, parent, previous, next, context, preparation)(dom)
+
+    preparation.subscribeRetainedContexts(scheduler)
+
+    return rendered
   } catch (error) {
     preparation.rollback(0)
 

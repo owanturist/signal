@@ -366,7 +366,7 @@ const App = () => (
 )
 ```
 
-`SuspenseBoundary` (also exported as `Suspense`) displays its fallback until its content is ready. Siblings reveal together; nested boundaries reveal independently. Retries render from the beginning. An initial suspended attempt retains no hook values and runs no effects. Previously committed content is detached while the fallback is visible, retaining its DOM nodes, refs, and running effects with their committed callbacks. Conditional hook cleanup happens only when a successful retry commits, or on unmount. Signal changes and promise settlement retry the enclosing boundary tree.
+`SuspenseBoundary` (also exported as `Suspense`) displays its fallback until its content is ready. Siblings reveal together; nested boundaries reveal independently. Retries render from the beginning. An initial suspended attempt retains no hook values and runs no effects. Previously committed content is detached while the fallback is visible, retaining its DOM nodes, refs, and running effects with their committed callbacks. Conditional hook cleanup happens only when a successful retry commits, or on unmount. Changed content inputs, tracked dependencies, and promise settlement retry suspended content. Fallback-only updates leave suspended content waiting for its existing dependencies.
 
 `ErrorBoundary` handles descendant render, DOM commit, and effect errors, including ref assignments and signal-bound property updates. Its `fallback` accepts a node or a render callback that receives `{ error, reset }`. The callback runs as a component and can use hooks and reactive reads.
 
@@ -402,8 +402,6 @@ The [tests](./tests) cover these contracts. DOM tests use Testing Library querie
 **Raw HTML rendering.** Introduce an explicit API for inserting caller-supplied HTML, with contents managed separately from ordinary JSX children. Define updates, removal, transitions to and from managed children, and lifecycle cleanup. Make the caller's responsibility for supplying trusted or sanitized HTML clear.
 
 **Lazy-loaded static JSX.** Allow `lazy` to load static JSX exports such as `export default <div>hello</div>`, alongside component functions, for both default and named exports. Preserve prop inference for functions; static JSX accepts no component props. Shared exports must produce independent DOM and lifecycle instances at each rendered location while retaining the wrapper's shared loader cache and boundary behavior.
-
-**Suspense fallback update isolation.** Update a fallback's own dependencies without retrying unchanged suspended content. Preserve retries when content props or reactive dependencies change, or its pending promises settle, and continue routing fallback errors and suspensions to enclosing boundaries. Update the contracts and tests to verify this isolation instead of requiring extra content renders.
 
 **Suspense during DOM commit recovery.** Route suspension from an error fallback to the enclosing `SuspenseBoundary` even when a DOM commit failure triggered the fallback. Preserve committed content and discard partial DOM and lifecycle changes from the failed attempt.
 
