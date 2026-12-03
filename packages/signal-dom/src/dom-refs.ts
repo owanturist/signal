@@ -44,7 +44,7 @@ function writeRef(ref: unknown, element: Element | null, providers: ProviderEnvi
   }
 
   runWithProviders(providers, () =>
-    runAsOwner(null, () =>
+    runAsOwner(typeof ref === "function" ? "dom-ref-callback" : null, () =>
       runWithMonitor(typeof ref === "function" ? untrackedMonitor : null, () => {
         if (typeof ref === "function") {
           ref(element)

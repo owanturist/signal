@@ -6,6 +6,7 @@ import {
   mount,
   use,
   useEffect,
+  useMemo,
   useRef,
 } from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
@@ -429,5 +430,51 @@ describe("lazy-loader", () => {
     expect(() => render(<Content />)).toThrow(
       new Error('Call "use" in the component body instead of a "lazy" loader.'),
     )
+  })
+})
+
+describe("use-memo-factory", () => {
+  it("suspends the component and retries the factory after fulfillment", async () => {
+    const log: Array<string> = []
+
+    const { promise, resolve } = deferred<string>()
+    const tick = Signal(0)
+
+    const App = () => {
+      const value = useMemo(() => {
+        log.push("factory")
+        return use(promise)
+      }, [])
+
+      return (
+        <p>
+          {value}:{use(tick)}
+        </p>
+      )
+    }
+
+    const { act } = render(
+      <SuspenseBoundary fallback="loading">
+        <App />
+      </SuspenseBoundary>,
+    )
+
+    expect(screen.getByText("loading")).toBeInTheDocument()
+    expect(screen.queryByRole("paragraph")).not.toBeInTheDocument()
+    expect(log).toStrictEqual(["factory"])
+
+    await act(async () => {
+      resolve("ready")
+      await promise
+    })
+
+    expect(screen.getByRole("paragraph")).toHaveTextContent("ready:0")
+    expect(screen.queryByText("loading")).not.toBeInTheDocument()
+    expect(log).toStrictEqual(["factory", "factory"])
+
+    act(() => tick.write(1))
+
+    expect(screen.getByRole("paragraph")).toHaveTextContent("ready:1")
+    expect(log).toStrictEqual(["factory", "factory"])
   })
 })

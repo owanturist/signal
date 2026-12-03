@@ -12,7 +12,7 @@ class ProviderState {
 }
 
 type ProviderEnvironment = ReadonlyMap<Context<never>, ProviderState>
-type ContextReads = Map<ProviderState, Monitor>
+type ContextReads = Map<Monitor, Map<ProviderState, unknown>>
 type ContextValues = ReadonlyMap<ProviderState, unknown>
 
 const EMPTY_PROVIDERS: ProviderEnvironment = new Map()
@@ -38,6 +38,12 @@ function runWithProviders<TResult>(
   }
 }
 
+function providerValue(provider: ProviderState): unknown {
+  return current.values?.has(provider)
+    ? current.values.get(provider)
+    : provider.signal.read(untrackedMonitor).value
+}
+
 function readContext(context: Context<never>, monitor: Monitor, source: object): unknown {
   const provider = current.providers.get(context)
 
@@ -45,28 +51,39 @@ function readContext(context: Context<never>, monitor: Monitor, source: object):
     return readContextFallback(context, source)
   }
 
-  let activeMonitor = monitor
+  if (current.values === undefined) {
+    return provider.signal.read(monitor).value
+  }
+
+  const value = providerValue(provider)
 
   if (current.reads !== undefined && monitor !== untrackedMonitor) {
-    // Subscribe successful render attempts after provider publication. Failed
-    // attempts attach during rollback when their retry dependencies are retained.
-    current.reads.set(provider, monitor)
-
-    activeMonitor = untrackedMonitor
+    // Attach render subscriptions after the staged provider values publish.
+    let providers = current.reads.get(monitor)
+    if (providers === undefined) {
+      providers = new Map()
+      current.reads.set(monitor, providers)
+    }
+    providers.set(provider, value)
   }
 
-  if (current.values?.has(provider)) {
-    return current.values.get(provider)
-  }
-
-  return provider.signal.read(activeMonitor).value
+  return value
 }
 
 function subscribeContexts(reads: ContextReads): void {
-  for (const [provider, monitor] of reads) {
-    provider.signal.read(monitor)
+  for (const [monitor, providers] of reads) {
+    for (const provider of providers.keys()) {
+      provider.signal.read(monitor)
+    }
   }
 }
 
 export type { ContextReads, ContextValues, ProviderEnvironment }
-export { EMPTY_PROVIDERS, ProviderState, readContext, runWithProviders, subscribeContexts }
+export {
+  EMPTY_PROVIDERS,
+  ProviderState,
+  providerValue,
+  readContext,
+  runWithProviders,
+  subscribeContexts,
+}

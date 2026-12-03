@@ -97,6 +97,22 @@ describe("development", () => {
     expect(result?.code).toContain('_scopeHook("src/app.ts:4:1", usePair)()')
     expect(result?.code).toContain('_scopeMethod("src/app.ts:4:12", hooks, "useCounter")()')
   })
+
+  it("scopes custom hooks named useMemo independently of the built-in", () => {
+    const source = [
+      'import { useMemo as builtin } from "@owanturist/signal-dom"',
+      'import { useMemo as custom } from "./hooks"',
+      'import * as hooks from "./hooks"',
+      "const useMemo = () => 1",
+      "useMemo(); custom(); hooks.useMemo(); builtin(() => 2, [])",
+    ].join("\n")
+    const result = transformHooks(source, options)
+
+    expect(result?.code).toContain('_scopeHook("src/app.ts:5:1", useMemo)()')
+    expect(result?.code).toContain('_scopeHook("src/app.ts:5:12", custom)()')
+    expect(result?.code).toContain('_scopeMethod("src/app.ts:5:22", hooks, "useMemo")()')
+    expect(result?.code).toContain('_useMemo("src/app.ts:5:39", () => 2, [])')
+  })
 })
 
 describe("source-preservation", () => {

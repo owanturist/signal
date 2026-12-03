@@ -7,6 +7,7 @@ import {
   lazy,
   use,
   useEffect,
+  useMemo,
   useRef,
 } from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
@@ -395,5 +396,25 @@ describe("error-fallback-callback", () => {
     act(() => order.write(["second", "first"]))
 
     expect(output).toHaveTextContent("second:1first:0")
+  })
+})
+
+describe("use-memo-factory", () => {
+  it("restores the identity of the following hook", () => {
+    const log: Array<string> = []
+
+    const tick = Signal(0)
+    const App = () => {
+      const value = use(tick)
+      useMemo(() => keyed(value, () => value), [value])
+      useRef(() => log.push("initialize"))
+      return null
+    }
+
+    const { act } = render(<App />)
+
+    expect(log).toStrictEqual(["initialize"])
+    act(() => tick.write(1))
+    expect(log).toStrictEqual(["initialize"])
   })
 })

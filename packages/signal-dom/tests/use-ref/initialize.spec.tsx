@@ -7,6 +7,7 @@ import {
   mount,
   use,
   useEffect,
+  useMemo,
   useRef,
 } from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
@@ -72,7 +73,7 @@ describe("effect-callback", () => {
             log.push("initializer")
             return 1
           }),
-        ).toThrow(new Error('Call "useRef" only while a component renders.'))
+        ).toThrow(new Error('Cannot call "useRef" inside a "useEffect" listener.'))
       }, [])
 
       return null
@@ -97,7 +98,7 @@ describe("effect-cleanup", () => {
               log.push("initializer")
               return 1
             }),
-          ).toThrow(new Error('Call "useRef" only while a component renders.'))
+          ).toThrow(new Error('Cannot call "useRef" inside a "useEffect" cleanup.'))
         },
         [],
       )
@@ -128,7 +129,7 @@ describe("dom-ref-callback", () => {
               log.push("initializer")
               return 1
             }),
-          ).toThrow(new Error('Call "useRef" only while a component renders.'))
+          ).toThrow(new Error('Cannot call "useRef" inside a DOM "ref" callback.'))
         }}
       />
     )
@@ -159,7 +160,7 @@ describe("event-handler", () => {
               log.push("initializer")
               return 1
             }),
-          ).toThrow(new Error('Call "useRef" only while a component renders.'))
+          ).toThrow(new Error('Cannot call "useRef" inside a JSX event handler.'))
         }}
       >
         Read
@@ -839,5 +840,21 @@ describe("error-fallback-callback", () => {
 
     expect(screen.getByText("first:second")).toBeInTheDocument()
     expect(log).toStrictEqual(["init"])
+  })
+})
+
+describe("use-memo-factory", () => {
+  it("rejects nested registration", () => {
+    const initializer = vi.fn(() => undefined)
+
+    const App = () => {
+      useMemo(() => useRef(initializer), [])
+      return null
+    }
+
+    expect(() => render(<App />)).toThrow(
+      new Error('Cannot call "useRef" inside a "useMemo" factory.'),
+    )
+    expect(initializer).not.toHaveBeenCalled()
   })
 })

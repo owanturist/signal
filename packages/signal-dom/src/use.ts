@@ -147,19 +147,19 @@ function isPromiseLike<TValue>(source: object): source is PromiseLike<TValue> {
  * Required contexts throw without a matching provider. Optional contexts use
  * their fallback. Provider value reads follow the same monitor rules as signals.
  *
- * Signals and reader callbacks track a component render or an effect listener,
- * and read untracked during a ref initializer, DOM ref callback, effect cleanup, or JSX event handler.
+ * Signals and reader callbacks track a component render, memo factory, or effect listener,
+ * and read untracked during a ref initializer, DOM ref callback,
+ * effect cleanup, or JSX event handler.
  * The runtime supplies the appropriate monitor to `use`; a reader callback also
  * receives it for custom types or multiple reads. Nested readers share that monitor.
- * Functions created by an initializer use the monitor active when called
- * rather than capturing the initializer's monitor.
+ * Functions created by an initializer or factory use the monitor active when called.
  * Signal read methods receive an explicit monitor without an ambient `use` monitor
  * or hook owner. Custom data abstractions must read through the supplied monitor.
  * Timers, promise continuations, and manually registered event handlers do not
  * receive a monitor from signal-dom. Monitor injection lasts only for synchronous execution.
  * Use `untracked` for signal reads when no runtime-provided monitor is available.
  *
- * Promises can only be read during render, including ref initialization.
+ * Read promises during render, including inside `useMemo` factories and `useRef` initializers.
  * Pending promises suspend the nearest SuspenseBoundary; rejected promises
  * throw their reason to the nearest ErrorBoundary.
  *

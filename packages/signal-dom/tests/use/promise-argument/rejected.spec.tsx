@@ -1,4 +1,14 @@
-import { ErrorBoundary, keyed, lazy, mount, use, useEffect, useRef } from "@owanturist/signal-dom"
+import {
+  ErrorBoundary,
+  SuspenseBoundary,
+  keyed,
+  lazy,
+  mount,
+  use,
+  useEffect,
+  useMemo,
+  useRef,
+} from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 import userEvent from "@testing-library/user-event"
 
@@ -368,11 +378,10 @@ describe("keyed-callback", () => {
 
 describe("readable-read", () => {
   it("rejects promise access from an ownerless property binding", () => {
-    const failure = new Error("failed")
     const promise = Promise.resolve("unused")
     Object.assign(promise, {
       status: "rejected",
-      reason: failure,
+      reason: new Error("failed"),
     })
     const title = { read: () => use(promise) }
 
@@ -386,11 +395,10 @@ describe("readable-read", () => {
   })
 
   it("rejects nested promise access instead of throwing the rejection reason", () => {
-    const failure = new Error("failed")
     const promise = Promise.resolve("unused")
     Object.assign(promise, {
       status: "rejected",
-      reason: failure,
+      reason: new Error("failed"),
     })
 
     const Content = () => <p>{use({ read: () => use(promise) })}</p>
@@ -405,11 +413,10 @@ describe("readable-read", () => {
 
 describe("lazy-loader", () => {
   it("rejects promise access without lending the loader a render owner", () => {
-    const failure = new Error("failed")
     const promise = Promise.resolve("unused")
     Object.assign(promise, {
       status: "rejected",
-      reason: failure,
+      reason: new Error("failed"),
     })
     const Content = lazy(() => {
       use(promise)
@@ -419,5 +426,64 @@ describe("lazy-loader", () => {
     expect(() => render(<Content />)).toThrow(
       new Error('Call "use" in the component body instead of a "lazy" loader.'),
     )
+  })
+})
+
+describe("use-memo-factory", () => {
+  it("passes the exact rejection reason to the error boundary", () => {
+    const log: Array<unknown> = []
+
+    const reason = Symbol("failed")
+    const promise = new Promise<string>(() => undefined)
+    Object.assign(promise, { status: "rejected", reason })
+
+    const App = () => <p>{useMemo(() => use(promise), [])}</p>
+
+    render(
+      <ErrorBoundary
+        fallback={({ error }) => {
+          log.push(error)
+          return "fallback"
+        }}
+      >
+        <App />
+      </ErrorBoundary>,
+    )
+
+    expect(screen.getByText("fallback")).toBeInTheDocument()
+    expect(log).toStrictEqual([reason])
+  })
+
+  it("passes the exact rejection reason to the error boundary after suspension", async () => {
+    const log: Array<unknown> = []
+
+    const reason = Symbol("failed")
+    const { promise, reject } = deferred<string>()
+
+    const App = () => <p>{useMemo(() => use(promise), [])}</p>
+
+    const { act } = render(
+      <ErrorBoundary
+        fallback={({ error }) => {
+          log.push(error)
+          return "fallback"
+        }}
+      >
+        <SuspenseBoundary fallback="loading">
+          <App />
+        </SuspenseBoundary>
+      </ErrorBoundary>,
+    )
+
+    expect(screen.getByText("loading")).toBeInTheDocument()
+    expect(log).toStrictEqual([])
+
+    await act(async () => {
+      reject(reason)
+      await promise.catch(() => undefined)
+    })
+
+    expect(screen.getByText("fallback")).toBeInTheDocument()
+    expect(log).toStrictEqual([reason])
   })
 })

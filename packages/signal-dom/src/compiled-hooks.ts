@@ -19,12 +19,44 @@ function useRef<TValue>(id: string, initial: TValue | (() => TValue)): TValue {
   }
 
   const value = isInitializer(initial)
-    ? runAsOwner({ ...owner, initializing: true }, () => runWithMonitor(untrackedMonitor, initial))
+    ? runAsOwner({ ...owner, hookCallback: "useRef" }, () =>
+        runWithMonitor(untrackedMonitor, initial),
+      )
     : initial
 
   owner.instance.store(identity, { kind: "ref", value })
 
   return value
+}
+
+function useMemo<TValue>(
+  id: string,
+  factory: () => TValue,
+  dependencies: ReadonlyArray<unknown>,
+): TValue {
+  const owner = getHookOwner("useMemo")
+
+  if (!Array.isArray(dependencies)) {
+    throw new Error('The "useMemo" hook requires a dependency array.')
+  }
+
+  const identity = identify(owner, "memo", id)
+  const slot = owner.instance.claim(identity)
+
+  if (
+    slot?.kind === "memo" &&
+    dependencies.length === slot.dependencies.length &&
+    slot.dependencies.every((previous, index) => Object.is(previous, dependencies[index])) &&
+    owner.instance.memoIsCurrent(slot)
+  ) {
+    // biome-ignore lint/nursery/noUnsafeTypeAssertion: This identity stores its factory's TValue.
+    return slot.value as TValue
+  }
+
+  const snapshot = Array.from({ length: dependencies.length }, (_, index) => dependencies[index])
+  return owner.instance.computeMemo(identity, snapshot, (monitor) =>
+    runAsOwner({ ...owner, hookCallback: "useMemo" }, () => runWithMonitor(monitor, factory)),
+  )
 }
 
 function useEffect(
@@ -52,4 +84,4 @@ function useEffect(
   }
 }
 
-export { useEffect, useRef }
+export { useEffect, useMemo, useRef }

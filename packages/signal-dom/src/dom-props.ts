@@ -191,7 +191,7 @@ function patchEvent(element: Element, name: string, value: unknown, commit?: Com
   const handler: Handler = {
     callback: value,
     listener: (event) =>
-      runAsOwner(null, () =>
+      runAsOwner("event-handler", () =>
         runWithProviders(providers.get(element) ?? EMPTY_PROVIDERS, () =>
           runWithMonitor(untrackedMonitor, () => Reflect.apply(handler.callback, element, [event])),
         ),

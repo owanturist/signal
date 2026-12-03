@@ -1,4 +1,5 @@
 // biome-ignore lint/style/noExcessiveLinesPerFile: Keep instance lifecycle and retry state together.
+import type { Monitor } from "@owanturist/signal"
 import { MonitorFactory } from "@owanturist/signal/monitor-factory"
 
 import type { Commit } from "./commit"
@@ -7,6 +8,7 @@ import {
   type ContextValues,
   type ProviderEnvironment,
   type ProviderState,
+  providerValue,
   runWithProviders,
   subscribeContexts,
 } from "./context-environment"
@@ -22,12 +24,18 @@ import { renderInstance } from "./reconcile"
 import { type Rendered, unmount } from "./rendered"
 import type { Scheduler } from "./scheduler"
 
-type Slot =
-  | EffectSlot
-  | {
-      readonly kind: "ref"
-      readonly value: unknown
-    }
+interface MemoSlot {
+  readonly kind: "memo"
+  readonly value: unknown
+  readonly dependencies: ReadonlyArray<unknown>
+  readonly contexts: ReadonlyMap<ProviderState, unknown> | undefined
+  readonly disconnect: VoidFunction
+  readonly invalidated: () => boolean
+  readonly activate: VoidFunction
+  readonly retain: (invalidate: VoidFunction) => VoidFunction
+}
+
+type Slot = EffectSlot | MemoSlot | { readonly kind: "ref"; readonly value: unknown }
 
 interface RenderContext {
   readonly boundary: Instance | null
@@ -54,6 +62,13 @@ interface Attempt {
   readonly slots: Map<string, Slot>
   readonly updates: Array<VoidFunction>
   readonly contextReads: ContextReads
+  readonly cachedContexts: Map<ProviderState, unknown>
+  readonly cachedMemos: Set<VoidFunction>
+  readonly pendingMemos: Map<
+    string,
+    { readonly disconnect: VoidFunction; readonly monitor: Monitor }
+  >
+  readonly invalidate: VoidFunction
   committed: boolean
 }
 
@@ -101,6 +116,21 @@ class Instance {
     }
   }
 
+  private readonly requestMemoRender = (): void => {
+    // A hidden tree's latest attempt owns retry subscriptions, including reused memos.
+    for (
+      let boundary = this.context.suspenseBoundary;
+      boundary !== null;
+      boundary = boundary.context.suspenseBoundary
+    ) {
+      if (boundary.boundary.showingFallback) {
+        return
+      }
+    }
+
+    this.requestRender()
+  }
+
   public render = (): void => {
     renderInstance(this)
   }
@@ -134,27 +164,44 @@ class Instance {
   public begin(node: ComponentElement, context: RenderContext): Attempt {
     const factory = new MonitorFactory()
     const target = context.boundary ?? this
+    const cachedMemos = new Set<VoidFunction>()
+    const invalidate = () => {
+      if (attempt.committed) {
+        this.requestRender()
+      } else {
+        invalidateSuspenseContent(context)
+        const boundary = context.errorBoundary
+
+        if (boundary?.isMounted) {
+          boundary.requestRetry()
+        } else {
+          target.requestRetry()
+        }
+      }
+    }
+    const disconnectRender = factory.connect(invalidate)
     const attempt: Attempt = {
       node,
       context,
       factory,
-      disconnect: factory.connect(() => {
-        if (attempt.committed) {
-          this.requestRender()
-        } else {
-          invalidateSuspenseContent(context)
-          const boundary = context.errorBoundary
-
-          if (boundary?.isMounted) {
-            boundary.requestRetry()
-          } else {
-            target.requestRetry()
-          }
+      disconnect: () => {
+        disconnectRender()
+        for (const { disconnect } of attempt.pendingMemos.values()) {
+          disconnect()
         }
-      }),
+        attempt.pendingMemos.clear()
+        for (const release of cachedMemos) {
+          release()
+        }
+        cachedMemos.clear()
+      },
+      invalidate,
+      pendingMemos: new Map(),
+      cachedMemos,
       slots: new Map(),
       updates: [],
       contextReads: new Map(),
+      cachedContexts: new Map(),
       committed: false,
     }
 
@@ -235,6 +282,26 @@ class Instance {
     // from this successful attempt subscribe afterward, avoiding a duplicate render.
     this.disconnect()
     this.disconnect = attempt.disconnect
+    for (const release of attempt.cachedMemos) {
+      release()
+    }
+    attempt.cachedMemos.clear()
+    for (const [identity, slot] of this.slots) {
+      if (slot.kind === "memo" && attempt.slots.get(identity) !== slot) {
+        slot.disconnect()
+      }
+    }
+    // Keep successful memo disposers until slots publish, in case a ref unmounts.
+    for (const [identity, { disconnect, monitor }] of attempt.pendingMemos) {
+      const slot = attempt.slots.get(identity)
+      if (slot?.kind === "memo" && slot.disconnect === disconnect) {
+        slot.activate()
+      } else {
+        disconnect()
+        attempt.pendingMemos.delete(identity)
+        attempt.contextReads.delete(monitor)
+      }
+    }
     this.scheduler.scheduleSubscription(() => {
       if (this.isMounted) {
         subscribeContexts(attempt.contextReads)
@@ -256,6 +323,7 @@ class Instance {
       const previous = this.slots
 
       this.slots = attempt.slots
+      attempt.pendingMemos.clear()
 
       for (const [identity, slot] of previous) {
         if (!attempt.slots.has(identity) && slot.kind === "effect") {
@@ -290,7 +358,7 @@ class Instance {
 
     const slot = this.slots.get(identity)
 
-    // Reserve even a new identity before evaluating its initializer.
+    // Reserve even a new identity before evaluating a hook callback.
     attempt.slots.set(identity, slot ?? { kind: "ref", value: undefined })
 
     return slot
@@ -298,6 +366,88 @@ class Instance {
 
   public store(identity: string, slot: Slot): void {
     this.attempt?.slots.set(identity, slot)
+  }
+
+  public memoIsCurrent(slot: MemoSlot): boolean {
+    if (slot.invalidated()) {
+      return false
+    }
+
+    for (const [provider, value] of slot.contexts ?? []) {
+      if (!Object.is(providerValue(provider), value)) {
+        return false
+      }
+    }
+
+    const { attempt } = this
+    if (attempt !== null) {
+      // A failed attempt can reuse a memo and then lose the instance that owned it.
+      attempt.cachedMemos.add(slot.retain(attempt.invalidate))
+      for (const [provider, value] of slot.contexts ?? []) {
+        attempt.cachedContexts.set(provider, value)
+      }
+    }
+
+    return true
+  }
+
+  public computeMemo<TValue>(
+    identity: string,
+    dependencies: ReadonlyArray<unknown>,
+    compute: (monitor: Monitor) => TValue,
+  ): TValue {
+    const { attempt } = this
+    if (attempt === null) {
+      throw new Error("Hooks can only be called while a component renders.")
+    }
+
+    const factory = new MonitorFactory()
+    let invalidated = false
+    let { invalidate }: { invalidate: VoidFunction | undefined } = attempt
+    const retries = new Set<VoidFunction>()
+    const stop = factory.connect(() => {
+      invalidated = true
+      invalidate?.()
+      for (const retry of retries) {
+        retry()
+      }
+    })
+    const disconnect = () => {
+      invalidate = undefined
+      if (retries.size === 0) {
+        stop()
+      }
+    }
+    const monitor = factory.create()
+    attempt.pendingMemos.set(identity, { disconnect, monitor })
+    let completed = false
+    let value: TValue | undefined
+    try {
+      value = compute(monitor)
+      completed = true
+      return value
+    } finally {
+      this.store(identity, {
+        kind: "memo",
+        value,
+        dependencies,
+        contexts: attempt.contextReads.get(monitor),
+        disconnect,
+        invalidated: () => !completed || invalidated,
+        activate: () => {
+          invalidate = this.requestMemoRender
+        },
+        retain: (retry) => {
+          retries.add(retry)
+          return () => {
+            retries.delete(retry)
+            if (invalidate === undefined && retries.size === 0) {
+              stop()
+            }
+          }
+        },
+      })
+    }
   }
 
   public updateEffect(
@@ -363,6 +513,8 @@ class Instance {
     for (const slot of this.slots.values()) {
       if (slot.kind === "effect") {
         slot.dispose()
+      } else if (slot.kind === "memo") {
+        slot.disconnect()
       }
     }
 

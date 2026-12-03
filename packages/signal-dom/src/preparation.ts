@@ -2,7 +2,6 @@ import { Commit } from "./commit"
 import { type ContextReads, type ProviderState, subscribeContexts } from "./context-environment"
 import type { DomScope } from "./dom"
 import type { Attempt, Instance } from "./instance"
-import { untrackedMonitor } from "./monitor"
 import type { ComponentElement } from "./node"
 import type { Rendered } from "./rendered"
 import type { Scheduler } from "./scheduler"
@@ -91,19 +90,21 @@ class Preparation {
   }
 
   private retainAttempt(attempt: Attempt, retained: RetryDependencies): void {
-    const { contextReads, disconnect } = attempt
+    const { cachedContexts, contextReads, disconnect } = attempt
+
+    for (const [provider, value] of cachedContexts) {
+      retained.providers.set(provider, value)
+    }
 
     if (contextReads.size === 0) {
       retained.subscriptions.add(disconnect)
       return
     }
 
-    for (const provider of contextReads.keys()) {
-      const value = this.values.has(provider)
-        ? this.values.get(provider)
-        : provider.signal.read(untrackedMonitor).value
-
-      retained.providers.set(provider, value)
+    for (const providers of contextReads.values()) {
+      for (const [provider, value] of providers) {
+        retained.providers.set(provider, value)
+      }
     }
 
     const reads = this.retainedContextReads

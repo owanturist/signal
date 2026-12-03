@@ -7,6 +7,7 @@ import {
   mount,
   use,
   useEffect,
+  useMemo,
   useRef,
 } from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
@@ -23,7 +24,7 @@ describe("effect-callback", () => {
       useEffect(() => {
         log.push("effect")
         expect(() => useEffect(() => undefined, [])).toThrow(
-          new Error('Call "useEffect" only while a component renders.'),
+          new Error('Cannot call "useEffect" inside a "useEffect" listener.'),
         )
       }, [])
 
@@ -45,7 +46,7 @@ describe("effect-cleanup", () => {
         () => () => {
           log.push("cleanup")
           expect(() => useEffect(() => undefined, [])).toThrow(
-            new Error('Call "useEffect" only while a component renders.'),
+            new Error('Cannot call "useEffect" inside a "useEffect" cleanup.'),
           )
         },
         [],
@@ -73,7 +74,7 @@ describe("dom-ref-callback", () => {
         ref={() => {
           log.push("ref")
           expect(() => useEffect(() => undefined, [])).toThrow(
-            new Error('Call "useEffect" only while a component renders.'),
+            new Error('Cannot call "useEffect" inside a DOM "ref" callback.'),
           )
         }}
       />
@@ -101,7 +102,7 @@ describe("event-handler", () => {
         onClick={() => {
           log.push("event")
           expect(() => useEffect(() => undefined, [])).toThrow(
-            new Error('Call "useEffect" only while a component renders.'),
+            new Error('Cannot call "useEffect" inside a JSX event handler.'),
           )
         }}
       >
@@ -358,7 +359,7 @@ describe("unkeyed-loop", () => {
 
     expect(() => mount(<App />)).toThrow(
       new Error(
-        'Duplicate hook identity ["tests/use-effect/register.spec.tsx:353:9","effect"]. Wrap repeated calls in "keyed" with a distinct key for each call.',
+        'Duplicate hook identity ["tests/use-effect/register.spec.tsx:354:9","effect"]. Wrap repeated calls in "keyed" with a distinct key for each call.',
       ),
     )
   })
@@ -627,5 +628,21 @@ describe("error-fallback-callback", () => {
 
     expect(screen.getByText("ready")).toBeInTheDocument()
     expect(log).toStrictEqual(["start", "cleanup"])
+  })
+})
+
+describe("use-memo-factory", () => {
+  it("rejects nested registration", () => {
+    const listener = vi.fn(() => undefined)
+
+    const App = () => {
+      useMemo(() => useEffect(listener, []), [])
+      return null
+    }
+
+    expect(() => render(<App />)).toThrow(
+      new Error('Cannot call "useEffect" inside a "useMemo" factory.'),
+    )
+    expect(listener).not.toHaveBeenCalled()
   })
 })

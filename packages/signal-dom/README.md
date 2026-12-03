@@ -31,7 +31,7 @@ Vite reads this configuration when compiling `.tsx` files.
 
 Import built-in hooks directly from `@owanturist/signal-dom`; named aliases and namespace imports work. The compiler supplies identities and scopes calls to custom hooks named `use*`, including imported hooks. Compile both hook definitions and their callers. Custom hook scopes don't key returned nodes; loops still need `keyed(itemId, fn)`.
 
-`useRef` and `useEffect` require the compiler; explicit identities are not supported. Development ids include the project-relative file and source location; production ids use a short module hash and call-site number. Compiler errors retain source locations in both modes. Vite selects the format automatically and accepts `include` and `exclude` filters; other tools can use `transformHooks` from `@owanturist/signal-dom/compiler` with `production: true` for compact ids. Optional custom hook calls and custom hook calls through `super` currently produce compiler errors.
+`useRef`, `useMemo`, and `useEffect` require the compiler; explicit identities are not supported. Development ids include the project-relative file and source location; production ids use a short module hash and call-site number. Compiler errors retain source locations in both modes. Vite selects the format automatically and accepts `include` and `exclude` filters; other tools can use `transformHooks` from `@owanturist/signal-dom/compiler` with `production: true` for compact ids. Optional custom hook calls and custom hook calls through `super` currently produce compiler errors.
 
 For Biome, use an override for files using signal-dom. Adjust `includes` to match your project's paths:
 
@@ -51,6 +51,7 @@ For Biome, use an override for files using signal-dom. Adjust `includes` to matc
                 "reportUnnecessaryDependencies": true,
                 "hooks": [
                   { "name": "useEffect", "closureIndex": 0, "dependenciesIndex": 1 },
+                  { "name": "useMemo", "closureIndex": 0, "dependenciesIndex": 1 },
                   { "name": "useRef", "stableResult": true }
                 ]
               }
@@ -296,11 +297,30 @@ DOM bindings are one-way; input edits need an event handler to write back to the
 - **Refs retain values directly.** `useRef(initial)` returns the initial value, without an object wrapper. A function is a lazy initializer called once per lifetime with no arguments. Both `use(signal)` and `untracked(signal)` read without subscribing during initialization. To retain a function, return it from an initializer; its reads follow where it is later called. Use signals for values that should trigger rendering.
 - **Keys cover hooks and children.** `keyed(id, fn)` scopes hooks inside `fn` and keys the node it returns; the outermost key wins. Use item keys in loops. Unkeyed children are matched by their index among siblings of the same type. For repeated children of one type, retained values stay at their positions when items reorder.
 - **Each mount is independent.** Its renders and effect re-runs batch into a microtask. Unmounting cancels its pending work. Shared signals can schedule multiple roots without coupling their queues.
-- **Prepare before committing.** Component functions run synchronously. The renderer prepares their output before changing DOM or committed hooks; suspended attempts are discarded. Replacement ref initializers run during preparation, before the previous component's cleanup. Children currently re-render with their parent; memoization is not implemented.
+- **Prepare before committing.** Component functions run synchronously. The renderer prepares their output before changing DOM or committed hooks; suspended attempts are discarded. Replacement ref initializers run during preparation, before the previous component's cleanup. Children currently re-render with their parent.
+
+### Memoized values and functions
+
+`useMemo(factory, dependencies)` computes a value during render and caches it until an explicit dependency changes or a signal or context read through `use` in the factory changes. When a new result commits, its subscriptions replace the previous ones. A committed render that skips the hook discards the cache and disconnects its subscriptions. List captured render values in the dependency array.
+
+To memoize a function, return it from the factory. Work done before returning the function runs when a tracked read or explicit dependency invalidates the memo.
+
+```tsx
+const selectedFilter = Signal("")
+
+const Filter = ({ label }: { label: string }) => {
+  const onClick = useMemo(() => {
+    const normalized = label.trim().toLowerCase()
+    return () => selectedFilter.write(normalized)
+  }, [label])
+
+  return <button type="button" onClick={onClick}>{label}</button>
+}
+```
 
 ### Signals and effects
 
-`use(signal)` returns the signal's value and tracks the rendering component or running effect. Signal and reader calls read untracked during ref initialization, DOM ref callbacks, effect cleanup, and JSX event handlers. Synchronous helpers, `keyed` callbacks, and nested reader callbacks share their caller's monitor. Calls in timers, promise continuations, manually registered event listeners, and ordinary outside code throw rather than silently reading untracked. Reading a signal that holds a promise returns that promise; use it separately during render to suspend.
+`use(signal)` returns the signal's value and tracks the rendering component, the `useMemo` factory, or the `useEffect` listener. Signal and reader calls are untracked inside the `useRef` initializer, the cleanup function returned by a `useEffect` listener, and callbacks passed to DOM props such as `ref` and `onClick`. Synchronous helpers, `keyed` callbacks, and nested reader callbacks share their caller's monitor. Calls in timers, promise continuations, manually registered event listeners, and ordinary outside code throw rather than silently reading untracked. Reading a signal that holds a promise returns that promise; use it separately during render to suspend.
 
 `use((monitor) => result)` supplies the active monitor for custom readers or multiple reads. For reads outside signal-dom's synchronous callbacks, use `untracked(signal)` or `untracked((monitor) => result)` from `@owanturist/signal`. It can also bypass tracking during render or an effect.
 
@@ -328,7 +348,7 @@ Here `label` comes from the render's closure, while `count` is a signal retained
 
 `use(promise)` reads a promise during synchronous rendering. It returns fulfilled values, suspends on pending promises, and throws rejection reasons. It can appear in branches and loops and does not require the compiler. The caller owns promise creation, caching, invalidation, and retries; provide the same promise across render attempts. A cached `import()` promise works the same way and returns the module containing the component.
 
-Ref initializers run during render, so they may also call `use(promise)`: pending promises suspend initialization and fulfillment retries it. Effects cannot read promises, even when already fulfilled; read them during render before passing their values to an effect.
+`useMemo` factories and `useRef` initializers can call `use(promise)`. A pending promise suspends the component and retries the render when it settles. To use the resolved value in a `useEffect` listener, read the promise during render and pass the value through the dependency array.
 
 Externally tracked promises can expose `status: "fulfilled"` with `value`, or `status: "rejected"` with `reason`, to be read immediately on their first render. Ordinary mutable promises receive `status: "pending"` when first read, followed by `"fulfilled"` with `value` or `"rejected"` with `reason` when they settle. Existing string statuses remain owned by their provider.
 
@@ -397,13 +417,15 @@ The [tests](./tests) cover these contracts. DOM tests use Testing Library querie
 
 ## Roadmap
 
+**Forbid hook registration inside `use(reader)`.** Reject calls to `useRef`, `useMemo`, `useEffect`, and future lifecycle hooks from reader callbacks, including nested readers and synchronous helpers they call. Keep the caller’s monitor and existing rules for signal, context, and promise reads. Update the execution-context contracts and existing tests when the restriction lands.
+
+**`useEvent` hook.** Register a callback during render and return a stable function that can be passed through props, attached to a JSX event, or scheduled with a timer. Each call runs the latest committed callback without a dependency array. Invoking it during render throws before the callback runs. During synchronous callback execution, `use(signal)` and `use(reader)` receive an untracked monitor and `use(Context)` reads from the registering component’s provider environment without subscribing. Handle promises with `await` and `try/catch`. `use(promise)` remains render-only, and the supplied monitor and provider environment expire when the synchronous call returns. Add the callback as an execution context in the contracts.
+
 **Portals.** Render children into a separate DOM container while preserving their place in the component tree, including context, lifecycle ownership, boundaries, and scheduling within the originating root. Support updates and cleanup when the portal is removed or its target changes. Decide event propagation semantics explicitly, including how portals interact with any future event delegation.
 
 **Raw HTML rendering.** Introduce an explicit API for inserting caller-supplied HTML, with contents managed separately from ordinary JSX children. Define updates, removal, transitions to and from managed children, and lifecycle cleanup. Make the caller's responsibility for supplying trusted or sanitized HTML clear.
 
 **Lazy-loaded static JSX.** Allow `lazy` to load static JSX exports such as `export default <div>hello</div>`, alongside component functions, for both default and named exports. Preserve prop inference for functions; static JSX accepts no component props. Shared exports must produce independent DOM and lifecycle instances at each rendered location while retaining the wrapper's shared loader cache and boundary behavior.
-
-**`useMemo` hook.** Cache a computed value across renders while its dependencies stay unchanged. Support conditional and keyed calls through the same identity and lifecycle rules as other hooks.
 
 **Research: static context requirements.** Explore compiler analysis of context requirements across components, custom hooks, and callbacks, with diagnostics for missing required providers. Combine consumption across reachable branches and intersect provider guarantees across paths where a child slot renders. Resolve requirements within their actual provider scope: returned providers cannot satisfy the component's own reads or sibling consumers. Preserve callback execution ownership and transitive requirements across modules. Assess TypeScript or lint integration, distinguishing verified coverage, missing providers, and unknown dynamic composition.
 
@@ -425,7 +447,7 @@ Group coverage by distinct behavior rather than repeating it for every element. 
 
 **Nested reader suspension restoration.** Extend the existing nested `use` coverage with explicit monitor and owner restoration checks after a nested promise read suspends during render, including fallback and subsequent render work. Reuse the existing render/effect signal-reader monitor, caught-error, promise-settlement, and unchanged promise-return tests. Nested context reads belong with the context feature.
 
-**Hook registration inside hook callbacks.** Inspect every outer/inner hook pair, distinguishing initializers, listeners, and cleanup. Cover direct registration and calls through `use(reader)` where that reader is permitted, reusing existing cases. Reader callbacks preserve their caller's permissions: during render their hooks belong to the owning component; during effects they can read signals but cannot register hooks; during cleanup, DOM ref callbacks, or JSX event handlers their signal reads are untracked and hook registration is rejected; during initialization their signal reads are untracked and hook registration is rejected. Forbidden `use` contexts reject before executing the reader: verify this at the reader's context cell without duplicating unreachable inner-hook combinations. Add each future hook on both axes and introduce columns for its distinct callback stages.
+**Hook registration inside hook callbacks.** Cover direct registration for every outer/inner hook pair, distinguishing initializers, memo factories, listeners, and cleanup. Reuse existing cases. Cover the planned `use(reader)` restriction in the reader execution-context cells. Add each future hook on both axes and introduce columns for its distinct callback stages.
 
 **Conditional render callback tracking.** Cover callbacks passed through props or children that are skipped and reactivated, switch signal dependencies, or are supplied as children. Reuse the existing model-level/parent-ref source, shared-callback, and forwarding tests. Verify that the same `use`-reading callback tracks an effect when called by its listener, reads untracked during initialization, cleanup, or DOM ref callbacks, and rejects ordinary outside calls.
 

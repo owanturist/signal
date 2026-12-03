@@ -10,7 +10,8 @@ import { collectBindings, imported } from "./bindings.ts"
 const CUSTOM_HOOK_NAME = /^use[A-Z0-9]/u
 const SIGNAL_DOM_MODULE = "@owanturist/signal-dom"
 const RUNTIME_MODULE = `${SIGNAL_DOM_MODULE}/compiler-runtime`
-const HOOK_ARITY = { useRef: 1, useEffect: 2 } as const
+const HOOK_ARITY = { useRef: 1, useEffect: 2, useMemo: 2 } as const
+const HOOK_ARGUMENT = { useRef: "an initial value", useEffect: "a listener", useMemo: "a factory" }
 const MODULE_HASH_LENGTH = 12
 const ID_RADIX = 36
 
@@ -53,7 +54,7 @@ function unwrap(expression: Expression): Expression {
 }
 
 function isHookName(name: string): name is HookName {
-  return name === "useRef" || name === "useEffect"
+  return Object.hasOwn(HOOK_ARITY, name)
 }
 
 function memberName(callee: MemberExpression): string | null {
@@ -79,9 +80,13 @@ function memberTarget(callee: MemberExpression, scopes: ScopeTracker) {
     const receiver = unwrap(callee.object)
     const binding = receiver.type === "Identifier" ? imported(scopes, receiver.name) : null
 
-    return binding?.namespace && binding.module === SIGNAL_DOM_MODULE
-      ? { kind: "builtin" as const, name }
-      : null
+    if (binding?.namespace && binding.module === SIGNAL_DOM_MODULE) {
+      return { kind: "builtin" as const, name }
+    }
+
+    if (name !== "useMemo") {
+      return null
+    }
   }
 
   return CUSTOM_HOOK_NAME.test(name) ? { kind: "method" as const, callee, name } : null
@@ -95,7 +100,13 @@ function target(call: CallExpression, scopes: ScopeTracker) {
     const name = binding?.name ?? callee.name
 
     if (isHookName(name)) {
-      return binding?.module === SIGNAL_DOM_MODULE ? { kind: "builtin" as const, name } : null
+      if (binding?.module === SIGNAL_DOM_MODULE) {
+        return { kind: "builtin" as const, name }
+      }
+
+      if (name !== "useMemo") {
+        return null
+      }
     }
 
     return CUSTOM_HOOK_NAME.test(name) ? { kind: "custom-hook" as const } : null
@@ -221,8 +232,12 @@ function compileBuiltin(call: CallExpression, name: HookName, edits: HookEdits):
 
   if (!first) {
     throw new Error(
-      `${edits.locate(call.start)}: The "${name}" hook requires ${name === "useRef" ? "an initial value" : "a listener"}.`,
+      `${edits.locate(call.start)}: The "${name}" hook requires ${HOOK_ARGUMENT[name]}.`,
     )
+  }
+
+  if (name === "useMemo" && call.arguments.length === 1 && first.type !== "SpreadElement") {
+    throw new Error(`${edits.locate(call.start)}: The "useMemo" hook requires a dependency array.`)
   }
 
   const comments = commentsIn(call.callee.start, call.callee.end, edits)

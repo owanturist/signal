@@ -1,5 +1,5 @@
 import { Signal } from "@owanturist/signal"
-import { use, useEffect, useRef } from "@owanturist/signal-dom"
+import { use, useEffect, useMemo, useRef } from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 import userEvent from "@testing-library/user-event"
 import { parseSync } from "vite"
@@ -11,19 +11,21 @@ const options = { filename: "/project/src/app.ts", root: "/project" }
 
 const COMPACT_ID = /^[\w-]{12}:[\da-z]+$/u
 
-const HOOK_IDS = /_(?:useRef|useEffect|scopeHook|scopeMethod)\("(?<id>[^"]+)"/gu
+const HOOK_IDS = /_(?:useRef|useEffect|useMemo|scopeHook|scopeMethod)\("(?<id>[^"]+)"/gu
 
 describe("development", () => {
   it("generates readable identities with project-relative source locations", () => {
     const source = [
-      'import { useRef as ref, useEffect as effect } from "@owanturist/signal-dom"',
+      'import { useRef as ref, useEffect as effect, useMemo as memo } from "@owanturist/signal-dom"',
       "const value = ref(0)",
       "effect(() => {}, [])",
+      "memo(() => value, [value])",
     ].join("\n")
     const result = transformHooks(source, options)
 
     expect(result?.code).toContain('_useRef("src/app.ts:2:15", 0)')
     expect(result?.code).toContain('_useEffect("src/app.ts:3:1", () => {}, [])')
+    expect(result?.code).toContain('_useMemo("src/app.ts:4:1", () => value, [value])')
     expect(transformHooks(source, options)?.code).toBe(result?.code)
   })
 })
@@ -31,9 +33,10 @@ describe("development", () => {
 describe("production", () => {
   it("generates compact identities for built-in and custom hooks", () => {
     const source = [
-      'import { useRef, useEffect } from "@owanturist/signal-dom"',
+      'import { useRef, useEffect, useMemo } from "@owanturist/signal-dom"',
       "useRef(0)",
       "useEffect(() => {}, [])",
+      "useMemo(() => 1, [])",
       "useValue()",
       "useHelpers().useValue()",
     ].join("\n")
@@ -41,8 +44,8 @@ describe("production", () => {
     const result = transformHooks(source, production)
     const ids = Array.from(result?.code.matchAll(HOOK_IDS) ?? [], (match) => match.groups?.id)
 
-    expect(ids).toHaveLength(5)
-    expect(new Set(ids).size).toBe(5)
+    expect(ids).toHaveLength(6)
+    expect(new Set(ids).size).toBe(6)
     expect(ids).toStrictEqual(ids.map(() => expect.stringMatching(COMPACT_ID)))
     expect(result?.code).not.toContain("src/app.ts")
     expect(transformHooks(source, production)?.code).toBe(result?.code)
@@ -130,7 +133,6 @@ describe("runtime-integration", () => {
         },
         [value],
       ] as const
-
       useEffect(...effect)
 
       return (
@@ -159,9 +161,34 @@ describe("runtime-integration", () => {
 
     unmount()
   })
+
+  it("preserves memo dependencies supplied through spread arguments", () => {
+    const source = Signal(1)
+
+    const App = () => {
+      const value = use(source)
+      const args = [() => value * 2, [value]] as const
+      return <p>{useMemo(...args)}</p>
+    }
+
+    const { act } = render(<App />)
+
+    expect(screen.getByText("2")).toBeInTheDocument()
+
+    act(() => source.write(2))
+    expect(screen.getByText("4")).toBeInTheDocument()
+  })
 })
 
 describe("errors", () => {
+  it("requires an explicit dependency array for a memo factory", () => {
+    const source = 'import { useMemo } from "@owanturist/signal-dom"; useMemo(() => 1)'
+
+    expect(() => transformHooks(source, options)).toThrow(
+      new Error('src/app.ts:1:51: The "useMemo" hook requires a dependency array.'),
+    )
+  })
+
   it.each([
     ["const broken =", new SyntaxError("src/app.ts:1:15: Unexpected token")],
     [

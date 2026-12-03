@@ -7,6 +7,7 @@ import {
   mount,
   use,
   useEffect,
+  useMemo,
   useRef,
 } from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
@@ -451,5 +452,18 @@ describe("lazy-loader", () => {
     expect(() => render(<Content />)).toThrow(
       new Error('Call "use" in the component body instead of a "lazy" loader.'),
     )
+  })
+})
+
+describe("use-memo-factory", () => {
+  it("returns the available value immediately", () => {
+    const promise = Promise.resolve("ready")
+    Object.assign(promise, { status: "fulfilled", value: "ready" })
+
+    const App = () => <p>{useMemo(() => use(promise), [])}</p>
+
+    render(<App />)
+
+    expect(screen.getByRole("paragraph")).toHaveTextContent("ready")
   })
 })

@@ -3,12 +3,14 @@ import {
   type Context,
   ErrorBoundary,
   type Node,
+  SuspenseBoundary,
   createContext,
   keyed,
   lazy,
   mount,
   use,
   useEffect,
+  useMemo,
   useRef,
 } from "@owanturist/signal-dom"
 import { screen, within } from "@testing-library/dom"
@@ -1204,5 +1206,142 @@ describe("independent-roots", () => {
     )
 
     expect(log).toStrictEqual(["fallback", "outer"])
+  })
+})
+
+describe("use-memo-factory", () => {
+  it("recomputes only when the provider value changes", () => {
+    const log: Array<string> = []
+
+    const source = Signal("first")
+    const tick = Signal(0)
+    const Value = createContext("default")
+
+    const Content = () => {
+      const value = useMemo(() => {
+        const provided = use(Value)
+        log.push(provided)
+        return provided
+      }, [])
+      return <p>{value}</p>
+    }
+    const App = () => {
+      use(tick)
+      return (
+        <Value value={use(source)}>
+          <Content />
+        </Value>
+      )
+    }
+
+    const { act } = render(<App />)
+
+    expect(screen.getByText("first")).toBeInTheDocument()
+    expect(log).toStrictEqual(["first"])
+
+    act(() => tick.write(1))
+    expect(log).toStrictEqual(["first"])
+
+    act(() => source.write("second"))
+    expect(screen.getByText("second")).toBeInTheDocument()
+    expect(log).toStrictEqual(["first", "second"])
+  })
+
+  it("tracks the same provider independently in two memo factories and the component body", () => {
+    const source = Signal(1)
+    const Value = createContext(0)
+
+    const Content = () => {
+      const doubled = useMemo(() => use(Value) * 2, [])
+      const tripled = useMemo(() => use(Value) * 3, [])
+      return (
+        <p>
+          {use(Value)}:{doubled}:{tripled}
+        </p>
+      )
+    }
+    const App = () => (
+      <Value value={use(source)}>
+        <Content />
+      </Value>
+    )
+
+    const { act } = render(<App />)
+
+    expect(screen.getByText("1:2:3")).toBeInTheDocument()
+
+    act(() => source.write(2))
+    expect(screen.getByText("2:4:6")).toBeInTheDocument()
+  })
+
+  it("retries a failed memo when its provider value changes", () => {
+    const source = Signal("failed")
+    const Value = createContext("default")
+
+    const Content = () => {
+      const value = useMemo(() => {
+        const provided = use(Value)
+        if (provided === "failed") {
+          throw new Error(provided)
+        }
+        return provided
+      }, [])
+      return <p>{value}</p>
+    }
+    const App = () => (
+      <Value value={use(source)}>
+        <ErrorBoundary fallback="failed">
+          <Content />
+        </ErrorBoundary>
+      </Value>
+    )
+
+    const { act } = render(<App />)
+
+    expect(screen.getByText("failed")).toBeInTheDocument()
+
+    act(() => source.write("ready"))
+    expect(screen.getByText("ready")).toBeInTheDocument()
+  })
+
+  it("recomputes once when a suspended attempt sees a new provider value", () => {
+    const log: Array<string> = []
+
+    const source = Signal("first")
+    const suspend = Signal(false)
+    const pending = deferred<never>()
+    const Value = createContext("default")
+
+    const Content = () => {
+      const value = useMemo(() => {
+        const provided = use(Value)
+        log.push(provided)
+        return provided
+      }, [])
+      if (use(suspend)) {
+        use(pending.promise)
+      }
+      return <p>{value}</p>
+    }
+    const App = () => (
+      <Value value={use(source)}>
+        <SuspenseBoundary fallback="loading">
+          <Content />
+        </SuspenseBoundary>
+      </Value>
+    )
+
+    const { act } = render(<App />)
+
+    expect(screen.getByText("first")).toBeInTheDocument()
+    expect(log).toStrictEqual(["first"])
+
+    act(() => suspend.write(true))
+    expect(screen.getByText("loading")).toBeInTheDocument()
+    expect(log).toStrictEqual(["first"])
+
+    act(() => source.write("second"))
+    expect(screen.getByText("loading")).toBeInTheDocument()
+    expect(log).toStrictEqual(["first", "second"])
   })
 })

@@ -10,10 +10,19 @@ import { type Key, isElement } from "./node"
 interface Owner {
   readonly instance: Instance
   readonly scope: Array<Key>
-  readonly initializing?: boolean
+  readonly hookCallback?: "useRef" | "useMemo"
 }
 
-type OwnerContext = null | Owner | "dom-property" | "lazy-loader" | "readable-read"
+type OwnerContext =
+  | null
+  | Owner
+  | "dom-property"
+  | "dom-ref-callback"
+  | "effect-listener"
+  | "effect-cleanup"
+  | "event-handler"
+  | "lazy-loader"
+  | "readable-read"
 
 let current: OwnerContext = null
 
@@ -56,10 +65,30 @@ function getUseMonitor(): Monitor {
 }
 
 function getHookOwner(caller: string): Owner {
+  if (current === "dom-ref-callback") {
+    throw new Error(`Cannot call "${caller}" inside a DOM "ref" callback.`)
+  }
+
+  if (current === "effect-listener") {
+    throw new Error(`Cannot call "${caller}" inside a "useEffect" listener.`)
+  }
+
+  if (current === "effect-cleanup") {
+    throw new Error(`Cannot call "${caller}" inside a "useEffect" cleanup.`)
+  }
+
+  if (current === "event-handler") {
+    throw new Error(`Cannot call "${caller}" inside a JSX event handler.`)
+  }
+
   const owner = getOwner(caller)
 
-  if (owner.initializing) {
+  if (owner.hookCallback === "useRef") {
     throw new Error(`Cannot call "${caller}" inside a "useRef" initializer.`)
+  }
+
+  if (owner.hookCallback === "useMemo") {
+    throw new Error(`Cannot call "${caller}" inside a "useMemo" factory.`)
   }
 
   return owner

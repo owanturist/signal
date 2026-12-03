@@ -28,6 +28,22 @@ function useRef<TValue>(initial: TValue | (() => TValue)): TValue {
 }
 
 /**
+ * Caches a factory's result for this call site's active lifetime. Requires the hooks compiler.
+ * Dependencies are compared by length and Object.is. Signal and context reads through
+ * `use` also invalidate the cache, independently of the dependency array. A new
+ * result replaces those subscriptions when it commits. A committed render that
+ * skips the call discards the cache.
+ *
+ * The factory runs synchronously during render without arguments. A pending promise
+ * read through `use` suspends the component. The factory cannot register hooks.
+ *
+ * To memoize a function, return it from the factory. Its reads follow where it is called.
+ */
+function useMemo<TValue>(factory: () => TValue, dependencies: ReadonlyArray<unknown>): TValue {
+  return requireCompiler("useMemo", factory, dependencies)
+}
+
+/**
  * Runs `listener()` after the first commit. Requires the signal-dom hooks compiler.
  * Enclosing keys and custom hook scopes define its identity.
  *
@@ -51,4 +67,4 @@ function useEffect(listener: () => Destructor, dependencies?: ReadonlyArray<unkn
   requireCompiler("useEffect", listener, dependencies)
 }
 
-export { useEffect, useRef }
+export { useEffect, useMemo, useRef }

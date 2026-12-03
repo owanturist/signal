@@ -32,5 +32,5 @@ function setContextDisplayName<TContext extends { displayName?: string }>(
   return context
 }
 
-export { useEffect, useRef } from "./compiled-hooks"
+export { useEffect, useMemo, useRef } from "./compiled-hooks"
 export { scopeHook, scopeMethod, setContextDisplayName }

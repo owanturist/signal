@@ -7,6 +7,7 @@ import {
   mount,
   use,
   useEffect,
+  useMemo,
   useRef,
 } from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
@@ -25,7 +26,9 @@ describe("effect-callback", () => {
       return <div />
     }
 
-    expect(() => mount(<App />)).toThrow(new Error('Call "useRef" only while a component renders.'))
+    expect(() => mount(<App />)).toThrow(
+      new Error('Cannot call "useRef" inside a "useEffect" listener.'),
+    )
   })
 })
 
@@ -38,7 +41,7 @@ describe("effect-cleanup", () => {
         () => () => {
           log.push("cleanup")
           expect(() => useRef(1)).toThrow(
-            new Error('Call "useRef" only while a component renders.'),
+            new Error('Cannot call "useRef" inside a "useEffect" cleanup.'),
           )
         },
         [],
@@ -66,7 +69,7 @@ describe("dom-ref-callback", () => {
         ref={() => {
           log.push("ref")
           expect(() => useRef(1)).toThrow(
-            new Error('Call "useRef" only while a component renders.'),
+            new Error('Cannot call "useRef" inside a DOM "ref" callback.'),
           )
         }}
       />
@@ -108,7 +111,7 @@ describe("event-handler", () => {
 
     await user.click(screen.getByRole("button", { name: "click me" }))
 
-    expect(log).toStrictEqual([new Error('Call "useRef" only while a component renders.')])
+    expect(log).toStrictEqual([new Error('Cannot call "useRef" inside a JSX event handler.')])
 
     unmount()
   })
@@ -238,7 +241,7 @@ describe("unkeyed-loop", () => {
 
     expect(() => mount(<App />)).toThrow(
       new Error(
-        'Duplicate hook identity ["tests/use-ref/direct-value.spec.tsx:233:9","ref"]. Wrap repeated calls in "keyed" with a distinct key for each call.',
+        'Duplicate hook identity ["tests/use-ref/direct-value.spec.tsx:236:9","ref"]. Wrap repeated calls in "keyed" with a distinct key for each call.',
       ),
     )
   })
@@ -605,5 +608,18 @@ describe("error-fallback-callback", () => {
     act(() => source.write("second"))
 
     expect(screen.getByText("first:second")).toBeInTheDocument()
+  })
+})
+
+describe("use-memo-factory", () => {
+  it("rejects nested registration", () => {
+    const App = () => {
+      useMemo(() => useRef("value"), [])
+      return null
+    }
+
+    expect(() => render(<App />)).toThrow(
+      new Error('Cannot call "useRef" inside a "useMemo" factory.'),
+    )
   })
 })

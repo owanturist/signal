@@ -1,5 +1,14 @@
 import { type ReadableSignal, Signal, untracked } from "@owanturist/signal"
-import { ErrorBoundary, act, lazy, mount, use, useEffect, useRef } from "@owanturist/signal-dom"
+import {
+  ErrorBoundary,
+  act,
+  lazy,
+  mount,
+  use,
+  useEffect,
+  useMemo,
+  useRef,
+} from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 import userEvent from "@testing-library/user-event"
 
@@ -1044,5 +1053,54 @@ describe("lazy-loader", () => {
       new Error('Call "use" in the component body instead of a "lazy" loader.'),
     )
     expect(log).toStrictEqual(["loader"])
+  })
+})
+
+describe("use-memo-factory", () => {
+  it("recomputes the memo when a signal read by its factory changes", () => {
+    const log: Array<string> = []
+
+    const source = Signal("first")
+
+    const App = () => {
+      const value = useMemo(() => {
+        const value = use(source)
+        log.push(value)
+        return value
+      }, [])
+      return <p>{value}</p>
+    }
+
+    const { act } = render(<App />)
+
+    expect(screen.getByText("first")).toBeInTheDocument()
+    expect(log).toStrictEqual(["first"])
+
+    act(() => source.write("second"))
+    expect(screen.getByText("second")).toBeInTheDocument()
+    expect(log).toStrictEqual(["first", "second"])
+  })
+
+  it("tracks a returned reader where it is called", () => {
+    const log: Array<string> = []
+
+    const tracked = Signal(0)
+
+    const App = () => {
+      const read = useMemo(() => {
+        log.push("factory")
+        return () => use(tracked)
+      }, [])
+      return <p>{read()}</p>
+    }
+
+    const { act } = render(<App />)
+
+    expect(screen.getByText("0")).toBeInTheDocument()
+    expect(log).toStrictEqual(["factory"])
+
+    act(() => tracked.write(1))
+    expect(screen.getByText("1")).toBeInTheDocument()
+    expect(log).toStrictEqual(["factory"])
   })
 })

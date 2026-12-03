@@ -438,6 +438,7 @@
                 "reportUnnecessaryDependencies": true,
                 "hooks": [
                   { "name": "useEffect", "closureIndex": 0, "dependenciesIndex": 1 },
+                  { "name": "useMemo", "closureIndex": 0, "dependenciesIndex": 1 },
                   { "name": "useRef", "stableResult": true }
                 ]
               }

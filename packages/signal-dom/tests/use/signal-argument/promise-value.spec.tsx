@@ -1,5 +1,5 @@
 import { Signal } from "@owanturist/signal"
-import { use, useEffect, useRef } from "@owanturist/signal-dom"
+import { use, useEffect, useMemo, useRef } from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 import userEvent from "@testing-library/user-event"
 
@@ -236,5 +236,23 @@ describe("without-compiler", () => {
     expect(promise).not.toHaveProperty("status")
     expect(promise).not.toHaveProperty("value")
     expect(promise).not.toHaveProperty("reason")
+  })
+})
+
+describe("use-memo-factory", () => {
+  it("returns the promise unchanged without suspending", () => {
+    const log: Array<unknown> = []
+
+    const promise = new Promise<string>(() => undefined)
+    const source = Signal(promise)
+    const App = () => {
+      log.push(useMemo(() => use(source), []))
+      return null
+    }
+
+    render(<App />)
+
+    expect(log).toStrictEqual([promise])
+    expect(promise).not.toHaveProperty("status")
   })
 })

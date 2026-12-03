@@ -7,6 +7,7 @@ import {
   mount,
   use,
   useEffect,
+  useMemo,
   useRef,
 } from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
@@ -1168,5 +1169,46 @@ describe("lazy-loader", () => {
       new Error('Call "use" in the component body instead of a "lazy" loader.'),
     )
     expect(log).toStrictEqual(["loader"])
+  })
+})
+
+describe("use-memo-factory", () => {
+  it("supplies the same tracked monitor to nested readers", ({ monitor }) => {
+    const log: Array<string> = []
+
+    const source = Signal("first")
+
+    const App = () => {
+      const value = useMemo(
+        () =>
+          use((outer) =>
+            use((inner) => {
+              expect(outer).not.toBe(monitor)
+              expect(inner).toBe(outer)
+              log.push("reader")
+              return source.read(inner)
+            }),
+          ),
+        [],
+      )
+      return <p>{value}</p>
+    }
+
+    const { act } = render(<App />)
+
+    expect(screen.getByText("first")).toBeInTheDocument()
+    expect(log).toStrictEqual(["reader"])
+
+    act(() => source.write("second"))
+    expect(screen.getByText("second")).toBeInTheDocument()
+    expect(log).toStrictEqual(["reader", "reader"])
+  })
+
+  it("preserves the factory's registration restriction inside a reader", () => {
+    const App = () => useMemo(() => use(() => useMemo(() => 1, [])), [])
+
+    expect(() => render(<App />)).toThrow(
+      new Error('Cannot call "useMemo" inside a "useMemo" factory.'),
+    )
   })
 })
