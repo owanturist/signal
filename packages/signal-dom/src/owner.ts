@@ -10,7 +10,7 @@ import { type Key, isElement } from "./node"
 interface Owner {
   readonly instance: Instance
   readonly scope: Array<Key>
-  readonly hookCallback?: "useRef" | "useMemo"
+  readonly hookCallback?: "use" | "useRef" | "useMemo"
 }
 
 type OwnerContext =
@@ -64,6 +64,14 @@ function getUseMonitor(): Monitor {
   return getActiveMonitor()
 }
 
+function runReader<TResult>(reader: (monitor: Monitor) => TResult, monitor: Monitor): TResult {
+  if (current === null || typeof current === "string" || current.hookCallback !== undefined) {
+    return reader(monitor)
+  }
+
+  return runAsOwner({ ...current, hookCallback: "use" }, () => reader(monitor))
+}
+
 function getHookOwner(caller: string): Owner {
   if (current === "dom-ref-callback") {
     throw new Error(`Cannot call "${caller}" inside a DOM "ref" callback.`)
@@ -82,6 +90,10 @@ function getHookOwner(caller: string): Owner {
   }
 
   const owner = getOwner(caller)
+
+  if (owner.hookCallback === "use") {
+    throw new Error(`Cannot call "${caller}" inside a "use" reader callback.`)
+  }
 
   if (owner.hookCallback === "useRef") {
     throw new Error(`Cannot call "${caller}" inside a "useRef" initializer.`)
@@ -131,4 +143,4 @@ function identify(owner: Owner, kind: Slot["kind"], id: string): string {
 }
 
 export type { Owner }
-export { getHookOwner, getOwner, getUseMonitor, identify, keyed, runAsOwner, runInScope }
+export { getHookOwner, getOwner, getUseMonitor, identify, keyed, runAsOwner, runInScope, runReader }

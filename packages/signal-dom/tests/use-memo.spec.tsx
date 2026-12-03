@@ -405,26 +405,15 @@ describe("cancellation", () => {
 })
 
 describe("use-reader-callback (use(reader))", () => {
-  it("retains the memo in the component that executes the reader", () => {
-    const log: Array<string> = []
+  it("rejects registration before running the factory", () => {
+    const factory = vi.fn(() => 1)
 
-    const tick = Signal(0)
+    const App = () => use(() => useMemo(factory, []))
 
-    const App = () => {
-      use(tick)
-      return use(() =>
-        useMemo(() => {
-          log.push("compute")
-          return <p>ready</p>
-        }, []),
-      )
-    }
-
-    const { act } = render(<App />)
-
-    expect(log).toStrictEqual(["compute"])
-    act(() => tick.write(1))
-    expect(log).toStrictEqual(["compute"])
+    expect(() => render(<App />)).toThrow(
+      new Error('Cannot call "useMemo" inside a "use" reader callback.'),
+    )
+    expect(factory).not.toHaveBeenCalled()
   })
 })
 

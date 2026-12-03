@@ -447,47 +447,18 @@ describe("dependency-mode-change", () => {
 })
 
 describe("use-reader-callback (use(reader))", () => {
-  it("registers and cleans the executing component effect", () => {
-    const log: Array<unknown> = []
-
-    const tick = Signal(0)
-    const callbackTick = Signal(0)
+  it("rejects registration before running the listener", () => {
+    const listener = vi.fn()
 
     const App = () => {
-      const value = use(tick)
-
-      return (
-        <p>
-          {use((monitor) => {
-            log.push([value, callbackTick.read(monitor)])
-
-            useEffect(() => {
-              log.push("start")
-              return () => {
-                log.push("stop")
-              }
-            }, [])
-            return "ready"
-          })}
-        </p>
-      )
+      use(() => useEffect(listener, []))
+      return null
     }
 
-    const { act, unmount } = render(<App />)
-
-    expect(screen.getByText("ready")).toBeInTheDocument()
-    expect(log).toStrictEqual([[0, 0], "start"])
-
-    act(() => tick.write(1))
-
-    expect(log).toStrictEqual([[0, 0], "start", [1, 0]])
-
-    act(() => callbackTick.write(1))
-
-    expect(log).toStrictEqual([[0, 0], "start", [1, 0], [1, 1]])
-
-    unmount()
-    expect(log).toStrictEqual([[0, 0], "start", [1, 0], [1, 1], "stop"])
+    expect(() => render(<App />)).toThrow(
+      new Error('Cannot call "useEffect" inside a "use" reader callback.'),
+    )
+    expect(listener).not.toHaveBeenCalled()
   })
 })
 

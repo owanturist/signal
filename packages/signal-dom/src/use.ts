@@ -2,7 +2,7 @@ import type { Monitor, ReadableSignal } from "@owanturist/signal"
 
 import { type Context, getContext } from "./context"
 import { readContext } from "./context-environment"
-import { getOwner, getUseMonitor } from "./owner"
+import { getOwner, getUseMonitor, runReader } from "./owner"
 import { readSignal } from "./readable-signal"
 
 interface PendingPromise {
@@ -152,6 +152,7 @@ function isPromiseLike<TValue>(source: object): source is PromiseLike<TValue> {
  * effect cleanup, or JSX event handler.
  * The runtime supplies the appropriate monitor to `use`; a reader callback also
  * receives it for custom types or multiple reads. Nested readers share that monitor.
+ * Hook registration is forbidden in readers and in synchronous helpers they call.
  * Functions created by an initializer or factory use the monitor active when called.
  * Signal read methods receive an explicit monitor without an ambient `use` monitor
  * or hook owner. Custom data abstractions must read through the supplied monitor.
@@ -199,7 +200,7 @@ function use<TValue>(
     if (typeof source === "function") {
       // biome-ignore lint/nursery/noUnsafeTypeAssertion: contexts and provider references were handled before ordinary reader dispatch
       const reader = source as (monitor: Monitor) => TValue
-      return reader(monitor)
+      return runReader(reader, monitor)
     }
 
     // biome-ignore lint/nursery/noUnsafeTypeAssertion: provider references were resolved above, leaving only readable signals after callable and promise dispatch

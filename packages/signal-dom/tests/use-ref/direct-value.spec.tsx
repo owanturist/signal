@@ -470,35 +470,12 @@ describe("keyed-loop", () => {
 })
 
 describe("use-reader-callback (use(reader))", () => {
-  it("retains the value in the executing component across updates", () => {
-    const log: Array<unknown> = []
+  it("rejects registration inside the reader", () => {
+    const App = () => use(() => useRef("blocked"))
 
-    const tick = Signal(0)
-
-    const App = () => {
-      use(tick)
-      return (
-        <p>
-          {use(() => {
-            const saved = useRef({ value: "retained" })
-            log.push(saved)
-            return saved.value
-          })}
-        </p>
-      )
-    }
-
-    const { act, unmount } = render(<App />)
-
-    expect(screen.getByText("retained")).toBeInTheDocument()
-    expect(log).toStrictEqual([{ value: "retained" }])
-
-    act(() => tick.write(1))
-
-    expect(log).toHaveLength(2)
-    expect(log[1]).toBe(log[0])
-
-    unmount()
+    expect(() => render(<App />)).toThrow(
+      new Error('Cannot call "useRef" inside a "use" reader callback.'),
+    )
   })
 })
 

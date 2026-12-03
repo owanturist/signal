@@ -320,7 +320,7 @@ const Filter = ({ label }: { label: string }) => {
 
 ### Signals and effects
 
-`use(signal)` returns the signal's value and tracks the rendering component, the `useMemo` factory, or the `useEffect` listener. Signal and reader calls are untracked inside the `useRef` initializer, the cleanup function returned by a `useEffect` listener, and callbacks passed to DOM props such as `ref` and `onClick`. Synchronous helpers, `keyed` callbacks, and nested reader callbacks share their caller's monitor. Calls in timers, promise continuations, manually registered event listeners, and ordinary outside code throw rather than silently reading untracked. Reading a signal that holds a promise returns that promise; use it separately during render to suspend.
+`use(signal)` returns the signal's value and tracks the rendering component, the `useMemo` factory, or the `useEffect` listener. Signal and reader calls are untracked inside the `useRef` initializer, the cleanup function returned by a `useEffect` listener, and callbacks passed to DOM props such as `ref` and `onClick`. Synchronous helpers, `keyed` callbacks, and nested reader callbacks share their caller's monitor. Register hooks outside `use(reader)` callbacks and any synchronous helpers they call. Calls in timers, promise continuations, manually registered event listeners, and ordinary outside code throw rather than silently reading untracked. Reading a signal that holds a promise returns that promise; use it separately during render to suspend.
 
 `use((monitor) => result)` supplies the active monitor for custom readers or multiple reads. For reads outside signal-dom's synchronous callbacks, use `untracked(signal)` or `untracked((monitor) => result)` from `@owanturist/signal`. It can also bypass tracking during render or an effect.
 
@@ -417,8 +417,6 @@ The [tests](./tests) cover these contracts. DOM tests use Testing Library querie
 
 ## Roadmap
 
-**Forbid hook registration inside `use(reader)`.** Reject calls to `useRef`, `useMemo`, `useEffect`, and future lifecycle hooks from reader callbacks, including nested readers and synchronous helpers they call. Keep the caller’s monitor and existing rules for signal, context, and promise reads. Update the execution-context contracts and existing tests when the restriction lands.
-
 **`useEvent` hook.** Register a callback during render and return a stable function that can be passed through props, attached to a JSX event, or scheduled with a timer. Each call runs the latest committed callback without a dependency array. Invoking it during render throws before the callback runs. During synchronous callback execution, `use(signal)` and `use(reader)` receive an untracked monitor and `use(Context)` reads from the registering component’s provider environment without subscribing. Handle promises with `await` and `try/catch`. `use(promise)` remains render-only, and the supplied monitor and provider environment expire when the synchronous call returns. Add the callback as an execution context in the contracts.
 
 **Portals.** Render children into a separate DOM container while preserving their place in the component tree, including context, lifecycle ownership, boundaries, and scheduling within the originating root. Support updates and cleanup when the portal is removed or its target changes. Decide event propagation semantics explicitly, including how portals interact with any future event delegation.
@@ -447,7 +445,7 @@ Group coverage by distinct behavior rather than repeating it for every element. 
 
 **Nested reader suspension restoration.** Extend the existing nested `use` coverage with explicit monitor and owner restoration checks after a nested promise read suspends during render, including fallback and subsequent render work. Reuse the existing render/effect signal-reader monitor, caught-error, promise-settlement, and unchanged promise-return tests. Nested context reads belong with the context feature.
 
-**Hook registration inside hook callbacks.** Cover direct registration for every outer/inner hook pair, distinguishing initializers, memo factories, listeners, and cleanup. Reuse existing cases. Cover the planned `use(reader)` restriction in the reader execution-context cells. Add each future hook on both axes and introduce columns for its distinct callback stages.
+**Hook registration inside hook callbacks.** Cover direct registration for every outer/inner hook pair, distinguishing initializers, memo factories, listeners, and cleanup. Reuse existing cases. Add each future hook on both axes and introduce columns for its distinct callback stages.
 
 **Conditional render callback tracking.** Cover callbacks passed through props or children that are skipped and reactivated, switch signal dependencies, or are supplied as children. Reuse the existing model-level/parent-ref source, shared-callback, and forwarding tests. Verify that the same `use`-reading callback tracks an effect when called by its listener, reads untracked during initialization, cleanup, or DOM ref callbacks, and rejects ordinary outside calls.
 
