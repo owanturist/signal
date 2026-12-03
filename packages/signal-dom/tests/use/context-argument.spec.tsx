@@ -79,6 +79,7 @@ describe("component-render", () => {
 
   it("rejects an absent required provider even when its value type includes undefined", () => {
     const Required = createContext<string | undefined>()
+    Required.displayName = undefined
 
     const Content = () => use(Required)
 
@@ -87,7 +88,7 @@ describe("component-render", () => {
     )
   })
 
-  it("names the missing required context", () => {
+  it("uses the explicit display name for the missing required context", () => {
     const Value = createContext<string>()
     Value.displayName = "Theme"
 
@@ -114,7 +115,9 @@ describe("use-reader-callback (use(reader))", () => {
       </Value>
     )
 
-    expect(() => render(<App />)).toThrow(new Error("A required context has no matching provider."))
+    expect(() => render(<App />)).toThrow(
+      new Error('Required context "Value" has no matching provider.'),
+    )
     expect(log).toStrictEqual(["reader"])
   })
 
@@ -127,7 +130,7 @@ describe("use-reader-callback (use(reader))", () => {
     const Content = () => {
       log.push(use(() => use(Value)))
       expect(() => use(() => use(Missing))).toThrow(
-        new Error("A required context has no matching provider."),
+        new Error('Required context "Missing" has no matching provider.'),
       )
 
       return <p>{use(Value)}</p>

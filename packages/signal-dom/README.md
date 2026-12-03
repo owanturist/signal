@@ -258,7 +258,9 @@ Panel.Provider = PanelMode
 const ModeLabel = () => <span>{use(Panel)}</span>
 ```
 
-Components and contexts have an optional, writable `displayName`. Set it to identify a missing required provider in an error such as `Required context "Panel" has no matching provider.` A context alias uses the wrapper component's name when set, then the context's name. Unnamed required contexts use a generic message.
+Components and contexts have an optional, writable `displayName`. The compiler gives `const Theme = createContext()` the display name `"Theme"` in development and production. This works for direct calls to named or namespace imports from `@owanturist/signal-dom`. Assign `Theme.displayName` to override it.
+
+A missing required provider produces an error such as `Required context "Theme" has no matching provider.` A context alias uses the wrapper component's `displayName` when set, then the context's. Unnamed required contexts use a generic message.
 
 ### Signals first, updates stay local
 

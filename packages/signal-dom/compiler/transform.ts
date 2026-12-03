@@ -27,7 +27,7 @@ type Program = ESTree.Program
 type Comment = ParseResult["comments"][number]
 
 type HookName = keyof typeof HOOK_ARITY
-type RuntimeName = HookName | "scopeHook" | "scopeMethod"
+type RuntimeName = HookName | "scopeHook" | "scopeMethod" | "setContextDisplayName"
 
 interface HookEdits {
   readonly source: string
@@ -102,6 +102,39 @@ function target(call: CallExpression, scopes: ScopeTracker) {
   }
 
   return callee.type === "MemberExpression" ? memberTarget(callee, scopes) : null
+}
+
+function isContextFactory(callee: Expression, scopes: ScopeTracker): boolean {
+  if (callee.type === "Identifier") {
+    const binding = imported(scopes, callee.name)
+
+    return binding?.module === SIGNAL_DOM_MODULE && binding.name === "createContext"
+  }
+
+  if (callee.type === "MemberExpression" && memberName(callee) === "createContext") {
+    const receiver = unwrap(callee.object)
+    const binding = receiver.type === "Identifier" ? imported(scopes, receiver.name) : null
+
+    return binding?.module === SIGNAL_DOM_MODULE && binding.namespace
+  }
+
+  return false
+}
+
+function nameContext(node: ESTree.VariableDeclarator, scopes: ScopeTracker, edits: HookEdits) {
+  if (node.id.type !== "Identifier" || node.init == null) {
+    return
+  }
+
+  const call = unwrap(node.init)
+
+  if (call.type === "CallExpression" && isContextFactory(unwrap(call.callee), scopes)) {
+    edits.output.prependLeft(
+      call.start,
+      `${edits.helper("setContextDisplayName")}(${JSON.stringify(node.id.name)}, `,
+    )
+    edits.output.appendLeft(call.end, ")")
+  }
 }
 
 function hasOptionalChain(expression: Expression): boolean {
@@ -272,7 +305,8 @@ function addRuntimeImports(
 }
 
 /**
- * Routes signal-dom hooks through compiler-only entry points and scopes custom `use*` hooks.
+ * Routes built-in hooks through compiler-only entry points, scopes custom hooks,
+ * and names contexts from their variable bindings.
  * Oxc supplies the syntax tree; source edits preserve formatting and original mappings.
  * Returns null for unchanged modules.
  */
@@ -311,6 +345,8 @@ function transformHooks(source: string, options: TransformOptions) {
     leave(node) {
       if (node.type === "CallExpression") {
         compileCall(node, scopes, edits)
+      } else if (node.type === "VariableDeclarator") {
+        nameContext(node, scopes, edits)
       }
     },
   })

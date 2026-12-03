@@ -150,7 +150,7 @@ describe("component-render", () => {
     const Content = () => <p>{use(reference)}</p>
 
     expect(() => render(<Content />)).toThrow(
-      new Error("A required context has no matching provider."),
+      new Error('Required context "Provider" has no matching provider.'),
     )
   })
 

@@ -23,5 +23,14 @@ function scopeMethod(id: Key, receiver: object, property: PropertyKey) {
     runInScope(id, () => Reflect.apply(hook, receiver, args))
 }
 
+function setContextDisplayName<TContext extends { displayName?: string }>(
+  name: string,
+  context: TContext,
+): TContext {
+  context.displayName = name
+
+  return context
+}
+
 export { useEffect, useRef } from "./compiled-hooks"
-export { scopeHook, scopeMethod }
+export { scopeHook, scopeMethod, setContextDisplayName }

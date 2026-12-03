@@ -12,7 +12,7 @@ interface HooksOptions {
 }
 
 /**
- * Assigns hook identities before Vite strips TypeScript or lowers JSX.
+ * Assigns hook identities and context display names before Vite strips TypeScript or lowers JSX.
  */
 function signalDomHooks(options: HooksOptions = {}): Plugin {
   const filter = createFilter(options.include, options.exclude)
