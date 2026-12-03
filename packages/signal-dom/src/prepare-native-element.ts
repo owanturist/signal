@@ -77,7 +77,7 @@ function commitNativeElement(
   context: RenderContext,
 ): void {
   placeChildren(dom, children)
-  patchProps(scheduler, dom, previous, next, context.errorBoundary)
+  patchProps(scheduler, dom, previous, next, context.errorBoundary, context.providers)
   validateRef(next.ref)
 
   if (scope !== null && dom.localName === "select" && "value" in next) {

@@ -24,6 +24,8 @@ class Scheduler {
   private readonly pendingBindings = new Set<Binding>()
   private readonly pendingEffects = new Set<Runnable>()
   private readonly pendingCommits: Array<VoidFunction> = []
+  private readonly pendingContexts: Array<VoidFunction> = []
+  private readonly pendingSubscriptions: Array<VoidFunction> = []
   private readonly pendingRefs: Array<VoidFunction> = []
   private errorListeners: Set<(error: unknown) => void> | undefined
   private isScheduled = false
@@ -85,6 +87,18 @@ class Scheduler {
     }
   }
 
+  public scheduleContext(publish: VoidFunction): void {
+    if (!this.isDisposed) {
+      this.pendingContexts.push(publish)
+    }
+  }
+
+  public scheduleSubscription(subscribe: VoidFunction): void {
+    if (!this.isDisposed) {
+      this.pendingSubscriptions.push(subscribe)
+    }
+  }
+
   public scheduleRef(ref: VoidFunction): void {
     if (!this.isDisposed) {
       this.pendingRefs.push(ref)
@@ -94,10 +108,14 @@ class Scheduler {
   public checkpoint(): VoidFunction {
     const commits = this.pendingCommits.length
     const refs = this.pendingRefs.length
+    const contexts = this.pendingContexts.length
+    const subscriptions = this.pendingSubscriptions.length
 
     return () => {
       this.pendingCommits.length = commits
       this.pendingRefs.length = refs
+      this.pendingContexts.length = contexts
+      this.pendingSubscriptions.length = subscriptions
     }
   }
 
@@ -106,6 +124,20 @@ class Scheduler {
    * updated the DOM. Initial effects remain synchronous without flushing writes.
    */
   public finishRender(): void {
+    for (const publish of this.pendingContexts.splice(0)) {
+      if (this.isDisposed) {
+        return
+      }
+      publish()
+    }
+
+    for (const subscribe of this.pendingSubscriptions.splice(0)) {
+      if (this.isDisposed) {
+        return
+      }
+      subscribe()
+    }
+
     for (const ref of this.pendingRefs.splice(0)) {
       if (this.isDisposed) {
         return
@@ -152,6 +184,8 @@ class Scheduler {
       this.isFlushing = false
       this.pendingCommits.length = 0
       this.pendingRefs.length = 0
+      this.pendingContexts.length = 0
+      this.pendingSubscriptions.length = 0
     }
   }
 
@@ -174,6 +208,8 @@ class Scheduler {
     this.pendingEffects.clear()
     this.pendingCommits.length = 0
     this.pendingRefs.length = 0
+    this.pendingContexts.length = 0
+    this.pendingSubscriptions.length = 0
   }
 
   private requestFlush(): void {

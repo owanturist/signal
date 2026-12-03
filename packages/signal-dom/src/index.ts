@@ -28,6 +28,10 @@ export { useEffect, useRef } from "./hooks"
 export { keyed } from "./owner"
 export { use } from "./use"
 
+// Context providers
+
+export { type Context, type OptionalContext, type RequiredContext, createContext } from "./context"
+
 // Async components and boundaries
 
 export {

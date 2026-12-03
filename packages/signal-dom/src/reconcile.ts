@@ -1,4 +1,6 @@
 import { ErrorBoundary, SuspenseBoundary } from "./boundaries"
+import { isContext } from "./context"
+import { EMPTY_PROVIDERS, ProviderState } from "./context-environment"
 import { type DomScope, insert, placeChildren } from "./dom"
 import { Instance, type RenderContext } from "./instance"
 import { type ComponentElement, type Node, h, isChildArray } from "./node"
@@ -12,7 +14,11 @@ import type { Scheduler } from "./scheduler"
 import { SignalChild } from "./signal-child"
 import { Suspension } from "./use"
 
-const ROOT_CONTEXT: RenderContext = { boundary: null, errorBoundary: null }
+const ROOT_CONTEXT: RenderContext = {
+  boundary: null,
+  errorBoundary: null,
+  providers: EMPTY_PROVIDERS,
+}
 
 function prepareComponent(
   scheduler: Scheduler,
@@ -31,6 +37,17 @@ function prepareComponent(
 
   preparation.track(instance, attempt, !same)
 
+  let descendants = context
+
+  if (isContext(next.type)) {
+    instance.provider ??= new ProviderState(next.props.value)
+    preparation.provide(instance.provider, next.props.value)
+
+    const providers = new Map(context.providers)
+    providers.set(next.type, instance.provider)
+    descendants = { ...context, providers }
+  }
+
   const boundary = next.type === SuspenseBoundary || next.type === ErrorBoundary
   const outputPlan = boundary
     ? prepareBoundary(scheduler, instance, attempt, context, preparation)
@@ -38,8 +55,8 @@ function prepareComponent(
         scheduler,
         instance,
         instance.output,
-        instance.evaluate(attempt),
-        context,
+        instance.evaluate(attempt, preparation.values),
+        descendants,
         preparation,
       )
 
@@ -57,6 +74,11 @@ function prepareComponent(
     }
 
     instance.commit(attempt)
+
+    if (instance.provider !== undefined) {
+      const { provider } = instance
+      scheduler.scheduleContext(() => provider.signal.write({ value: next.props.value }))
+    }
 
     return { kind: "component", instance }
   }

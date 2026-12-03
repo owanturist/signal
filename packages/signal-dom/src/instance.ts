@@ -1,5 +1,13 @@
 import { MonitorFactory } from "@owanturist/signal/monitor-factory"
 
+import {
+  type ContextReads,
+  type ContextValues,
+  type ProviderEnvironment,
+  type ProviderState,
+  runWithProviders,
+  subscribeContexts,
+} from "./context-environment"
 import { type DomScope, insert, rangeScope, remove } from "./dom"
 import type { EffectSlot } from "./effect-slot"
 import { captureError } from "./error-handler"
@@ -21,6 +29,7 @@ type Slot =
 interface RenderContext {
   readonly boundary: Instance | null
   readonly errorBoundary: Instance | null
+  readonly providers: ProviderEnvironment
 }
 
 interface Attempt {
@@ -30,6 +39,7 @@ interface Attempt {
   readonly disconnect: VoidFunction
   readonly slots: Map<string, Slot>
   readonly updates: Array<VoidFunction>
+  readonly contextReads: ContextReads
   committed: boolean
 }
 
@@ -52,6 +62,7 @@ class Instance {
   public anchor: Comment | null = null
   public output: Rendered = null
   public isMounted = true
+  public provider: ProviderState | undefined
   private boundaryState: BoundaryState | undefined
   private readonly pendingCommits = new Set<VoidFunction>()
   private disconnect: VoidFunction = () => undefined
@@ -107,6 +118,7 @@ class Instance {
       }),
       slots: new Map(),
       updates: [],
+      contextReads: new Map(),
       committed: false,
     }
 
@@ -115,14 +127,20 @@ class Instance {
     return attempt
   }
 
-  public evaluate(attempt: Attempt): Node {
+  public evaluate(attempt: Attempt, values: ContextValues): Node {
     this.attempt = attempt
 
     try {
-      return duringRender(() =>
-        runWithMonitor(attempt.factory.create(), () =>
-          runAsOwner({ instance: this, scope: [] }, attempt.node.render),
-        ),
+      return runWithProviders(
+        attempt.context.providers,
+        () =>
+          duringRender(() =>
+            runWithMonitor(attempt.factory.create(), () =>
+              runAsOwner({ instance: this, scope: [] }, attempt.node.render),
+            ),
+          ),
+        values,
+        attempt.contextReads,
       )
     } finally {
       this.attempt = null
@@ -164,6 +182,16 @@ class Instance {
     this.node = attempt.node
     this.context = attempt.context
     this.pendingCommits.add(attempt.disconnect)
+    // Retire the previous render before provider signals publish. Context reads
+    // from this successful attempt subscribe afterward, avoiding a duplicate render.
+    this.disconnect()
+    this.disconnect = attempt.disconnect
+    this.scheduler.scheduleSubscription(() => {
+      if (this.isMounted) {
+        subscribeContexts(attempt.contextReads)
+        attempt.committed = true
+      }
+    })
 
     this.scheduler.scheduleCommit(() => {
       this.pendingCommits.delete(attempt.disconnect)
@@ -171,10 +199,6 @@ class Instance {
       if (!this.isMounted) {
         return
       }
-
-      this.disconnect()
-      this.disconnect = attempt.disconnect
-      attempt.committed = true
 
       for (const update of attempt.updates) {
         update()

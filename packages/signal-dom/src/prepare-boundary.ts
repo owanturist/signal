@@ -33,6 +33,7 @@ function prepareBoundary(
   const state = instance.boundary
   const suspense = next.type === SuspenseBoundary
   const childContext: RenderContext = {
+    ...context,
     boundary: context.boundary ?? instance,
     errorBoundary: suspense ? context.errorBoundary : instance,
   }
@@ -97,7 +98,11 @@ function prepareBoundary(
         instance,
         state.fallback,
         fallbackChild(next),
-        { boundary: context.boundary ?? instance, errorBoundary: context.errorBoundary },
+        {
+          ...context,
+          boundary: context.boundary ?? instance,
+          errorBoundary: context.errorBoundary,
+        },
         preparation,
       )
     : undefined
@@ -159,7 +164,11 @@ function prepareBoundary(
           instance,
           state.fallback,
           fallbackChild(next),
-          { boundary: context.boundary ?? instance, errorBoundary: context.errorBoundary },
+          {
+            ...context,
+            boundary: context.boundary ?? instance,
+            errorBoundary: context.errorBoundary,
+          },
           preparation,
         )(scope)
 

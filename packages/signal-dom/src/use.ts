@@ -1,5 +1,7 @@
 import type { Monitor, ReadableSignal } from "@owanturist/signal"
 
+import { type Context, getContext } from "./context"
+import { readContext } from "./context-environment"
 import { getOwner, getUseMonitor } from "./owner"
 import { readSignal } from "./readable-signal"
 
@@ -128,14 +130,22 @@ function recordPromise(promise: PromiseLike<unknown>): PromiseRecord {
   return record
 }
 
-function isPromiseLike<TValue>(
-  source: ReadableSignal<TValue> | ((monitor: Monitor) => TValue) | PromiseLike<TValue>,
-): source is PromiseLike<TValue> {
+interface ContextReference<TValue> {
+  // biome-ignore lint/style/useNamingConvention: Provider is a public JSX component property
+  readonly Provider: Context<TValue>
+}
+
+function isPromiseLike<TValue>(source: object): source is PromiseLike<TValue> {
   return "then" in source && typeof source.then === "function"
 }
 
 /**
- * Reads a signal, custom reader, or promise without requiring the hooks compiler.
+ * Reads a context, signal, custom reader, or promise without requiring the hooks compiler.
+ *
+ * Contexts resolve the executing component's nearest provider and return its value
+ * unchanged. An object or component with .Provider aliases that context.
+ * Required contexts throw without a matching provider. Optional contexts use
+ * their fallback. Provider value reads follow the same monitor rules as signals.
  *
  * Signals and reader callbacks track a component render or an effect listener,
  * and read untracked during a ref initializer, DOM ref callback, effect cleanup, or JSX event handler.
@@ -164,13 +174,36 @@ function isPromiseLike<TValue>(
  * Do not swallow suspension with try/catch; handle rejection on the promise or
  * with an ErrorBoundary.
  */
+// biome-ignore lint/style/useUnifiedTypeSignatures: context and provider-reference inference must precede ordinary callable reader inference
+function use<TValue>(source: Context<TValue> | ContextReference<TValue>): TValue
 function use<TValue>(
   source: ReadableSignal<TValue> | ((monitor: Monitor) => TValue) | PromiseLike<TValue>,
+): TValue
+function use<TValue>(
+  source:
+    | Context<TValue>
+    | ContextReference<TValue>
+    | ReadableSignal<TValue>
+    | ((monitor: Monitor) => TValue)
+    | PromiseLike<TValue>,
 ): TValue {
   const monitor = getUseMonitor()
+  const context = getContext(source)
+
+  if (context !== undefined) {
+    // biome-ignore lint/nursery/noUnsafeTypeAssertion: context overloads associate the provider with its exact value type
+    return readContext(context, monitor) as TValue
+  }
 
   if (!isPromiseLike(source)) {
-    return typeof source === "function" ? source(monitor) : readSignal(source, monitor)
+    if (typeof source === "function") {
+      // biome-ignore lint/nursery/noUnsafeTypeAssertion: contexts and provider references were handled before ordinary reader dispatch
+      const reader = source as (monitor: Monitor) => TValue
+      return reader(monitor)
+    }
+
+    // biome-ignore lint/nursery/noUnsafeTypeAssertion: provider references were resolved above, leaving only readable signals after callable and promise dispatch
+    return readSignal(source as ReadableSignal<TValue>, monitor)
   }
 
   getOwner("use(promise)")

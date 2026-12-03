@@ -41,7 +41,13 @@ function useEffect(
   } else {
     owner.instance.store(
       identity,
-      new EffectSlot(listener, dependencies, owner.instance.scheduler, owner.instance.captureError),
+      new EffectSlot(
+        listener,
+        dependencies,
+        owner.instance.scheduler,
+        owner.instance.captureError,
+        () => owner.instance.context.providers,
+      ),
     )
   }
 }

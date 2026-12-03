@@ -1,5 +1,5 @@
 import type { Monitor, ReadableSignal } from "@owanturist/signal"
-import { use, useEffect, useRef } from "@owanturist/signal-dom"
+import { type Context, use, useEffect, useRef } from "@owanturist/signal-dom"
 
 const Ref = () => {
   useRef(0)
@@ -25,4 +25,8 @@ function readPromise<TValue>(promise: PromiseLike<TValue>): TValue {
   return use(promise)
 }
 
-export { Effect, Ref, readPromise, readReader, readSignal }
+function readContext<TValue>(context: Context<TValue>): TValue {
+  return use(context)
+}
+
+export { Effect, Ref, readContext, readPromise, readReader, readSignal }

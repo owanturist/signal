@@ -1,5 +1,6 @@
 import type { WritableSignal } from "@owanturist/signal"
 
+import { type ProviderEnvironment, runWithProviders } from "./context-environment"
 import { runWithMonitor, untrackedMonitor } from "./monitor"
 import { runAsOwner } from "./owner"
 
@@ -33,7 +34,7 @@ function validateRef(ref: unknown): void {
   }
 }
 
-function writeRef(ref: unknown, element: Element | null): void {
+function writeRef(ref: unknown, element: Element | null, providers: ProviderEnvironment): void {
   if (ref == null) {
     return
   }
@@ -42,14 +43,16 @@ function writeRef(ref: unknown, element: Element | null): void {
     throw new TypeError("ref must be a writable signal or a callback.")
   }
 
-  runAsOwner(null, () =>
-    runWithMonitor(typeof ref === "function" ? untrackedMonitor : null, () => {
-      if (typeof ref === "function") {
-        ref(element)
-      } else {
-        ref.write(element)
-      }
-    }),
+  runWithProviders(providers, () =>
+    runAsOwner(null, () =>
+      runWithMonitor(typeof ref === "function" ? untrackedMonitor : null, () => {
+        if (typeof ref === "function") {
+          ref(element)
+        } else {
+          ref.write(element)
+        }
+      }),
+    ),
   )
 }
 

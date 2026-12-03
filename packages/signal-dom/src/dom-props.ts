@@ -1,4 +1,5 @@
 // biome-ignore lint/style/noExcessiveLinesPerFile: Keep native property application and its lifecycle cleanup together.
+import { EMPTY_PROVIDERS, type ProviderEnvironment, runWithProviders } from "./context-environment"
 import { CONTROLLED_PROPERTIES, disposeBindings, patchBinding } from "./dom-bindings"
 import { writeRef } from "./dom-refs"
 import { captureError } from "./error-handler"
@@ -22,7 +23,11 @@ const MS_PREFIX = /^ms-/u
 const STYLE_VENDOR_PREFIX = /^(?:Webkit|Moz|ms|O)(?<initial>[A-Z])/u
 const POINTER_CAPTURE_EVENTS = new Set(["onGotPointerCapture", "onLostPointerCapture"])
 const listeners = new WeakMap<Element, Map<string, Handler>>()
-const attachedRefs = new WeakMap<Element, unknown>()
+const attachedRefs = new WeakMap<
+  Element,
+  { readonly ref: unknown; providers: ProviderEnvironment }
+>()
+const providers = new WeakMap<Element, ProviderEnvironment>()
 const errorBoundaries = new WeakMap<Element, Instance | null>()
 const CONTENT_PROPERTIES = new Set(["innerHTML", "outerHTML", "textContent", "children"])
 const ENUMERATED_ATTRIBUTES = new Set(["contenteditable", "draggable", "spellcheck", "translate"])
@@ -141,7 +146,9 @@ function patchEvent(element: Element, name: string, value: unknown): void {
     callback: value,
     listener: (event) =>
       runAsOwner(null, () =>
-        runWithMonitor(untrackedMonitor, () => Reflect.apply(handler.callback, element, [event])),
+        runWithProviders(providers.get(element) ?? EMPTY_PROVIDERS, () =>
+          runWithMonitor(untrackedMonitor, () => Reflect.apply(handler.callback, element, [event])),
+        ),
       ),
   }
   const next = handlers ?? new Map<string, Handler>()
@@ -291,8 +298,14 @@ function patchProps(
   previous: Props,
   next: Props,
   errorBoundary: Instance | null,
+  environment: ProviderEnvironment,
 ): void {
   errorBoundaries.set(element, errorBoundary)
+  providers.set(element, environment)
+  const attached = attachedRefs.get(element)
+  if (attached !== undefined) {
+    attached.providers = environment
+  }
 
   runWithMonitor(null, () => {
     for (const name of Object.keys(previous)) {
@@ -334,10 +347,11 @@ function patchRef(element: Element, previous: unknown, next: unknown): void {
       const attached = attachedRefs.get(element)
 
       attachedRefs.delete(element)
-      writeRef(attached, null)
+      writeRef(attached?.ref, null, attached?.providers ?? EMPTY_PROVIDERS)
       // Retain attempted attachments too: a callback may assign the element before throwing.
-      attachedRefs.set(element, next)
-      writeRef(next, element)
+      const environment = providers.get(element) ?? EMPTY_PROVIDERS
+      attachedRefs.set(element, { ref: next, providers: environment })
+      writeRef(next, element, environment)
     } catch (error) {
       if (!captureError(errorBoundaries.get(element) ?? null, error)) {
         throw error
@@ -360,13 +374,14 @@ function disposeProps(element: Element): void {
   attachedRefs.delete(element)
 
   try {
-    writeRef(attached, null)
+    writeRef(attached?.ref, null, attached?.providers ?? EMPTY_PROVIDERS)
   } catch (error) {
     if (!captureError(errorBoundaries.get(element) ?? null, error)) {
       throw error
     }
   } finally {
     errorBoundaries.delete(element)
+    providers.delete(element)
   }
 }
 

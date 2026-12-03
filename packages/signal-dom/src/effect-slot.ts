@@ -1,6 +1,7 @@
 import type { Destructor } from "@owanturist/signal"
 import { MonitorFactory } from "@owanturist/signal/monitor-factory"
 
+import { type ProviderEnvironment, runWithProviders } from "./context-environment"
 import { runWithMonitor, untrackedMonitor } from "./monitor"
 import { runAsOwner } from "./owner"
 import type { Scheduler } from "./scheduler"
@@ -25,6 +26,7 @@ class EffectSlot {
     public dependencies: ReadonlyArray<unknown> | undefined,
     private readonly scheduler: Scheduler,
     private readonly onError: (error: unknown) => boolean,
+    private readonly providers: () => ProviderEnvironment,
   ) {}
 
   public commit(): void {
@@ -60,7 +62,9 @@ class EffectSlot {
     }
     // a fresh monitor drops the previous run's signal dependencies
     try {
-      this.cleanup = runAsOwner(null, () => runWithMonitor(this.factory.create(), this.listener))
+      this.cleanup = runWithProviders(this.providers(), () =>
+        runAsOwner(null, () => runWithMonitor(this.factory.create(), this.listener)),
+      )
       if (this.cleanup !== undefined && typeof this.cleanup !== "function") {
         const result: unknown = this.cleanup
         this.cleanup = undefined
@@ -96,7 +100,9 @@ class EffectSlot {
 
     if (typeof cleanup === "function") {
       try {
-        runAsOwner(null, () => runWithMonitor(untrackedMonitor, cleanup))
+        runWithProviders(this.providers(), () =>
+          runAsOwner(null, () => runWithMonitor(untrackedMonitor, cleanup)),
+        )
       } catch (error) {
         if (!this.onError(error)) {
           throw error

@@ -182,6 +182,82 @@ declare module "@owanturist/signal-dom" {
 
 TypeScript gives JSX expressions a shared element type, so a slot cannot enforce the original tag or props of `<Content />`. Use component slots or render callbacks to check their accepted props instead. TypeScript also skips unknown hyphenated JSX attributes, including arbitrary `data-*` values; typed props objects and `h` check those values.
 
+### Context
+
+Define contexts once, outside rendering. With no fallback, a context requires a provider; an explicit fallback makes it optional, including `undefined`:
+
+```tsx
+import { Signal } from "@owanturist/signal"
+import { createContext, use } from "@owanturist/signal-dom"
+
+const Count = createContext<Signal<number>>()
+const Theme = createContext("light")
+const count = Signal(0)
+
+const Counter = () => {
+  const count = use(Count)
+
+  return (
+    <button type="button" onClick={() => count.write((value) => value + 1)}>
+      {use(Theme)}: {count}
+    </button>
+  )
+}
+
+const App = () => (
+  <Count value={count}>
+    <Theme value="dark">
+      <Counter />
+    </Theme>
+  </Count>
+)
+```
+
+`use(Context)` returns the nearest provider's value. An absent required provider throws to the nearest error boundary; an optional context returns its fallback. `createContext<string>(undefined)` creates an optional `string | undefined` context. Provider values remain required props, and supplying `undefined` is distinct from omitting a provider.
+
+Values are passed unchanged. Here `use(Count)` returns the signal itself; rendering it as a child subscribes to its value. Functions and promises are also returned unchanged. Changes to a provider's value use `Object.is` and notify consumers through an internal signal: render reads subscribe the component, effect reads subscribe the effect, and initializer, cleanup, DOM ref, and JSX handler reads are untracked. Timers and promise continuations cannot read context through `use`.
+
+**A context read uses the provider scope where the code runs.** JSX evaluates `{use(Theme)}` and `{use(() => use(Theme))}` immediately while building the element. Inside the JSX returned by `App`, those calls see the providers above `App`. The `<Theme>` that `App` returns becomes available when the renderer processes its descendants. At module scope, both calls throw because there is no active render or callback.
+
+Render a child component to read the new value during render. A DOM ref callback runs during commit, and a JSX event handler runs when the event is dispatched. Both can read the button's provider even when the button is a direct child.
+
+```tsx
+const ThemeLabel = () => <span>{use(() => use(Theme))}</span>
+
+const App = () => (
+  <Theme value="dark">
+    {/* {use(() => use(Theme))} would read App's outer theme or "light". */}
+    <ThemeLabel />
+    <button
+      type="button"
+      ref={(button) => {
+        if (button !== null) {
+          button.dataset.theme = use(Theme) // "dark" on attach
+        }
+      }}
+      onClick={() => {
+        console.log(use(Theme)) // "dark" on click
+      }}
+    >
+      Log theme
+    </button>
+  </Theme>
+)
+```
+
+An object or component can alias a context through `.Provider`. `use(Panel)` and `use(PanelMode)` read the same nearest provider. Keep `PanelMode` module-local when callers only need the `Panel` API.
+
+```tsx
+const PanelMode = createContext("summary")
+
+const Panel = ({ children }: { children?: Node }) => (
+  <PanelMode value="details">{children}</PanelMode>
+)
+Panel.Provider = PanelMode
+
+const ModeLabel = () => <span>{use(Panel)}</span>
+```
+
 ### Signals first, updates stay local
 
 Signals are first class inputs to rendering. Pass them directly as children or DOM attributes and properties to keep updates focused on the affected region or property:
@@ -296,9 +372,9 @@ The [tests](./tests) cover these contracts. DOM tests use Testing Library querie
 
 ## Roadmap
 
-**Context.** Introduce typed context providers and `use(context)` to read the closest provider's value during rendering. Complete this before adding contextual error boundary access.
+**Component display names.** Add an optional, writable `displayName` to `Component`, including the provider function returned by `createContext`. For missing required providers, `use(Context)` uses the context’s display name when set. When `use(Wrapper)` resolves `Wrapper.Provider`, prefer the wrapper’s display name and fall back to the context’s display name. Keep the generic error when neither name is set.
 
-**Error boundary context (after context).** Expose the closest boundary's `{ error, reset }` through `use(ErrorBoundary)`, including inside fallback descendants, and introduce fallback render functions without arguments. Add explicit `reset()` alongside automatic recovery when child inputs change. Errors in a fallback must still reach an enclosing boundary.
+**Error boundary context.** Expose the closest boundary's `{ error, reset }` through `use(ErrorBoundary)`, including inside fallback descendants, and introduce fallback render functions without arguments. Add explicit `reset()` alongside automatic recovery when child inputs change. Errors in a fallback must still reach an enclosing boundary.
 
 **Portals.** Render children into a separate DOM container while preserving their place in the component tree, including context, lifecycle ownership, boundaries, and scheduling within the originating root. Support updates and cleanup when the portal is removed or its target changes. Decide event propagation semantics explicitly, including how portals interact with any future event delegation.
 
@@ -307,6 +383,10 @@ The [tests](./tests) cover these contracts. DOM tests use Testing Library querie
 **Lazy-loaded static JSX.** Allow `lazy` to load static JSX exports such as `export default <div>hello</div>`, alongside component functions, for both default and named exports. Preserve prop inference for functions; static JSX accepts no component props. Shared exports must produce independent DOM and lifecycle instances at each rendered location while retaining the wrapper's shared loader cache and boundary behavior.
 
 **Suspense fallback update isolation.** Update a fallback's own dependencies without retrying unchanged suspended content. Preserve retries when content props or reactive dependencies change, or its pending promises settle, and continue routing fallback errors and suspensions to enclosing boundaries. Update the contracts and tests to verify this isolation instead of requiring extra content renders.
+
+**`useMemo` hook.** Cache a computed value across renders while its dependencies stay unchanged. Support conditional and keyed calls through the same identity and lifecycle rules as other hooks.
+
+**Research: static context requirements.** Explore compiler analysis of context requirements across components, custom hooks, and callbacks, with diagnostics for missing required providers. Combine consumption across reachable branches and intersect provider guarantees across paths where a child slot renders. Resolve requirements within their actual provider scope: returned providers cannot satisfy the component's own reads or sibling consumers. Preserve callback execution ownership and transitive requirements across modules. Assess TypeScript or lint integration, distinguishing verified coverage, missing providers, and unknown dynamic composition.
 
 ## Test coverage roadmap
 
@@ -344,8 +424,12 @@ After completing the feature and test coverage roadmaps, establish repeatable pe
 
 **Event delegation.** Consider sharing native event listeners within each mounted root. Benchmark listener setup, updates, teardown, memory, and dispatch time against the current direct listeners. Account for propagation, capture, non-bubbling events, `currentTarget`, and independent roots before deciding whether the gains justify the added complexity.
 
+**Skip parent-driven renders for components without props.** Benchmark a fast path for reusing committed output when the component type, key, and provider scope are unchanged and neither render supplies props or children. Preserve updates from signals and context, and retries from promise settlement.
+
+**Component `memo` wrapper.** Add an opt-in higher-order function that skips parent-driven renders when the component's props are unchanged. Define how props and children are compared, and preserve independently scheduled updates and retries.
+
 ## Open questions
 
 - Improve loop detection so large batches of independent updates do not hit a total-run cap.
-- Memoization and interruptible renders.
+- Interruptible renders.
 - Effect re-run ordering.
