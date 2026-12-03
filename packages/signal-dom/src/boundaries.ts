@@ -7,7 +7,14 @@ interface SuspenseBoundaryProps {
 
 interface ErrorBoundaryProps {
   readonly children?: Node
-  readonly fallback: Node
+  readonly fallback: Node | ((props: ErrorBoundaryFallbackProps) => Node)
+}
+
+interface ErrorBoundaryFallbackProps {
+  /** The value thrown by the failed content. */
+  readonly error: unknown
+  /** Schedules another attempt to render the failed content. */
+  readonly reset: VoidFunction
 }
 
 /**
@@ -21,9 +28,11 @@ const SuspenseBoundary: Component<SuspenseBoundaryProps> = ({ children }) => chi
  * Shows fallback for descendant render and effect errors, including rejected
  * promises read with use(). Changed child inputs or signal dependencies from a
  * failed render attempt retry the content automatically.
- * Errors or suspensions in fallback are handled by enclosing boundaries.
+ * A fallback render callback receives the thrown value and a reset function.
+ * Enclosing boundaries handle fallback errors and render-phase suspensions.
+ * A fallback rendered to recover from a DOM commit error must return without suspending.
  */
 const ErrorBoundary: Component<ErrorBoundaryProps> = ({ children }) => children
 
-export type { ErrorBoundaryProps, SuspenseBoundaryProps }
+export type { ErrorBoundaryFallbackProps, ErrorBoundaryProps, SuspenseBoundaryProps }
 export { ErrorBoundary, SuspenseBoundary }

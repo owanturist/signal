@@ -1,6 +1,7 @@
 import { type ReadableSignal, Signal } from "@owanturist/signal"
 import { ErrorBoundary, SuspenseBoundary, use, useEffect } from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
+import userEvent from "@testing-library/user-event"
 
 import { deferred, render } from "../helpers"
 
@@ -12,11 +13,9 @@ describe("initial", () => {
       throw new Error("failed")
     }
 
-    const Fallback = () => <p>{use(value.promise)}</p>
-
     const { act } = render(
       <SuspenseBoundary fallback={<p>loading fallback</p>}>
-        <ErrorBoundary fallback={<Fallback />}>
+        <ErrorBoundary fallback={() => <p>{use(value.promise)}</p>}>
           <Broken />
         </ErrorBoundary>
       </SuspenseBoundary>,
@@ -34,6 +33,28 @@ describe("initial", () => {
 })
 
 describe("update", () => {
+  it("replaces the error supplied to the same fallback when a retry throws a new value", () => {
+    const reason = Signal("first")
+
+    const Content = () => {
+      throw use(reason)
+    }
+
+    const { act } = render(
+      <ErrorBoundary fallback={({ error }) => <p role="alert">{String(error)}</p>}>
+        <Content />
+      </ErrorBoundary>,
+    )
+
+    const alert = screen.getByRole("alert")
+    expect(alert).toHaveTextContent("first")
+
+    act(() => reason.write("second"))
+
+    expect(screen.getByRole("alert")).toBe(alert)
+    expect(alert).toHaveTextContent("second")
+  })
+
   it("updates its own reads while retaining failed-content dependencies", () => {
     const log: Array<string> = []
 
@@ -119,6 +140,44 @@ describe("update", () => {
 })
 
 describe("enclosing-boundary", () => {
+  it("gives each nested fallback its own failure", () => {
+    const log: Array<unknown> = []
+
+    const innerFailure = new Error("inner failure")
+
+    const OuterContent = () => {
+      // biome-ignore lint/style/useThrowOnlyError: An undefined throw must also reach the fallback.
+      throw undefined
+    }
+
+    const InnerContent = () => {
+      throw innerFailure
+    }
+
+    render(
+      <ErrorBoundary
+        fallback={({ error }) => {
+          log.push(error)
+
+          return (
+            <ErrorBoundary
+              fallback={({ error }) => {
+                log.push(error)
+                return null
+              }}
+            >
+              <InnerContent />
+            </ErrorBoundary>
+          )
+        }}
+      >
+        <OuterContent />
+      </ErrorBoundary>,
+    )
+
+    expect(log).toStrictEqual([undefined, innerFailure])
+  })
+
   it("retains failed dependencies when a fallback error reaches an enclosing boundary", () => {
     const log: Array<string> = []
 
@@ -136,13 +195,13 @@ describe("enclosing-boundary", () => {
       return <h1>{value}</h1>
     }
 
-    const Fallback = () => {
-      throw new Error("fallback failed")
-    }
-
     const { act } = render(
       <ErrorBoundary fallback={<p>failed</p>}>
-        <ErrorBoundary fallback={<Fallback />}>
+        <ErrorBoundary
+          fallback={() => {
+            throw new Error("fallback failed")
+          }}
+        >
           <Content />
         </ErrorBoundary>
       </ErrorBoundary>,
@@ -216,5 +275,58 @@ describe("errors", () => {
 
     expect(screen.getByText("outer failed")).toBeInTheDocument()
     expect(screen.queryByText("inner failed")).not.toBeInTheDocument()
+  })
+})
+
+describe("event-handler", () => {
+  it("retries unchanged content when a fallback button calls reset", async () => {
+    const log: Array<string> = []
+
+    const user = userEvent.setup()
+    const failure = new Error("Not ready.")
+    let available = false
+
+    const Content = () => {
+      log.push("render")
+
+      if (!available) {
+        throw failure
+      }
+
+      return <p>ready</p>
+    }
+
+    render(
+      <ErrorBoundary
+        fallback={({ error, reset }) => (
+          <>
+            <p role="alert">{String(error)}</p>
+            <button type="button" onClick={reset}>
+              Retry
+            </button>
+          </>
+        )}
+      >
+        <Content />
+      </ErrorBoundary>,
+    )
+
+    expect(screen.queryByText("ready")).not.toBeInTheDocument()
+    expect(screen.getByRole("alert")).toHaveTextContent("Error: Not ready.")
+    expect(log).toStrictEqual(["render"])
+
+    await user.click(screen.getByRole("button", { name: "Retry" }))
+
+    expect(screen.queryByText("ready")).not.toBeInTheDocument()
+    expect(screen.getByRole("alert")).toHaveTextContent("Error: Not ready.")
+    expect(log).toStrictEqual(["render", "render"])
+
+    available = true
+    await user.click(screen.getByRole("button", { name: "Retry" }))
+
+    expect(screen.getByText("ready")).toBeInTheDocument()
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument()
+    expect(log).toStrictEqual(["render", "render", "render"])
   })
 })

@@ -1,5 +1,5 @@
-import { type Monitor, type ReadableSignal, Signal, untracked } from "@owanturist/signal"
-import { act, lazy, mount, use, useEffect, useRef } from "@owanturist/signal-dom"
+import { type ReadableSignal, Signal, untracked } from "@owanturist/signal"
+import { ErrorBoundary, act, lazy, mount, use, useEffect, useRef } from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 import userEvent from "@testing-library/user-event"
 
@@ -50,12 +50,12 @@ describe("component-render", () => {
   it.each([{ value: undefined }, { value: null }, { value: "metadata" }])(
     "reads signals with noncallable then metadata: $value",
     ({ value: then }) => {
-      const log: Array<Monitor> = []
+      const log: Array<string> = []
 
       const source = {
         then,
-        read(monitor: Monitor) {
-          log.push(monitor)
+        read() {
+          log.push("read")
           return 42
         },
       }
@@ -69,7 +69,7 @@ describe("component-render", () => {
       render(<Content />)
 
       expect(screen.getByText("42")).toBeInTheDocument()
-      expect(log).toHaveLength(1)
+      expect(log).toStrictEqual(["read"])
     },
   )
 })
@@ -825,6 +825,33 @@ describe("readable-read", () => {
         </button>,
       ),
     ).toThrow(new Error('Call "use" in the component body instead of a DOM property binding.'))
+  })
+})
+
+describe("error-fallback-callback", () => {
+  it("tracks the fallback without retrying failed content", () => {
+    const log: Array<string> = []
+
+    const source = Signal("first")
+
+    const Broken = () => {
+      log.push("content")
+      throw new Error("Failed.")
+    }
+
+    const { act } = render(
+      <ErrorBoundary fallback={() => <p>{use(source)}</p>}>
+        <Broken />
+      </ErrorBoundary>,
+    )
+
+    expect(screen.getByText("first")).toBeInTheDocument()
+    expect(log).toStrictEqual(["content"])
+
+    act(() => source.write("second"))
+
+    expect(screen.getByText("second")).toBeInTheDocument()
+    expect(log).toStrictEqual(["content"])
   })
 })
 

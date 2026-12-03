@@ -702,7 +702,7 @@ describe("use-reader-callback (use(reader))", () => {
     const { act, unmount } = render(<App />)
 
     expect(screen.getByText("retained")).toBeInTheDocument()
-    expect(log).toHaveLength(1)
+    expect(log).toStrictEqual([{ value: "retained" }])
 
     act(() => tick.write(1))
 
@@ -800,5 +800,44 @@ describe("lazy-loader", () => {
       new Error('Call "useRef" only while a component renders.'),
     )
     expect(log).toStrictEqual([])
+  })
+})
+
+describe("error-fallback-callback", () => {
+  it("initializes once across fallback renders", () => {
+    const log: Array<string> = []
+
+    const source = Signal("first")
+
+    const Broken = () => {
+      throw new Error("Failed.")
+    }
+
+    const { act } = render(
+      <ErrorBoundary
+        fallback={() => {
+          const value = useRef(() => {
+            log.push("init")
+            return use(source)
+          })
+
+          return (
+            <p>
+              {value}:{use(source)}
+            </p>
+          )
+        }}
+      >
+        <Broken />
+      </ErrorBoundary>,
+    )
+
+    expect(screen.getByText("first:first")).toBeInTheDocument()
+    expect(log).toStrictEqual(["init"])
+
+    act(() => source.write("second"))
+
+    expect(screen.getByText("first:second")).toBeInTheDocument()
+    expect(log).toStrictEqual(["init"])
   })
 })

@@ -1,5 +1,6 @@
 import { Signal } from "@owanturist/signal"
 import {
+  ErrorBoundary,
   SuspenseBoundary,
   keyed,
   lazy,
@@ -353,6 +354,25 @@ describe("render-callback-prop", () => {
 
     expect(screen.getByText("ready")).toBeInTheDocument()
     expect(log).toStrictEqual(["ready"])
+  })
+})
+
+describe("error-fallback-callback", () => {
+  it("reads the available value during fallback rendering", () => {
+    const promise = Promise.resolve("ready")
+    Object.assign(promise, { status: "fulfilled", value: "ready" })
+
+    const Broken = () => {
+      throw new Error("Failed.")
+    }
+
+    render(
+      <ErrorBoundary fallback={() => <p>{use(promise)}</p>}>
+        <Broken />
+      </ErrorBoundary>,
+    )
+
+    expect(screen.getByText("ready")).toBeInTheDocument()
   })
 })
 

@@ -1,4 +1,4 @@
-import { keyed, lazy, mount, use, useEffect, useRef } from "@owanturist/signal-dom"
+import { ErrorBoundary, keyed, lazy, mount, use, useEffect, useRef } from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 import userEvent from "@testing-library/user-event"
 
@@ -301,6 +301,38 @@ describe("render-callback-prop", () => {
     const Parent = () => <Content read={() => use(promise)} />
 
     await expect(async () => mount(<Parent />)).rejects.toBe(failure)
+  })
+})
+
+describe("error-fallback-callback", () => {
+  it("throws the exact reason into the enclosing boundary", () => {
+    const log: Array<unknown> = []
+
+    const reason = Symbol("Fallback promise failed.")
+    const promise = Promise.reject<never>(reason)
+    Object.assign(promise, { status: "rejected", reason })
+    promise.catch(() => undefined)
+
+    const Broken = () => {
+      throw new Error("Failed.")
+    }
+
+    render(
+      <ErrorBoundary
+        fallback={({ error }) => {
+          log.push(error)
+
+          return <p>outer fallback</p>
+        }}
+      >
+        <ErrorBoundary fallback={() => use(promise)}>
+          <Broken />
+        </ErrorBoundary>
+      </ErrorBoundary>,
+    )
+
+    expect(screen.getByText("outer fallback")).toBeInTheDocument()
+    expect(log).toStrictEqual([reason])
   })
 })
 

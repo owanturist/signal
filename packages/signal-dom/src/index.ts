@@ -36,6 +36,7 @@ export { type Context, type OptionalContext, type RequiredContext, createContext
 
 export {
   ErrorBoundary,
+  type ErrorBoundaryFallbackProps,
   type ErrorBoundaryProps,
   SuspenseBoundary,
   SuspenseBoundary as Suspense,

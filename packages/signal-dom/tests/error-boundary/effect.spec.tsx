@@ -5,7 +5,7 @@ import { screen } from "@testing-library/dom"
 import { render } from "../helpers"
 
 describe("initial", () => {
-  it("shows the fallback when the first run throws", () => {
+  it("passes the first effect run's error to the fallback", () => {
     const log: Array<string> = []
 
     const Content = () => {
@@ -19,7 +19,7 @@ describe("initial", () => {
     }
 
     const { act } = render(
-      <ErrorBoundary fallback={<p>failed</p>}>
+      <ErrorBoundary fallback={({ error }) => <p role="alert">{String(error)}</p>}>
         <Content />
       </ErrorBoundary>,
     )
@@ -29,7 +29,7 @@ describe("initial", () => {
 
     act(() => undefined)
 
-    expect(screen.getByText("failed")).toBeInTheDocument()
+    expect(screen.getByRole("alert")).toHaveTextContent("Error: effect failed")
     expect(log).toStrictEqual(["effect"])
   })
 })

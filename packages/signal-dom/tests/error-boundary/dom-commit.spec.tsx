@@ -5,7 +5,9 @@ import { screen } from "@testing-library/dom"
 import { render } from "../helpers"
 
 describe("initial", () => {
-  it("shows the fallback and discards queued refs and effects", ({ monitor }) => {
+  it("passes the commit error to the fallback and discards queued refs and effects", ({
+    monitor,
+  }) => {
     const log: Array<string> = []
 
     const element = Signal<Element | null>(null)
@@ -30,12 +32,14 @@ describe("initial", () => {
     }
 
     render(
-      <ErrorBoundary fallback={<p>failed</p>}>
+      <ErrorBoundary fallback={({ error }) => <p role="alert">{String(error)}</p>}>
         <Content />
       </ErrorBoundary>,
     )
 
-    expect(screen.getByText("failed")).toBeInTheDocument()
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      'TypeError: The "onClick" prop must be a function, null, or undefined.',
+    )
     expect(element.read(monitor)).toBeNull()
     expect(log).toStrictEqual([])
   })

@@ -1,7 +1,11 @@
-import { SuspenseBoundary } from "./boundaries"
+import {
+  type ErrorBoundaryFallbackProps,
+  type ErrorBoundaryProps,
+  SuspenseBoundary,
+} from "./boundaries"
 import { type DomScope, placeChildren } from "./dom"
 import type { Attempt, Instance, RenderContext } from "./instance"
-import type { ComponentElement, Node } from "./node"
+import { type ComponentElement, type Node, h } from "./node"
 import type { Plan, Preparation } from "./preparation"
 import { prepare } from "./reconcile"
 import { type Rendered, unmount } from "./rendered"
@@ -9,9 +13,30 @@ import { sameChild } from "./same-child"
 import type { Scheduler } from "./scheduler"
 import { Suspension } from "./use"
 
-function fallbackChild(node: ComponentElement): Node {
-  // biome-ignore lint/nursery/noUnsafeTypeAssertion: JSX validates the fallback of both built-in boundary components
-  return node.props.fallback as Node
+const RenderErrorFallback = ({
+  render,
+  props,
+}: {
+  readonly render: (props: ErrorBoundaryFallbackProps) => Node
+  readonly props: ErrorBoundaryFallbackProps
+}): Node => render(props)
+
+function fallbackChild(
+  node: ComponentElement,
+  failure: { readonly value: unknown } | undefined,
+  reset: () => void,
+): Node {
+  if (failure === undefined) {
+    // biome-ignore lint/nursery/noUnsafeTypeAssertion: A suspense fallback is a Node.
+    return node.props.fallback as Node
+  }
+
+  // biome-ignore lint/nursery/noUnsafeTypeAssertion: ErrorBoundary's props validate its fallback.
+  const fallback = node.props.fallback as ErrorBoundaryProps["fallback"]
+
+  return typeof fallback === "function"
+    ? h(RenderErrorFallback, { render: fallback, props: { error: failure.value, reset } })
+    : fallback
 }
 
 function hide(rendered: Rendered, scope: DomScope | null): void {
@@ -97,7 +122,7 @@ function prepareBoundary(
         scheduler,
         instance,
         state.fallback,
-        fallbackChild(next),
+        fallbackChild(next, failure, state.reset),
         {
           ...context,
           boundary: context.boundary ?? instance,
@@ -163,7 +188,7 @@ function prepareBoundary(
           scheduler,
           instance,
           state.fallback,
-          fallbackChild(next),
+          fallbackChild(next, state.error, state.reset),
           {
             ...context,
             boundary: context.boundary ?? instance,

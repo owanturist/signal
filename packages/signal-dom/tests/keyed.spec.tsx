@@ -1,5 +1,14 @@
 import { type ReadableSignal, Signal } from "@owanturist/signal"
-import { type Key, type Node, keyed, lazy, use, useEffect, useRef } from "@owanturist/signal-dom"
+import {
+  ErrorBoundary,
+  type Key,
+  type Node,
+  keyed,
+  lazy,
+  use,
+  useEffect,
+  useRef,
+} from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 import userEvent from "@testing-library/user-event"
 
@@ -351,5 +360,40 @@ describe("public-types", () => {
     expectTypeOf(keyed).parameter(0).toEqualTypeOf<Key>()
     expectTypeOf(keyed("item", () => ({ label: "ready" }))).toEqualTypeOf<{ label: string }>()
     expectTypeOf(keyed(0, () => "ready" as const)).toEqualTypeOf<"ready">()
+  })
+})
+
+describe("error-fallback-callback", () => {
+  it("keeps fallback hook values with their keys through reorder", () => {
+    const order = Signal<ReadonlyArray<string>>(["first", "second"])
+
+    const Broken = () => {
+      throw new Error("Failed.")
+    }
+
+    const { act } = render(
+      <ErrorBoundary
+        fallback={() => (
+          <output aria-label="Order">
+            {use(order).map((item, index) =>
+              keyed(item, () => (
+                <span>
+                  {item}:{useRef(index)}
+                </span>
+              )),
+            )}
+          </output>
+        )}
+      >
+        <Broken />
+      </ErrorBoundary>,
+    )
+
+    const output = screen.getByRole("status", { name: "Order" })
+    expect(output).toHaveTextContent("first:0second:1")
+
+    act(() => order.write(["second", "first"]))
+
+    expect(output).toHaveTextContent("second:1first:0")
   })
 })

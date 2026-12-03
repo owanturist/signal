@@ -368,15 +368,34 @@ const App = () => (
 
 `SuspenseBoundary` (also exported as `Suspense`) displays its fallback until its content is ready. Siblings reveal together; nested boundaries reveal independently. Retries render from the beginning. An initial suspended attempt retains no hook values and runs no effects. Previously committed content is detached while the fallback is visible, retaining its DOM nodes, refs, and running effects with their committed callbacks. Conditional hook cleanup happens only when a successful retry commits, or on unmount. Signal changes and promise settlement retry the enclosing boundary tree.
 
-`ErrorBoundary` handles descendant render, DOM commit, and effect errors, including ref assignments and signal-bound property updates. Its fallback is a renderable child. Changed child props or children, and changes to signals read during a failed render or attribute/property binding, automatically retry the content. A successful retry replaces the fallback; a pending promise reaches `SuspenseBoundary`; another failure keeps the fallback visible. Updates used only by the fallback do not retry unchanged failed content. Errors and suspensions in a fallback go to enclosing boundaries. Event handlers and unrelated asynchronous work remain the caller's responsibility.
+`ErrorBoundary` handles descendant render, DOM commit, and effect errors, including ref assignments and signal-bound property updates. Its `fallback` accepts a node or a render callback that receives `{ error, reset }`. The callback runs as a component and can use hooks and reactive reads.
+
+```tsx
+import { ErrorBoundary } from "@owanturist/signal-dom"
+
+const App = () => (
+  <ErrorBoundary
+    fallback={({ error, reset }) => (
+      <div role="alert">
+        <p>{String(error)}</p>
+        <button type="button" onClick={reset}>Retry</button>
+      </div>
+    )}
+  >
+    <SettingsPanel />
+  </ErrorBoundary>
+)
+```
+
+`error` is the value that was thrown. `reset()` schedules another attempt to render the failed content.
+
+Changed child inputs and changes to signals read during a failed render or property binding also retry the content. Success replaces the fallback, pending work reaches `SuspenseBoundary`, and another failure updates the error. Updates used only by the fallback stay local to it. Fallback errors and render-phase suspensions reach enclosing boundaries. A fallback rendered while recovering from a DOM commit failure must return without suspending. Event handlers and unrelated asynchronous work remain the caller's responsibility.
 
 Do not swallow `use()` suspension in `try/catch`; recover with a promise's `.catch()` before passing it to `use()`, or use an error boundary.
 
 The [tests](./tests) cover these contracts. DOM tests use Testing Library queries and `user-event` for interactions.
 
 ## Roadmap
-
-**Error boundary context.** Expose the closest boundary's `{ error, reset }` through `use(ErrorBoundary)`, including inside fallback descendants, and introduce fallback render functions without arguments. Add explicit `reset()` alongside automatic recovery when child inputs change. Errors in a fallback must still reach an enclosing boundary.
 
 **Portals.** Render children into a separate DOM container while preserving their place in the component tree, including context, lifecycle ownership, boundaries, and scheduling within the originating root. Support updates and cleanup when the portal is removed or its target changes. Decide event propagation semantics explicitly, including how portals interact with any future event delegation.
 
@@ -385,6 +404,8 @@ The [tests](./tests) cover these contracts. DOM tests use Testing Library querie
 **Lazy-loaded static JSX.** Allow `lazy` to load static JSX exports such as `export default <div>hello</div>`, alongside component functions, for both default and named exports. Preserve prop inference for functions; static JSX accepts no component props. Shared exports must produce independent DOM and lifecycle instances at each rendered location while retaining the wrapper's shared loader cache and boundary behavior.
 
 **Suspense fallback update isolation.** Update a fallback's own dependencies without retrying unchanged suspended content. Preserve retries when content props or reactive dependencies change, or its pending promises settle, and continue routing fallback errors and suspensions to enclosing boundaries. Update the contracts and tests to verify this isolation instead of requiring extra content renders.
+
+**Suspense during DOM commit recovery.** Route suspension from an error fallback to the enclosing `SuspenseBoundary` even when a DOM commit failure triggered the fallback. Preserve committed content and discard partial DOM and lifecycle changes from the failed attempt.
 
 **`useMemo` hook.** Cache a computed value across renders while its dependencies stay unchanged. Support conditional and keyed calls through the same identity and lifecycle rules as other hooks.
 

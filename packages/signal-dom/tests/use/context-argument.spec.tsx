@@ -1,6 +1,7 @@
 import { type ReadableSignal, Signal, untracked } from "@owanturist/signal"
 import {
   type Context,
+  ErrorBoundary,
   type Node,
   createContext,
   keyed,
@@ -671,6 +672,32 @@ describe("render-callback-prop", () => {
 
     expect(screen.getByText("second")).toBeInTheDocument()
     expect(log).toStrictEqual(["parent", "child", "child"])
+  })
+})
+
+describe("error-fallback-callback", () => {
+  it("reads the current enclosing provider while the fallback is visible", () => {
+    const Value = createContext<string>()
+    const source = Signal("first")
+
+    const Broken = () => {
+      throw new Error("Failed.")
+    }
+
+    const boundary = (
+      <ErrorBoundary fallback={() => <p>{use(Value)}</p>}>
+        <Broken />
+      </ErrorBoundary>
+    )
+    const App = () => <Value value={use(source)}>{boundary}</Value>
+
+    const { act } = render(<App />)
+
+    expect(screen.getByText("first")).toBeInTheDocument()
+
+    act(() => source.write("second"))
+
+    expect(screen.getByText("second")).toBeInTheDocument()
   })
 })
 

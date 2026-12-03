@@ -1,5 +1,14 @@
 import { type Monitor, Signal, untracked } from "@owanturist/signal"
-import { act, keyed, lazy, mount, use, useEffect, useRef } from "@owanturist/signal-dom"
+import {
+  ErrorBoundary,
+  act,
+  keyed,
+  lazy,
+  mount,
+  use,
+  useEffect,
+  useRef,
+} from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 import userEvent from "@testing-library/user-event"
 
@@ -743,6 +752,28 @@ describe("render-callback-prop", () => {
       ])
     },
   )
+})
+
+describe("error-fallback-callback", () => {
+  it("tracks a source through the reader monitor", () => {
+    const source = Signal("first")
+
+    const Broken = () => {
+      throw new Error("Failed.")
+    }
+
+    const { act } = render(
+      <ErrorBoundary fallback={() => <p>{use((monitor) => source.read(monitor))}</p>}>
+        <Broken />
+      </ErrorBoundary>,
+    )
+
+    expect(screen.getByText("first")).toBeInTheDocument()
+
+    act(() => source.write("second"))
+
+    expect(screen.getByText("second")).toBeInTheDocument()
+  })
 })
 
 describe("without-compiler", () => {

@@ -1,5 +1,14 @@
 import { Signal } from "@owanturist/signal"
-import { type Node, act, lazy, mount, use, useEffect, useRef } from "@owanturist/signal-dom"
+import {
+  ErrorBoundary,
+  type Node,
+  act,
+  lazy,
+  mount,
+  use,
+  useEffect,
+  useRef,
+} from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 import userEvent from "@testing-library/user-event"
 
@@ -349,7 +358,7 @@ describe("unkeyed-loop", () => {
 
     expect(() => mount(<App />)).toThrow(
       new Error(
-        'Duplicate hook identity ["tests/use-effect/register.spec.tsx:344:9","effect"]. Wrap repeated calls in "keyed" with a distinct key for each call.',
+        'Duplicate hook identity ["tests/use-effect/register.spec.tsx:353:9","effect"]. Wrap repeated calls in "keyed" with a distinct key for each call.',
       ),
     )
   })
@@ -576,5 +585,47 @@ describe("lazy-loader", () => {
       new Error('Call "useEffect" only while a component renders.'),
     )
     expect(log).toStrictEqual([])
+  })
+})
+
+describe("error-fallback-callback", () => {
+  it("starts the fallback effect after commit and cleans it on recovery", () => {
+    const log: Array<string> = []
+
+    const available = Signal(false)
+
+    const Content = () => {
+      if (!use(available)) {
+        throw new Error("Failed.")
+      }
+
+      return <p>ready</p>
+    }
+
+    const { act } = render(
+      <ErrorBoundary
+        fallback={() => {
+          useEffect(() => {
+            expect(screen.getByRole("alert")).toHaveTextContent("fallback")
+            log.push("start")
+
+            return () => {
+              log.push("cleanup")
+            }
+          }, [])
+
+          return <p role="alert">fallback</p>
+        }}
+      >
+        <Content />
+      </ErrorBoundary>,
+    )
+
+    expect(log).toStrictEqual(["start"])
+
+    act(() => available.write(true))
+
+    expect(screen.getByText("ready")).toBeInTheDocument()
+    expect(log).toStrictEqual(["start", "cleanup"])
   })
 })

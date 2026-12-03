@@ -48,6 +48,7 @@ interface BoundaryState {
   fallback: Rendered
   showingFallback: boolean
   error: { readonly value: unknown } | undefined
+  readonly reset: () => void
   retryVersion: number
   renderedVersion: number
   readonly subscriptions: Set<VoidFunction>
@@ -170,6 +171,11 @@ class Instance {
       fallback: null,
       showingFallback: false,
       error: undefined,
+      reset: () => {
+        if (this.boundary.error !== undefined) {
+          this.requestRetry()
+        }
+      },
       retryVersion: 0,
       renderedVersion: 0,
       subscriptions: new Set(),

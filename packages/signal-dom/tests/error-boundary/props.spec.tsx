@@ -1,6 +1,7 @@
 import {
   type Component,
   ErrorBoundary,
+  type ErrorBoundaryFallbackProps,
   type ErrorBoundaryProps,
   type Node,
 } from "@owanturist/signal-dom"
@@ -24,7 +25,9 @@ describe("public-types", () => {
   })
 
   it("accepts renderable fallback values", () => {
-    expectTypeOf<ErrorBoundaryProps["fallback"]>().toEqualTypeOf<Node>()
+    expectTypeOf<ErrorBoundaryProps["fallback"]>().toEqualTypeOf<
+      Node | ((props: ErrorBoundaryFallbackProps) => Node)
+    >()
     expectTypeOf(<ErrorBoundary fallback={<p>Failed</p>} />).toExtend<Node>()
     expectTypeOf(<ErrorBoundary fallback="Failed" />).toExtend<Node>()
     expectTypeOf(<ErrorBoundary fallback={null} />).toExtend<Node>()
@@ -40,11 +43,27 @@ describe("public-types", () => {
     ).toExtend<Node>()
   })
 
-  it("rejects fallback callbacks", () => {
+  it("infers the error and reset supplied to the fallback callback", () => {
+    const boundary = (
+      <ErrorBoundary
+        fallback={(props) => {
+          expectTypeOf(props).toEqualTypeOf<ErrorBoundaryFallbackProps>()
+          expectTypeOf(props.error).toEqualTypeOf<unknown>()
+          expectTypeOf(props.reset).toEqualTypeOf<() => void>()
+
+          return <p>Failed</p>
+        }}
+      />
+    )
+
+    expectTypeOf(boundary).toExtend<Node>()
+  })
+
+  it("rejects fallback callbacks with incompatible props", () => {
     const invalid = (
       <ErrorBoundary
-        // @ts-expect-error fallback must be a renderable value rather than a callback
-        fallback={() => <p>Failed</p>}
+        // @ts-expect-error The fallback callback receives error and reset props.
+        fallback={(message: string) => <p>{message}</p>}
       />
     )
 

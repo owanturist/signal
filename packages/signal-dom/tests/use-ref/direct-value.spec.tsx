@@ -1,5 +1,14 @@
 import { Signal } from "@owanturist/signal"
-import { act, keyed, lazy, mount, use, useEffect, useRef } from "@owanturist/signal-dom"
+import {
+  ErrorBoundary,
+  act,
+  keyed,
+  lazy,
+  mount,
+  use,
+  useEffect,
+  useRef,
+} from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 import userEvent from "@testing-library/user-event"
 
@@ -229,7 +238,7 @@ describe("unkeyed-loop", () => {
 
     expect(() => mount(<App />)).toThrow(
       new Error(
-        'Duplicate hook identity ["tests/use-ref/direct-value.spec.tsx:224:9","ref"]. Wrap repeated calls in "keyed" with a distinct key for each call.',
+        'Duplicate hook identity ["tests/use-ref/direct-value.spec.tsx:233:9","ref"]. Wrap repeated calls in "keyed" with a distinct key for each call.',
       ),
     )
   })
@@ -255,8 +264,7 @@ describe("update", () => {
     const root = mount(<App />)
 
     expect(text(root)).toBe("1")
-    expect(refs).toHaveLength(1)
-    expect(refs[0]).toStrictEqual({ current: 1 })
+    expect(refs).toStrictEqual([{ current: 1 }])
 
     act(root, () => {
       tick.write(1)
@@ -480,7 +488,7 @@ describe("use-reader-callback (use(reader))", () => {
     const { act, unmount } = render(<App />)
 
     expect(screen.getByText("retained")).toBeInTheDocument()
-    expect(log).toHaveLength(1)
+    expect(log).toStrictEqual([{ value: "retained" }])
 
     act(() => tick.write(1))
 
@@ -558,5 +566,44 @@ describe("lazy-loader", () => {
     expect(() => render(<Content />)).toThrow(
       new Error('Call "useRef" only while a component renders.'),
     )
+  })
+})
+
+describe("error-fallback-callback", () => {
+  it("retains the first value when the parent supplies a new fallback callback", () => {
+    const source = Signal("first")
+
+    const Broken = () => {
+      throw new Error("Failed.")
+    }
+    const content = <Broken />
+
+    const App = () => {
+      const current = use(source)
+
+      return (
+        <ErrorBoundary
+          fallback={() => {
+            const retained = useRef(current)
+
+            return (
+              <p>
+                {retained}:{current}
+              </p>
+            )
+          }}
+        >
+          {content}
+        </ErrorBoundary>
+      )
+    }
+
+    const { act } = render(<App />)
+
+    expect(screen.getByText("first:first")).toBeInTheDocument()
+
+    act(() => source.write("second"))
+
+    expect(screen.getByText("first:second")).toBeInTheDocument()
   })
 })
