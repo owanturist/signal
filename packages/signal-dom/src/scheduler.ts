@@ -45,6 +45,10 @@ class Scheduler {
     this.pendingRenders.delete(instance)
   }
 
+  public hasPendingRender(instance: Renderable): boolean {
+    return this.pendingRenders.has(instance)
+  }
+
   public scheduleBinding(binding: Binding): void {
     if (!this.isDisposed) {
       this.pendingBindings.add(binding)

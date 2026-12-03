@@ -156,8 +156,10 @@ describe("use-ref-initializer (useRef(init))", () => {
 
     const Value = createContext<string>()
     const value = Signal("first")
+    const tick = Signal(0)
 
     const Content = () => {
+      use(tick)
       const initial = useRef(() => use(Value))
       log.push(initial)
       return <p>{initial}</p>
@@ -175,6 +177,11 @@ describe("use-ref-initializer (useRef(init))", () => {
     expect(log).toStrictEqual(["first"])
 
     act(() => value.write("second"))
+
+    expect(screen.getByText("first")).toBeInTheDocument()
+    expect(log).toStrictEqual(["first"])
+
+    act(() => tick.write(1))
 
     expect(screen.getByText("first")).toBeInTheDocument()
     expect(log).toStrictEqual(["first", "first"])
@@ -231,7 +238,7 @@ describe("effect-callback", () => {
 
     act(() => value.write("second"))
 
-    expect(log).toStrictEqual(["render", "first", "render", "second"])
+    expect(log).toStrictEqual(["render", "first", "second"])
   })
 })
 
@@ -267,27 +274,19 @@ describe("effect-cleanup", () => {
 
     act(() => value.write("second"))
 
-    expect(log).toStrictEqual(["render", "start:0", "render"])
+    expect(log).toStrictEqual(["render", "start:0"])
 
     act(() => tick.write(1))
 
-    expect(log).toStrictEqual(["render", "start:0", "render", "second", "start:1"])
+    expect(log).toStrictEqual(["render", "start:0", "second", "start:1"])
 
     act(() => value.write("third"))
 
-    expect(log).toStrictEqual(["render", "start:0", "render", "second", "start:1", "render"])
+    expect(log).toStrictEqual(["render", "start:0", "second", "start:1"])
 
     unmount()
 
-    expect(log).toStrictEqual([
-      "render",
-      "start:0",
-      "render",
-      "second",
-      "start:1",
-      "render",
-      "third",
-    ])
+    expect(log).toStrictEqual(["render", "start:0", "second", "start:1", "third"])
   })
 })
 
@@ -345,22 +344,15 @@ describe("dom-ref-callback", () => {
 
     act(() => value.write("second"))
 
-    expect(log).toStrictEqual(["render", "attach:first", "render"])
+    expect(log).toStrictEqual(["render", "attach:first"])
 
     act(() => visible.write(false))
 
-    expect(log).toStrictEqual(["render", "attach:first", "render", "render", "detach:second"])
+    expect(log).toStrictEqual(["render", "attach:first", "render", "detach:second"])
 
     act(() => value.write("third"))
 
-    expect(log).toStrictEqual([
-      "render",
-      "attach:first",
-      "render",
-      "render",
-      "detach:second",
-      "render",
-    ])
+    expect(log).toStrictEqual(["render", "attach:first", "render", "detach:second"])
   })
 
   it("reads the element's provider on attach and detach, independently of a mounting effect", () => {
@@ -482,11 +474,11 @@ describe("event-handler", () => {
 
     act(() => value.write("second"))
 
-    expect(log).toStrictEqual(["render", "click:first", "effect:effect", "render"])
+    expect(log).toStrictEqual(["render", "click:first", "effect:effect"])
 
     await user.click(screen.getByRole("button", { name: "read" }))
 
-    expect(log).toStrictEqual(["render", "click:first", "effect:effect", "render", "click:second"])
+    expect(log).toStrictEqual(["render", "click:first", "effect:effect", "click:second"])
   })
 })
 
@@ -836,12 +828,12 @@ describe("early-return", () => {
     act(() => value.write("second"))
 
     expect(screen.getByText("inactive")).toBeInTheDocument()
-    expect(log).toStrictEqual(["app", "content", "content", "app", "content"])
+    expect(log).toStrictEqual(["app", "content", "content", "app"])
 
     act(() => active.write(true))
 
     expect(screen.getByText("second")).toBeInTheDocument()
-    expect(log).toStrictEqual(["app", "content", "content", "app", "content", "content"])
+    expect(log).toStrictEqual(["app", "content", "content", "app", "content"])
   })
 
   it("drops skipped effect subscriptions and reads the latest value on reactivation", () => {

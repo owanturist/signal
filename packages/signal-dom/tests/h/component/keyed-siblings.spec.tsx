@@ -16,6 +16,47 @@ const Counter = ({ label }: { label: string }) => {
 }
 
 describe("reorder", () => {
+  it("moves prop-free children into keyed order without rendering them again", () => {
+    const log: Array<string> = []
+
+    const order = Signal<Array<"a" | "b">>(["a", "b"])
+
+    const First = () => {
+      log.push("render:a")
+      return <span>a</span>
+    }
+
+    const Second = () => {
+      log.push("render:b")
+      return <span>b</span>
+    }
+
+    const children = { a: First, b: Second }
+
+    const App = () => (
+      <div role="status">
+        {use(order).map((key) => {
+          const Child = children[key]
+          return keyed(key, () => <Child />)
+        })}
+      </div>
+    )
+
+    const { act } = render(<App />)
+    const first = screen.getByText("a")
+    const second = screen.getByText("b")
+
+    expect(screen.getByRole("status")).toHaveTextContent("ab")
+    expect(log).toStrictEqual(["render:a", "render:b"])
+
+    act(() => order.write(["b", "a"]))
+
+    expect(screen.getByRole("status")).toHaveTextContent("ba")
+    expect(screen.getByText("a")).toBe(first)
+    expect(screen.getByText("b")).toBe(second)
+    expect(log).toStrictEqual(["render:a", "render:b"])
+  })
+
   it("retains each item's state", async () => {
     const user = userEvent.setup()
     const labels = Signal(["a", "b"])

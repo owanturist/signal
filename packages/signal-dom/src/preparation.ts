@@ -25,12 +25,27 @@ type Rollback = (retained?: RetryDependencies, discard?: boolean) => void
 class Preparation {
   public readonly commit: Commit
   public readonly values = new Map<ProviderState, unknown>()
+  public canReuseComponents = true
   private rollbacks: Array<Rollback> = []
   private readonly nodes = new Map<Instance, ComponentElement>()
   private readonly retainedContextReads = new Map<VoidFunction, ContextReads>()
 
-  public constructor(scheduler: Scheduler) {
+  public constructor(
+    scheduler: Scheduler,
+    public readonly renderTarget?: Instance,
+  ) {
     this.commit = new Commit(scheduler)
+  }
+
+  public withoutComponentReuse<TResult>(execute: () => TResult): TResult {
+    const previous = this.canReuseComponents
+    this.canReuseComponents = false
+
+    try {
+      return execute()
+    } finally {
+      this.canReuseComponents = previous
+    }
   }
 
   /** Gives a boundary ownership of its content's preparation and commit-time retries. */

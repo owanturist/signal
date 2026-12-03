@@ -46,6 +46,43 @@ describe("initial", () => {
 })
 
 describe("update", () => {
+  it("discards a staged provider value when a consumer below a prop-free wrapper suspends", () => {
+    const log: Array<string> = []
+
+    const Value = createContext<string>()
+    const value = Signal("ready")
+    const pending = deferred<string>()
+
+    const Content = () => {
+      useEffect(() => {
+        log.push(use(Value))
+      }, [])
+
+      const label = use(Value)
+      return <p>{label === "ready" ? label : use(pending.promise)}</p>
+    }
+
+    const Wrapper = () => <Content />
+
+    const App = () => (
+      <SuspenseBoundary fallback={<p>loading</p>}>
+        <Value value={use(value)}>
+          <Wrapper />
+        </Value>
+      </SuspenseBoundary>
+    )
+
+    const { act } = render(<App />)
+
+    expect(screen.getByText("ready")).toBeInTheDocument()
+    expect(log).toStrictEqual(["ready"])
+
+    act(() => value.write("pending"))
+
+    expect(screen.getByText("loading")).toBeInTheDocument()
+    expect(log).toStrictEqual(["ready"])
+  })
+
   it("retries still-pending content once for a new provider value", () => {
     const log: Array<string> = []
 

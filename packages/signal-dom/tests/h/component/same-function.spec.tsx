@@ -1,5 +1,14 @@
 import { Signal } from "@owanturist/signal"
-import { type Node, act, keyed, mount, use, useEffect, useRef } from "@owanturist/signal-dom"
+import {
+  type Node,
+  SuspenseBoundary,
+  act,
+  keyed,
+  mount,
+  use,
+  useEffect,
+  useRef,
+} from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 import userEvent from "@testing-library/user-event"
 
@@ -40,6 +49,79 @@ describe("props-change", () => {
     expect(text(root)).toBe("b:1")
 
     unmount()
+  })
+
+  it("skips a prop-free child until its own signal changes", () => {
+    const log: Array<number> = []
+
+    const parentCount = Signal(0)
+    const childCount = Signal(0)
+
+    const Child = () => {
+      const count = use(childCount)
+      log.push(count)
+      return <span>{count}</span>
+    }
+
+    const App = () => (
+      <div role="status">
+        {use(parentCount)}:<Child />
+      </div>
+    )
+
+    const { act } = render(<App />)
+
+    expect(log).toStrictEqual([0])
+    expect(screen.getByRole("status")).toHaveTextContent("0:0")
+
+    act(() => parentCount.write(1))
+
+    expect(log).toStrictEqual([0])
+    expect(screen.getByRole("status")).toHaveTextContent("1:0")
+
+    act(() => childCount.write(2))
+
+    expect(log).toStrictEqual([0, 2])
+    expect(screen.getByRole("status")).toHaveTextContent("1:2")
+  })
+
+  it("renders when children are supplied or removed", () => {
+    const log: Array<string> = []
+
+    const active = Signal(false)
+
+    const Child = ({ children }: { children?: Node }) => {
+      log.push("render:child")
+      return <p>{children ?? "empty"}</p>
+    }
+
+    const App = () => {
+      log.push("render:app")
+      return <Child>{use(active) ? "supplied" : undefined}</Child>
+    }
+
+    const { act } = render(<App />)
+    const paragraph = screen.getByRole("paragraph")
+
+    expect(paragraph).toHaveTextContent("empty")
+    expect(log).toStrictEqual(["render:app", "render:child"])
+
+    act(() => active.write(true))
+
+    expect(paragraph).toHaveTextContent("supplied")
+    expect(log).toStrictEqual(["render:app", "render:child", "render:app", "render:child"])
+
+    act(() => active.write(false))
+
+    expect(paragraph).toHaveTextContent("empty")
+    expect(log).toStrictEqual([
+      "render:app",
+      "render:child",
+      "render:app",
+      "render:child",
+      "render:app",
+      "render:child",
+    ])
   })
 })
 
@@ -369,5 +451,42 @@ describe("tracking-owner", () => {
     })
     expect(text(root)).toBe("1:1")
     expect(onChildRender).toHaveBeenCalledTimes(2)
+  })
+
+  it("skips a parent-only render and preserves child updates routed through Suspense", () => {
+    const log: Array<number> = []
+
+    const parentCount = Signal(0)
+    const childCount = Signal(0)
+
+    const Child = () => {
+      const value = use(childCount)
+      log.push(value)
+      return <span>{value}</span>
+    }
+
+    const App = () => (
+      <div role="status">
+        {use(parentCount)}:
+        <SuspenseBoundary fallback="loading">
+          <Child />
+        </SuspenseBoundary>
+      </div>
+    )
+
+    const { act } = render(<App />)
+
+    expect(log).toStrictEqual([0])
+    expect(screen.getByRole("status")).toHaveTextContent("0:0")
+
+    act(() => parentCount.write(1))
+
+    expect(log).toStrictEqual([0])
+    expect(screen.getByRole("status")).toHaveTextContent("1:0")
+
+    act(() => childCount.write(2))
+
+    expect(log).toStrictEqual([0, 2])
+    expect(screen.getByRole("status")).toHaveTextContent("1:2")
   })
 })

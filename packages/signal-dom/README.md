@@ -297,7 +297,8 @@ DOM bindings are one-way; input edits need an event handler to write back to the
 - **Refs retain values directly.** `useRef(initial)` returns the initial value, without an object wrapper. A function is a lazy initializer called once per lifetime with no arguments. Both `use(signal)` and `untracked(signal)` read without subscribing during initialization. To retain a function, return it from an initializer; its reads follow where it is later called. Use signals for values that should trigger rendering.
 - **Keys cover hooks and children.** `keyed(id, fn)` scopes hooks inside `fn` and keys the node it returns; the outermost key wins. Use item keys in loops. Unkeyed children are matched by their index among siblings of the same type. For repeated children of one type, retained values stay at their positions when items reorder.
 - **Each mount is independent.** Its renders and effect re-runs batch into a microtask. Unmounting cancels its pending work. Shared signals can schedule multiple roots without coupling their queues.
-- **Prepare before committing.** Component functions run synchronously. The renderer prepares their output before changing DOM or committed hooks; suspended attempts are discarded. Replacement ref initializers run during preparation, before the previous component's cleanup. Children currently re-render with their parent.
+- **Prepare before committing.** Component functions run synchronously. The renderer prepares their output before changing DOM or committed hooks; suspended attempts are discarded. Replacement ref initializers run during preparation, before the previous component's cleanup.
+- **Reuse children without props.** A parent-only update can reuse a child's output when its type, key, and provider scope stay the same and both renders supply no props or children. Signal updates, changes to context used in rendering, and promise retries can still render the child. Context read only by an effect can update the effect independently.
 
 ### Memoized values and functions
 
@@ -419,6 +420,8 @@ The [tests](./tests) cover these contracts. DOM tests use Testing Library querie
 
 **`useEvent` hook.** Register a callback during render and return a stable function that can be passed through props, attached to a JSX event, or scheduled with a timer. Each call runs the latest committed callback without a dependency array. Invoking it during render throws before the callback runs. During synchronous callback execution, `use(signal)` and `use(reader)` receive an untracked monitor and `use(Context)` reads from the registering component’s provider environment without subscribing. Handle promises with `await` and `try/catch`. `use(promise)` remains render-only, and the supplied monitor and provider environment expire when the synchronous call returns. Add the callback as an execution context in the contracts.
 
+**Component `memo` wrapper.** Add `memo(Component, arePropsEqual?)` with the same comparator signature as React. By default, compare props, including `children`, shallowly with `Object.is`. The optional `arePropsEqual(previousProps, nextProps)` is a pure, synchronous function. Returning `true` allows reuse of committed output on a parent-driven render. Returning `false` renders the component with the new props. Preserve independently scheduled updates from signals and context, and retries from promise settlement. Add `memo-comparator` as an execution context in the contracts. Calls to any hook or form of `use` must throw inside the comparator, including through synchronous helpers.
+
 **Portals.** Render children into a separate DOM container while preserving their place in the component tree, including context, lifecycle ownership, boundaries, and scheduling within the originating root. Support updates and cleanup when the portal is removed or its target changes. Decide event propagation semantics explicitly, including how portals interact with any future event delegation.
 
 **Raw HTML rendering.** Introduce an explicit API for inserting caller-supplied HTML, with contents managed separately from ordinary JSX children. Define updates, removal, transitions to and from managed children, and lifecycle cleanup. Make the caller's responsibility for supplying trusted or sanitized HTML clear.
@@ -462,10 +465,6 @@ After completing the feature and test coverage roadmaps, establish repeatable pe
 **Lazy render monitors.** Defer creating and connecting a component's render monitor until its first tracked signal read through `use`. Components without tracked reads should avoid this allocation, including those that only use lifecycle hooks. Preserve callback ownership, dependency cleanup, and suspended-render behavior. Benchmark static components and components with tracked reads.
 
 **Event delegation.** Consider sharing native event listeners within each mounted root. Benchmark listener setup, updates, teardown, memory, and dispatch time against the current direct listeners. Account for propagation, capture, non-bubbling events, `currentTarget`, and independent roots before deciding whether the gains justify the added complexity.
-
-**Skip parent-driven renders for components without props.** Benchmark a fast path for reusing committed output when the component type, key, and provider scope are unchanged and neither render supplies props or children. Preserve updates from signals and context, and retries from promise settlement.
-
-**Component `memo` wrapper.** Add an opt-in higher-order function that skips parent-driven renders when the component's props are unchanged. Define how props and children are compared, and preserve independently scheduled updates and retries.
 
 ## Open questions
 

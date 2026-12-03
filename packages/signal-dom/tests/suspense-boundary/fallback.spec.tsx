@@ -250,6 +250,39 @@ describe("enclosing-boundary", () => {
 })
 
 describe("update", () => {
+  it("reuses a prop-free fallback on parent-only updates", () => {
+    const log: Array<string> = []
+
+    const tick = Signal(0)
+    const pending = deferred<string>()
+
+    const Content = () => <p>{use(pending.promise)}</p>
+
+    const Fallback = () => {
+      log.push("fallback")
+      return <p>loading</p>
+    }
+
+    const App = () => (
+      <div role="status">
+        {use(tick)}
+        <SuspenseBoundary fallback={<Fallback />}>
+          <Content />
+        </SuspenseBoundary>
+      </div>
+    )
+
+    const { act } = render(<App />)
+
+    expect(log).toStrictEqual(["fallback"])
+    expect(screen.getByRole("status")).toHaveTextContent("0loading")
+
+    act(() => tick.write(1))
+
+    expect(log).toStrictEqual(["fallback"])
+    expect(screen.getByRole("status")).toHaveTextContent("1loading")
+  })
+
   it("reveals content on promise settlement after a fallback signal update", async () => {
     const log: Array<string> = []
 

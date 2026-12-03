@@ -3,6 +3,7 @@ import { isContext } from "./context"
 import { EMPTY_PROVIDERS, ProviderState } from "./context-environment"
 import type { DomScope } from "./dom"
 import { Instance, type RenderContext } from "./instance"
+import { untrackedMonitor } from "./monitor"
 import { type ComponentElement, type Node, h, isChildArray } from "./node"
 import { type Plan, Preparation } from "./preparation"
 import { prepareBoundary } from "./prepare-boundary"
@@ -21,6 +22,55 @@ const ROOT_CONTEXT: RenderContext = {
   providers: EMPTY_PROVIDERS,
 }
 
+function readsProvider(rendered: Rendered, provider: ProviderState): boolean {
+  if (rendered?.kind === "component") {
+    return (
+      rendered.instance.readsProvider(provider) || readsProvider(rendered.instance.output, provider)
+    )
+  }
+
+  return (
+    (rendered?.kind === "native" || rendered?.kind === "fragment") &&
+    rendered.children.some((child) => readsProvider(child, provider))
+  )
+}
+
+function hasSameRenderScope(
+  instance: Instance,
+  incoming: RenderContext,
+  values: Preparation["values"],
+): boolean {
+  const previous = instance.context
+
+  if (
+    previous.boundary !== incoming.boundary ||
+    previous.errorBoundary !== incoming.errorBoundary ||
+    previous.suspenseBoundary !== incoming.suspenseBoundary ||
+    previous.providers.size !== incoming.providers.size
+  ) {
+    return false
+  }
+
+  if (previous.providers === incoming.providers && values.size === 0) {
+    return true
+  }
+
+  for (const [context, provider] of incoming.providers) {
+    // Render consumers must see staged values before commit. Effect
+    // subscriptions and other callbacks can read the published value.
+    if (
+      previous.providers.get(context) !== provider ||
+      (values.has(provider) &&
+        !Object.is(values.get(provider), provider.signal.read(untrackedMonitor).value) &&
+        (instance.readsProvider(provider) || readsProvider(instance.output, provider)))
+    ) {
+      return false
+    }
+  }
+
+  return true
+}
+
 function prepareComponent(
   scheduler: Scheduler,
   parent: Instance | null,
@@ -34,6 +84,22 @@ function prepareComponent(
     previous.instance.node.type === next.type &&
     previous.instance.node.key === next.key
   const instance = same ? previous.instance : new Instance(next, parent, scheduler, context)
+  const needsRender =
+    same && (instance === preparation.renderTarget || scheduler.hasPendingRender(instance))
+  const boundary = next.type === SuspenseBoundary || next.type === ErrorBoundary
+
+  if (
+    same &&
+    !needsRender &&
+    !boundary &&
+    preparation.canReuseComponents &&
+    Reflect.ownKeys(next.props).length === 0 &&
+    Reflect.ownKeys(instance.node.props).length === 0 &&
+    hasSameRenderScope(instance, context, preparation.values)
+  ) {
+    return () => previous
+  }
+
   const attempt = instance.begin(next, context)
 
   preparation.track(instance, attempt, !same)
@@ -49,9 +115,8 @@ function prepareComponent(
     descendants = { ...context, providers }
   }
 
-  const boundary = next.type === SuspenseBoundary || next.type === ErrorBoundary
   const outputPlan = boundary
-    ? prepareBoundary(scheduler, instance, attempt, context, preparation)
+    ? prepareBoundary(scheduler, instance, attempt, context, preparation, needsRender)
     : prepare(
         scheduler,
         instance,
@@ -176,8 +241,9 @@ function reconcile(
   next: Node,
   dom: DomScope | null,
   context: RenderContext = ROOT_CONTEXT,
+  renderTarget?: Instance,
 ): Rendered {
-  const preparation = new Preparation(scheduler)
+  const preparation = new Preparation(scheduler, renderTarget)
   const rollback = preparation.commit.checkpoint()
 
   let rendered: Rendered
@@ -209,6 +275,7 @@ function renderInstance(instance: Instance): void {
     instance.node,
     instance.scope,
     instance.context,
+    instance,
   )
 }
 

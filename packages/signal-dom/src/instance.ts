@@ -95,7 +95,7 @@ class Instance {
   public provider: ProviderState | undefined
   private boundaryState: BoundaryState | undefined
   private readonly pendingCommits = new Set<VoidFunction>()
-  private disconnect: VoidFunction = () => undefined
+  private committedRender: Attempt | undefined
   private slots = new Map<string, Slot>()
   private attempt: Attempt | null = null
   private dom: DomScope | null = null
@@ -280,8 +280,8 @@ class Instance {
     this.pendingCommits.add(attempt.disconnect)
     // Retire the previous render before provider signals publish. Context reads
     // from this successful attempt subscribe afterward, avoiding a duplicate render.
-    this.disconnect()
-    this.disconnect = attempt.disconnect
+    this.committedRender?.disconnect()
+    this.committedRender = attempt
     for (const release of attempt.cachedMemos) {
       release()
     }
@@ -391,6 +391,30 @@ class Instance {
     return true
   }
 
+  public readsProvider(provider: ProviderState): boolean {
+    if (this.boundaryState?.providers.has(provider)) {
+      return true
+    }
+
+    const render = this.committedRender
+
+    if (render === undefined) {
+      return false
+    }
+
+    if (render.cachedContexts.has(provider)) {
+      return true
+    }
+
+    for (const reads of render.contextReads.values()) {
+      if (reads.has(provider)) {
+        return true
+      }
+    }
+
+    return false
+  }
+
   public computeMemo<TValue>(
     identity: string,
     dependencies: ReadonlyArray<unknown>,
@@ -496,7 +520,8 @@ class Instance {
 
     this.isMounted = false
     this.scheduler.unscheduleRender(this)
-    this.disconnect()
+    this.committedRender?.disconnect()
+    this.committedRender = undefined
 
     for (const disconnect of this.pendingCommits) {
       disconnect()

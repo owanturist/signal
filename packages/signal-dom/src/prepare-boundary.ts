@@ -38,7 +38,7 @@ function fallbackChild(
     : fallback
 }
 
-function prepareBoundary(
+function prepareBoundaryOutput(
   scheduler: Scheduler,
   instance: Instance,
   attempt: Attempt,
@@ -69,6 +69,12 @@ function prepareBoundary(
     discarded: new Set(),
   }
   const content = preparation.branch()
+  // A retry can revisit content that was retained when Suspense hid it.
+  const runContent =
+    suspense && state.showingFallback && state.content !== null
+      ? <TResult>(execute: () => TResult) =>
+          content.run(() => preparation.withoutComponentReuse(execute))
+      : content.run
   preparation.retain(dependencies)
 
   function saveRetryState(): void {
@@ -160,7 +166,7 @@ function prepareBoundary(
   let current: Plan
 
   try {
-    current = content.run(() =>
+    current = runContent(() =>
       prepare(scheduler, instance, state.content, next.render(), childContext, preparation),
     )
   } catch (error) {
@@ -172,7 +178,7 @@ function prepareBoundary(
     let rendered: Rendered
 
     try {
-      rendered = content.run(() => current(scope))
+      rendered = runContent(() => current(scope))
     } catch (error) {
       rollback()
       return recover(error)(scope)
@@ -189,6 +195,25 @@ function prepareBoundary(
 
     return rendered
   }
+}
+
+function prepareBoundary(
+  scheduler: Scheduler,
+  instance: Instance,
+  attempt: Attempt,
+  context: RenderContext,
+  preparation: Preparation,
+  needsRender: boolean,
+): Plan {
+  // Descendant updates schedule the enclosing boundary.
+  if (needsRender) {
+    const plan = preparation.withoutComponentReuse(() =>
+      prepareBoundaryOutput(scheduler, instance, attempt, context, preparation),
+    )
+    return (scope) => preparation.withoutComponentReuse(() => plan(scope))
+  }
+
+  return prepareBoundaryOutput(scheduler, instance, attempt, context, preparation)
 }
 
 export { prepareBoundary }
