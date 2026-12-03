@@ -5,7 +5,7 @@ import { getOwner } from "./owner"
 function requireCompiler(hook: string, ..._args: ReadonlyArray<unknown>): never {
   getOwner(hook)
 
-  throw new Error(`${hook} requires the signal-dom hooks compiler.`)
+  throw new Error(`The "${hook}" hook requires the signal-dom hooks compiler.`)
 }
 
 /**

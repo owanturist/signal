@@ -16,8 +16,12 @@ describe("component-render", () => {
       throw new Error("render failed")
     }
 
-    expect(() => mount(<App />)).toThrow("render failed")
-    expect(() => use(source)).toThrow("Use untracked for reads elsewhere.")
+    expect(() => mount(<App />)).toThrow(new Error("render failed"))
+    expect(() => use(source)).toThrow(
+      new Error(
+        'Call "use" synchronously during component rendering, a hook or ref callback, or a JSX event handler.',
+      ),
+    )
   })
 
   it("subscribes the component and renders updated values", () => {
@@ -243,13 +247,21 @@ describe("use-ref-initializer (useRef(init))", () => {
 
     expect(screen.getByText("1")).toBeInTheDocument()
     expect(log).toStrictEqual(["parent", 1])
-    expect(() => read!()).toThrow("Use untracked for reads elsewhere.")
+    expect(() => read!()).toThrow(
+      new Error(
+        'Call "use" synchronously during component rendering, a hook or ref callback, or a JSX event handler.',
+      ),
+    )
 
     act(() => source.write(2))
 
     expect(screen.getByText("2")).toBeInTheDocument()
     expect(log).toStrictEqual(["parent", 1, 2])
-    expect(() => read!()).toThrow("Use untracked for reads elsewhere.")
+    expect(() => read!()).toThrow(
+      new Error(
+        'Call "use" synchronously during component rendering, a hook or ref callback, or a JSX event handler.',
+      ),
+    )
   })
 
   it("tracks returned readers in their executing effect instead of the creating render", () => {
@@ -456,7 +468,11 @@ describe("timer-callback", () => {
         onClick={() => {
           log.push(use(source))
           setTimeout(() => {
-            expect(() => use(source)).toThrow("Use untracked for reads elsewhere.")
+            expect(() => use(source)).toThrow(
+              new Error(
+                'Call "use" synchronously during component rendering, a hook or ref callback, or a JSX event handler.',
+              ),
+            )
             log.push("timer")
           }, 100)
         }}
@@ -496,7 +512,11 @@ describe("timer-callback", () => {
     const Content = () => {
       schedule(() => {
         setTimeout(() => {
-          expect(() => use(source)).toThrow("Use untracked for reads elsewhere.")
+          expect(() => use(source)).toThrow(
+            new Error(
+              'Call "use" synchronously during component rendering, a hook or ref callback, or a JSX event handler.',
+            ),
+          )
           log.push("timer")
         }, 0)
       })
@@ -529,7 +549,11 @@ describe("promise-continuation", () => {
         onClick={async () => {
           log.push(use(source))
           await completion.promise
-          expect(() => use(source)).toThrow("Use untracked for reads elsewhere.")
+          expect(() => use(source)).toThrow(
+            new Error(
+              'Call "use" synchronously during component rendering, a hook or ref callback, or a JSX event handler.',
+            ),
+          )
           log.push("continuation")
         }}
       >
@@ -571,7 +595,11 @@ describe("promise-continuation", () => {
     const Content = () => {
       schedule(() => {
         continuation = completion.promise.then(() => {
-          expect(() => use(source)).toThrow("Use untracked for reads elsewhere.")
+          expect(() => use(source)).toThrow(
+            new Error(
+              'Call "use" synchronously during component rendering, a hook or ref callback, or a JSX event handler.',
+            ),
+          )
           log.push("continuation")
         })
       })
@@ -606,7 +634,11 @@ describe("standalone-call", () => {
       },
     }
 
-    expect(() => use(source)).toThrow("Use untracked for reads elsewhere.")
+    expect(() => use(source)).toThrow(
+      new Error(
+        'Call "use" synchronously during component rendering, a hook or ref callback, or a JSX event handler.',
+      ),
+    )
     expect(log).toStrictEqual([])
   })
 })
@@ -698,7 +730,9 @@ describe("readable-read", () => {
     const App = () => {
       log.push("render")
       expect(() => use(source)).toThrow(
-        "use cannot be called inside a signal's read method. Use its supplied monitor instead.",
+        new Error(
+          'Do not call "use" inside the "read" method of a signal. Use the supplied monitor for signal reads.',
+        ),
       )
       references.push(useRef({}))
       return <p>{use(value)}</p>
@@ -734,7 +768,9 @@ describe("readable-read", () => {
       log.push("render")
       useEffect(() => {
         expect(() => use(source)).toThrow(
-          "use cannot be called inside a signal's read method. Use its supplied monitor instead.",
+          new Error(
+            'Do not call "use" inside the "read" method of a signal. Use the supplied monitor for signal reads.',
+          ),
         )
         log.push(use(tick))
       }, [])
@@ -771,7 +807,9 @@ describe("readable-read", () => {
     }
 
     expect(() => render(<App />)).toThrow(
-      "use cannot be called inside a signal's read method. Use its supplied monitor instead.",
+      new Error(
+        'Do not call "use" inside the "read" method of a signal. Use the supplied monitor for signal reads.',
+      ),
     )
     expect(log).toStrictEqual(["render", "read"])
   })
@@ -786,7 +824,7 @@ describe("readable-read", () => {
           preview
         </button>,
       ),
-    ).toThrow("use cannot be called inside a DOM property binding")
+    ).toThrow(new Error('Call "use" in the component body instead of a DOM property binding.'))
   })
 })
 
@@ -976,7 +1014,7 @@ describe("lazy-loader", () => {
     })
 
     expect(() => render(<Content />)).toThrow(
-      "use cannot be called inside a lazy loader. Return a promise from the loader, or use untracked for signal reads.",
+      new Error('Call "use" in the component body instead of a "lazy" loader.'),
     )
     expect(log).toStrictEqual(["loader"])
   })

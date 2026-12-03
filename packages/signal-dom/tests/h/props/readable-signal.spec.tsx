@@ -128,7 +128,7 @@ describe("errors-and-owner", () => {
           toString() {
             log.push("coerce")
             expect(() => use(unrelated)).toThrow(
-              "use cannot be called inside a DOM property binding",
+              new Error('Call "use" in the component body instead of a DOM property binding.'),
             )
             return untracked(unrelated)
           },

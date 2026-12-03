@@ -135,7 +135,9 @@ describe("input-contract", () => {
           <option value="b">B</option>
         </select>,
       ),
-    ).toThrow("select value must be a scalar; arrays are not supported.")
+    ).toThrow(
+      new TypeError('The "value" prop on <select> must be a scalar. Arrays are unsupported.'),
+    )
   })
 
   it("applies selected directly to option elements without controlling the select value", () => {

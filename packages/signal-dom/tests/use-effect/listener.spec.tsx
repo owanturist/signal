@@ -159,11 +159,13 @@ describe("errors", () => {
       act(root, () => {
         source.write(1)
       }),
-    ).toThrow("effect failed")
+    ).toThrow(new Error("effect failed"))
     expect(log).toStrictEqual([0])
     expect(source.read(monitor)).toBe(1)
     expect(() => use(source)).toThrow(
-      "use can only be called during rendering, hook callbacks, ref callbacks, or JSX event handlers. Use untracked for reads elsewhere.",
+      new Error(
+        'Call "use" synchronously during component rendering, a hook or ref callback, or a JSX event handler.',
+      ),
     )
 
     root.unmount()
@@ -600,7 +602,11 @@ describe("unkeyed-loop", () => {
       return null
     }
 
-    expect(() => mount(<Content />)).toThrow()
+    expect(() => mount(<Content />)).toThrow(
+      new Error(
+        'Duplicate hook identity ["tests/use-effect/listener.spec.tsx:597:9","effect"]. Wrap repeated calls in "keyed" with a distinct key for each call.',
+      ),
+    )
     expect(log).toStrictEqual([])
   })
 

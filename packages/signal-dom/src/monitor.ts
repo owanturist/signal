@@ -22,7 +22,7 @@ function runWithMonitor<TResult>(monitor: null | Monitor, execute: () => TResult
 function getActiveMonitor(): Monitor {
   if (currentMonitor == null) {
     throw new Error(
-      "use can only be called during rendering, hook callbacks, ref callbacks, or JSX event handlers. Use untracked for reads elsewhere.",
+      'Call "use" synchronously during component rendering, a hook or ref callback, or a JSX event handler.',
     )
   }
 

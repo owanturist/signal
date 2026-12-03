@@ -206,7 +206,11 @@ describe("unkeyed-loop", () => {
       return null
     }
 
-    expect(() => mount(<Content />)).toThrow()
+    expect(() => mount(<Content />)).toThrow(
+      new Error(
+        'Duplicate hook identity ["tests/use-effect/cleanup.spec.tsx:198:9","effect"]. Wrap repeated calls in "keyed" with a distinct key for each call.',
+      ),
+    )
     expect(log).toStrictEqual([])
   })
 

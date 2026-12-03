@@ -70,7 +70,7 @@ class EffectSlot {
         this.cleanup = undefined
         // An unsupported async listener must not leave an unhandled rejection behind.
         Promise.resolve(result).catch(() => undefined)
-        throw new TypeError("useEffect must return a cleanup function or undefined.")
+        throw new TypeError('The "useEffect" callback must return a cleanup function or undefined.')
       }
     } catch (error) {
       if (!this.onError(error)) {

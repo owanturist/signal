@@ -57,6 +57,6 @@ describe("errors", () => {
       </div>
     )
 
-    expect(() => mount(<App />)).toThrow("Two siblings share the key 1.")
+    expect(() => mount(<App />)).toThrow(new Error("Two siblings share the key 1."))
   })
 })

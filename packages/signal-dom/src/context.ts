@@ -61,11 +61,22 @@ function getContext(value: object): Context<never> | undefined {
   return typeof provider === "function" && isContext(provider) ? provider : undefined
 }
 
-function readContextFallback(context: Context<never>): unknown {
+function readContextFallback(context: Context<never>, source: object): unknown {
   const metadata = context[CONTEXT]
 
   if (!("fallback" in metadata)) {
-    throw new Error("A required context has no matching provider.")
+    const displayName =
+      typeof source === "function" &&
+      "displayName" in source &&
+      typeof source.displayName === "string"
+        ? source.displayName
+        : context.displayName
+
+    throw new Error(
+      displayName === undefined
+        ? "A required context has no matching provider."
+        : `Required context ${JSON.stringify(displayName)} has no matching provider.`,
+    )
   }
 
   return metadata.fallback

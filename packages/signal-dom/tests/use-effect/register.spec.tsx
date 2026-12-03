@@ -14,7 +14,7 @@ describe("effect-callback", () => {
       useEffect(() => {
         log.push("effect")
         expect(() => useEffect(() => undefined, [])).toThrow(
-          "useEffect can only be called while a component renders",
+          new Error('Call "useEffect" only while a component renders.'),
         )
       }, [])
 
@@ -36,7 +36,7 @@ describe("effect-cleanup", () => {
         () => () => {
           log.push("cleanup")
           expect(() => useEffect(() => undefined, [])).toThrow(
-            "useEffect can only be called while a component renders",
+            new Error('Call "useEffect" only while a component renders.'),
           )
         },
         [],
@@ -64,7 +64,7 @@ describe("dom-ref-callback", () => {
         ref={() => {
           log.push("ref")
           expect(() => useEffect(() => undefined, [])).toThrow(
-            "useEffect can only be called while a component renders",
+            new Error('Call "useEffect" only while a component renders.'),
           )
         }}
       />
@@ -92,7 +92,7 @@ describe("event-handler", () => {
         onClick={() => {
           log.push("event")
           expect(() => useEffect(() => undefined, [])).toThrow(
-            "useEffect can only be called while a component renders",
+            new Error('Call "useEffect" only while a component renders.'),
           )
         }}
       >
@@ -120,7 +120,7 @@ describe("timer-callback", () => {
       setTimeout(() => {
         log.push("timer")
         expect(() => useEffect(() => undefined, [])).toThrow(
-          "useEffect can only be called while a component renders",
+          new Error('Call "useEffect" only while a component renders.'),
         )
       }, 0)
 
@@ -149,7 +149,7 @@ describe("promise-continuation", () => {
       continuation = Promise.resolve().then(() => {
         log.push("continuation")
         expect(() => useEffect(() => undefined, [])).toThrow(
-          "useEffect can only be called while a component renders",
+          new Error('Call "useEffect" only while a component renders.'),
         )
       })
 
@@ -169,7 +169,7 @@ describe("promise-continuation", () => {
 describe("standalone-call", () => {
   it("rejects calls outside component rendering", () => {
     expect(() => useEffect(() => undefined, [])).toThrow(
-      "useEffect can only be called while a component renders",
+      new Error('Call "useEffect" only while a component renders.'),
     )
   })
 })
@@ -213,7 +213,9 @@ describe("render-callback-prop", () => {
 
 describe("without-compiler", () => {
   it("reports the compiler requirement", () => {
-    expect(() => mount(<Effect />)).toThrow("useEffect requires the signal-dom hooks compiler.")
+    expect(() => mount(<Effect />)).toThrow(
+      new Error('The "useEffect" hook requires the signal-dom hooks compiler.'),
+    )
   })
 })
 
@@ -345,7 +347,11 @@ describe("unkeyed-loop", () => {
       return <div />
     }
 
-    expect(() => mount(<App />)).toThrow('","effect"] is used twice in one render.')
+    expect(() => mount(<App />)).toThrow(
+      new Error(
+        'Duplicate hook identity ["tests/use-effect/register.spec.tsx:344:9","effect"]. Wrap repeated calls in "keyed" with a distinct key for each call.',
+      ),
+    )
   })
 })
 
@@ -497,7 +503,7 @@ describe("readable-read", () => {
           preview
         </button>,
       ),
-    ).toThrow("useEffect can only be called while a component renders")
+    ).toThrow(new Error('Call "useEffect" only while a component renders.'))
     expect(log).toStrictEqual([])
   })
 
@@ -521,7 +527,9 @@ describe("readable-read", () => {
       </p>
     )
 
-    expect(() => render(<App />)).toThrow("useEffect can only be called while a component renders")
+    expect(() => render(<App />)).toThrow(
+      new Error('Call "useEffect" only while a component renders.'),
+    )
     expect(log).toStrictEqual(["read"])
   })
 })
@@ -543,7 +551,9 @@ describe("use-ref-initializer (useRef(init))", () => {
       return null
     }
 
-    expect(() => render(<App />)).toThrow("useEffect cannot be called inside a useRef initializer")
+    expect(() => render(<App />)).toThrow(
+      new Error('Cannot call "useEffect" inside a "useRef" initializer.'),
+    )
     expect(log).toStrictEqual([])
   })
 })
@@ -563,7 +573,7 @@ describe("lazy-loader", () => {
     })
 
     expect(() => render(<Content />)).toThrow(
-      "useEffect can only be called while a component renders",
+      new Error('Call "useEffect" only while a component renders.'),
     )
     expect(log).toStrictEqual([])
   })

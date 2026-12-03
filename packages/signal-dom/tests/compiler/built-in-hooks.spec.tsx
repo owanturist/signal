@@ -163,30 +163,46 @@ describe("runtime-integration", () => {
 
 describe("errors", () => {
   it.each([
-    "const broken =",
-    'import { useRef } from "@owanturist/signal-dom"; useRef()',
-    'import { useRef } from "@owanturist/signal-dom"; useRef(0, "ref")',
-  ])("retains source locations in production compiler errors: %s", (source) => {
-    expect(() => transformHooks(source, { ...options, production: true })).toThrow("src/app.ts:1:")
+    ["const broken =", new SyntaxError("src/app.ts:1:15: Unexpected token")],
+    [
+      'import { useRef } from "@owanturist/signal-dom"; useRef()',
+      new Error('src/app.ts:1:50: The "useRef" hook requires an initial value.'),
+    ],
+    [
+      'import { useRef } from "@owanturist/signal-dom"; useRef(0, "ref")',
+      new Error('src/app.ts:1:50: The "useRef" hook does not accept an explicit identity.'),
+    ],
+  ])("retains source locations in production compiler errors: %s", (source, error) => {
+    expect(() => transformHooks(source, { ...options, production: true })).toThrow(error)
   })
 
-  it.each(['useRef(0, "ref")', 'useEffect(() => {}, [], "effect")'])(
-    "rejects explicit identities: %s",
-    (call) => {
-      const source = `import { useRef, useEffect } from "@owanturist/signal-dom"; ${call}`
-
-      expect(() => transformHooks(source, options)).toThrow("does not accept an explicit identity")
-    },
-  )
-
-  it.each(["useRef()", "useEffect()"])("reports missing required hook arguments: %s", (call) => {
+  it.each([
+    [
+      'useRef(0, "ref")',
+      'src/app.ts:1:61: The "useRef" hook does not accept an explicit identity.',
+    ],
+    [
+      'useEffect(() => {}, [], "effect")',
+      'src/app.ts:1:61: The "useEffect" hook does not accept an explicit identity.',
+    ],
+  ])("rejects explicit identities: %s", (call, message) => {
     const source = `import { useRef, useEffect } from "@owanturist/signal-dom"; ${call}`
 
-    expect(() => transformHooks(source, options)).toThrow("requires")
-    expect(() => transformHooks(source, options)).toThrow("src/app.ts:1:")
+    expect(() => transformHooks(source, options)).toThrow(new Error(message))
+  })
+
+  it.each([
+    ["useRef()", 'src/app.ts:1:61: The "useRef" hook requires an initial value.'],
+    ["useEffect()", 'src/app.ts:1:61: The "useEffect" hook requires a listener.'],
+  ])("reports missing required hook arguments: %s", (call, message) => {
+    const source = `import { useRef, useEffect } from "@owanturist/signal-dom"; ${call}`
+
+    expect(() => transformHooks(source, options)).toThrow(new Error(message))
   })
 
   it("reports parser errors with the original filename", () => {
-    expect(() => transformHooks("const broken =", options)).toThrow("src/app.ts:1:")
+    expect(() => transformHooks("const broken =", options)).toThrow(
+      new SyntaxError("src/app.ts:1:15: Unexpected token"),
+    )
   })
 })

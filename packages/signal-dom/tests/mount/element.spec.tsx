@@ -308,7 +308,7 @@ describe("errors", () => {
         </div>,
         container,
       ),
-    ).toThrow("render failed")
+    ).toThrow(new Error("render failed"))
     expect(container.childNodes).toHaveLength(0)
     expect(ref.read(monitor)).toBeNull()
     expect(log).toStrictEqual(["render"])
@@ -344,7 +344,7 @@ describe("errors", () => {
       return <div ref={ref}>{use(count)}</div>
     }
 
-    expect(() => mount(<App />, container)).toThrow("effect failed")
+    expect(() => mount(<App />, container)).toThrow(new Error("effect failed"))
     expect(container.childNodes).toHaveLength(0)
     expect(ref.read(monitor)).toBeNull()
     expect(log).toStrictEqual(["render", "effect:0"])

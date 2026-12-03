@@ -124,7 +124,7 @@ describe("errors", () => {
       )
 
       expect(() => render(<Content />)).toThrow(
-        'lazy export "default" must be a component function.',
+        new TypeError('The "lazy" export "default" must be a component function.'),
       )
     },
   )
@@ -139,7 +139,9 @@ describe("errors", () => {
       "Named",
     )
 
-    expect(() => render(<Content />)).toThrow('lazy export "Named" must be a component function.')
+    expect(() => render(<Content />)).toThrow(
+      new TypeError('The "lazy" export "Named" must be a component function.'),
+    )
   })
 
   it("rejects a synchronous module result instead of a promise", () => {
@@ -148,6 +150,8 @@ describe("errors", () => {
       () => ({ default: () => <p>ready</p> }),
     )
 
-    expect(() => render(<Content />)).toThrow("lazy loader must return a promise.")
+    expect(() => render(<Content />)).toThrow(
+      new TypeError('The "lazy" loader must return a promise.'),
+    )
   })
 })

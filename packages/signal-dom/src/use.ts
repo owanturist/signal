@@ -157,7 +157,7 @@ function isPromiseLike<TValue>(source: object): source is PromiseLike<TValue> {
  * or hook owner. Custom data abstractions must read through the supplied monitor.
  * Timers, promise continuations, and manually registered event handlers do not
  * receive a monitor from signal-dom. Monitor injection lasts only for synchronous execution.
- * Use `untracked` when no runtime-provided monitor is available.
+ * Use `untracked` for signal reads when no runtime-provided monitor is available.
  *
  * Promises can only be read during render, including ref initialization.
  * Pending promises suspend the nearest SuspenseBoundary; rejected promises
@@ -192,7 +192,7 @@ function use<TValue>(
 
   if (context !== undefined) {
     // biome-ignore lint/nursery/noUnsafeTypeAssertion: context overloads associate the provider with its exact value type
-    return readContext(context, monitor) as TValue
+    return readContext(context, monitor, source) as TValue
   }
 
   if (!isPromiseLike(source)) {

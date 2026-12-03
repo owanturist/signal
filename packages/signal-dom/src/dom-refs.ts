@@ -30,7 +30,7 @@ function isRef(value: unknown): value is Ref {
 
 function validateRef(ref: unknown): void {
   if (ref != null && !isRef(ref)) {
-    throw new TypeError("ref must be a writable signal or a callback.")
+    throw new TypeError('The "ref" prop must be a writable signal or a callback.')
   }
 }
 
@@ -40,7 +40,7 @@ function writeRef(ref: unknown, element: Element | null, providers: ProviderEnvi
   }
 
   if (!isRef(ref)) {
-    throw new TypeError("ref must be a writable signal or a callback.")
+    throw new TypeError('The "ref" prop must be a writable signal or a callback.')
   }
 
   runWithProviders(providers, () =>

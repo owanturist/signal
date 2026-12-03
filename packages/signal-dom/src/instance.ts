@@ -230,12 +230,12 @@ class Instance {
     const { attempt } = this
 
     if (attempt === null) {
-      throw new Error("Hooks can only be called while a component renders")
+      throw new Error("Hooks can only be called while a component renders.")
     }
 
     if (attempt.slots.has(identity)) {
       throw new Error(
-        `The identity ${identity} is used twice in one render. Give each call its own id, or wrap repeated calls in keyed().`,
+        `Duplicate hook identity ${identity}. Wrap repeated calls in "keyed" with a distinct key for each call.`,
       )
     }
 

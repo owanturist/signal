@@ -26,12 +26,18 @@ type Node =
 
 type Props = Readonly<Record<string, unknown>>
 
+// Using the same plain function type in h's constraint and parameter preserves generic prop inference.
+type ComponentRender<TProps> = (props: TProps) => Node
+
 /**
  * A component renders from a single props object. Pass it to `h` or use JSX to
  * create a node; the renderer calls it only when that node is included in the output.
  * Children are accepted only when explicitly included in TProps.
  */
-type Component<TProps = Record<string, never>> = (props: TProps) => Node
+interface Component<TProps = Record<string, never>> extends ComponentRender<TProps> {
+  /** An optional, writable name used in diagnostics. */
+  displayName?: string
+}
 
 type FunctionProps<TComponent extends Component<never>> =
   Parameters<TComponent> extends [] ? Record<string, never> : Parameters<TComponent>[0]
@@ -158,8 +164,8 @@ function h<
   > &
     ReadonlyArray<Node>
 ): ComponentElement
-function h<const TProps, TComponent extends Component<TProps>>(
-  component: TComponent & Component<TProps>,
+function h<const TProps, TComponent extends ComponentRender<TProps>>(
+  component: TComponent & ComponentRender<TProps>,
   props: Parameters<TComponent> extends []
     ? never
     : TProps & Record<Exclude<keyof TProps, PropsKeys<FunctionProps<TComponent>>>, never>,

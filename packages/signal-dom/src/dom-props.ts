@@ -133,7 +133,7 @@ function patchEvent(element: Element, name: string, value: unknown): void {
   }
 
   if (!isEventCallback(value)) {
-    throw new TypeError(`${name} must be a function, null, or undefined.`)
+    throw new TypeError(`The "${name}" prop must be a function, null, or undefined.`)
   }
 
   if (previous !== undefined) {
@@ -219,7 +219,7 @@ function applyProperty(element: Element, name: string, previous: unknown, value:
   }
 
   if (CONTENT_PROPERTIES.has(name)) {
-    throw new Error(`Use child nodes instead of the ${name} property.`)
+    throw new Error(`Use child nodes instead of the "${name}" property.`)
   }
 
   if (EVENT_NAME.test(name)) {
@@ -243,7 +243,7 @@ function applyProperty(element: Element, name: string, previous: unknown, value:
 function setProperty(element: Element, name: string, value: unknown): void {
   if (name === "value" && element.localName === "select") {
     if (Array.isArray(value)) {
-      throw new TypeError("select value must be a scalar; arrays are not supported.")
+      throw new TypeError('The "value" prop on <select> must be a scalar. Arrays are unsupported.')
     }
 
     if (value == null) {

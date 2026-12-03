@@ -113,7 +113,9 @@ describe("initial", () => {
       first.write(value)
       second.write(first)
 
-      expect(() => render(<p>{first}</p>)).toThrow("A signal child cannot contain itself.")
+      expect(() => render(<p>{first}</p>)).toThrow(
+        new Error("A signal child cannot contain itself."),
+      )
     },
   )
 })

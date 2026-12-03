@@ -38,11 +38,11 @@ function runWithProviders<TResult>(
   }
 }
 
-function readContext(context: Context<never>, monitor: Monitor): unknown {
+function readContext(context: Context<never>, monitor: Monitor, source: object): unknown {
   const provider = current.providers.get(context)
 
   if (provider === undefined) {
-    return readContextFallback(context)
+    return readContextFallback(context, source)
   }
 
   let activeMonitor = monitor

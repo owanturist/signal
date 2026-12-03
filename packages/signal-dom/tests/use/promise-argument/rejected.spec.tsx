@@ -78,7 +78,7 @@ describe("effect-callback", () => {
       useEffect(() => {
         log.push("effect")
         expect(() => use(promise)).toThrow(
-          "use(promise) can only be called while a component renders",
+          new Error('Call "use(promise)" only while a component renders.'),
         )
       }, [])
 
@@ -106,7 +106,7 @@ describe("effect-cleanup", () => {
         () => () => {
           log.push("cleanup")
           expect(() => use(promise)).toThrow(
-            "use(promise) can only be called while a component renders",
+            new Error('Call "use(promise)" only while a component renders.'),
           )
         },
         [],
@@ -139,7 +139,7 @@ describe("dom-ref-callback", () => {
       <p
         ref={(element: HTMLParagraphElement | null) => {
           expect(() => use(promise)).toThrow(
-            "use(promise) can only be called while a component renders",
+            new Error('Call "use(promise)" only while a component renders.'),
           )
 
           log.push(element)
@@ -177,7 +177,7 @@ describe("event-handler", () => {
         onClick={() => {
           log.push("event")
           expect(() => use(promise)).toThrow(
-            "use(promise) can only be called while a component renders",
+            new Error('Call "use(promise)" only while a component renders.'),
           )
         }}
       >
@@ -211,7 +211,9 @@ describe("timer-callback", () => {
       setTimeout(() => {
         log.push("timer")
         expect(() => use(promise)).toThrow(
-          "use can only be called during rendering, hook callbacks, ref callbacks, or JSX event handlers. Use untracked for reads elsewhere.",
+          new Error(
+            'Call "use" synchronously during component rendering, a hook or ref callback, or a JSX event handler.',
+          ),
         )
       }, 0)
 
@@ -246,7 +248,9 @@ describe("promise-continuation", () => {
       continuation = Promise.resolve().then(() => {
         log.push("continuation")
         expect(() => use(promise)).toThrow(
-          "use can only be called during rendering, hook callbacks, ref callbacks, or JSX event handlers. Use untracked for reads elsewhere.",
+          new Error(
+            'Call "use" synchronously during component rendering, a hook or ref callback, or a JSX event handler.',
+          ),
         )
       })
 
@@ -272,7 +276,9 @@ describe("standalone-call", () => {
     })
 
     expect(() => use(promise)).toThrow(
-      "use can only be called during rendering, hook callbacks, ref callbacks, or JSX event handlers. Use untracked for reads elsewhere.",
+      new Error(
+        'Call "use" synchronously during component rendering, a hook or ref callback, or a JSX event handler.',
+      ),
     )
   })
 })
@@ -344,9 +350,7 @@ describe("readable-read", () => {
           preview
         </button>,
       ),
-    ).toThrow(
-      "use cannot be called inside a DOM property binding. Read values in the component body, or use the supplied monitor or untracked for signal reads.",
-    )
+    ).toThrow(new Error('Call "use" in the component body instead of a DOM property binding.'))
   })
 
   it("rejects nested promise access instead of throwing the rejection reason", () => {
@@ -360,7 +364,9 @@ describe("readable-read", () => {
     const Content = () => <p>{use({ read: () => use(promise) })}</p>
 
     expect(() => render(<Content />)).toThrow(
-      "use cannot be called inside a signal's read method. Use its supplied monitor instead.",
+      new Error(
+        'Do not call "use" inside the "read" method of a signal. Use the supplied monitor for signal reads.',
+      ),
     )
   })
 })
@@ -379,7 +385,7 @@ describe("lazy-loader", () => {
     })
 
     expect(() => render(<Content />)).toThrow(
-      "use cannot be called inside a lazy loader. Return a promise from the loader, or use untracked for signal reads.",
+      new Error('Call "use" in the component body instead of a "lazy" loader.'),
     )
   })
 })

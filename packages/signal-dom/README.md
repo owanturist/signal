@@ -258,6 +258,8 @@ Panel.Provider = PanelMode
 const ModeLabel = () => <span>{use(Panel)}</span>
 ```
 
+Components and contexts have an optional, writable `displayName`. Set it to identify a missing required provider in an error such as `Required context "Panel" has no matching provider.` A context alias uses the wrapper component's name when set, then the context's name. Unnamed required contexts use a generic message.
+
 ### Signals first, updates stay local
 
 Signals are first class inputs to rendering. Pass them directly as children or DOM attributes and properties to keep updates focused on the affected region or property:
@@ -371,8 +373,6 @@ Do not swallow `use()` suspension in `try/catch`; recover with a promise's `.cat
 The [tests](./tests) cover these contracts. DOM tests use Testing Library queries and `user-event` for interactions.
 
 ## Roadmap
-
-**Component display names.** Add an optional, writable `displayName` to `Component`, including the provider function returned by `createContext`. For missing required providers, `use(Context)` uses the context’s display name when set. When `use(Wrapper)` resolves `Wrapper.Provider`, prefer the wrapper’s display name and fall back to the context’s display name. Keep the generic error when neither name is set.
 
 **Error boundary context.** Expose the closest boundary's `{ error, reset }` through `use(ErrorBoundary)`, including inside fallback descendants, and introduce fallback render functions without arguments. Add explicit `reset()` alongside automatic recovery when child inputs change. Errors in a fallback must still reach an enclosing boundary.
 

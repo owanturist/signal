@@ -190,7 +190,11 @@ describe("errors", () => {
       return <div />
     }
 
-    expect(() => mount(<App />)).toThrow('The identity ["counter",')
+    expect(() => mount(<App />)).toThrow(
+      new Error(
+        'Duplicate hook identity ["counter","tests/keyed/hook-scope.spec.tsx:187:32","tests/keyed/hook-scope.spec.tsx:9:17","ref"]. Wrap repeated calls in "keyed" with a distinct key for each call.',
+      ),
+    )
   })
 
   it("restores the following hook's identity after a caught callback error", () => {

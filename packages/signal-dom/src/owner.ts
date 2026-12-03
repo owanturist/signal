@@ -31,7 +31,7 @@ function runAsOwner<TResult>(owner: OwnerContext, execute: () => TResult): TResu
 
 function getOwner(caller: string): Owner {
   if (current === null || typeof current === "string") {
-    throw new Error(`${caller} can only be called while a component renders`)
+    throw new Error(`Call "${caller}" only while a component renders.`)
   }
 
   return current
@@ -39,20 +39,16 @@ function getOwner(caller: string): Owner {
 
 function getUseMonitor(): Monitor {
   if (current === "dom-property") {
-    throw new Error(
-      "use cannot be called inside a DOM property binding. Read values in the component body, or use the supplied monitor or untracked for signal reads.",
-    )
+    throw new Error('Call "use" in the component body instead of a DOM property binding.')
   }
 
   if (current === "lazy-loader") {
-    throw new Error(
-      "use cannot be called inside a lazy loader. Return a promise from the loader, or use untracked for signal reads.",
-    )
+    throw new Error('Call "use" in the component body instead of a "lazy" loader.')
   }
 
   if (current === "readable-read") {
     throw new Error(
-      "use cannot be called inside a signal's read method. Use its supplied monitor instead.",
+      'Do not call "use" inside the "read" method of a signal. Use the supplied monitor for signal reads.',
     )
   }
 
@@ -63,7 +59,7 @@ function getHookOwner(caller: string): Owner {
   const owner = getOwner(caller)
 
   if (owner.initializing) {
-    throw new Error(`${caller} cannot be called inside a useRef initializer`)
+    throw new Error(`Cannot call "${caller}" inside a "useRef" initializer.`)
   }
 
   return owner

@@ -2,6 +2,13 @@ import { Signal } from "@owanturist/signal"
 import { type Component, type ElementProps, type Node, h, lazy } from "@owanturist/signal-dom"
 
 describe("public-types", () => {
+  it("allows an optional, writable display name", () => {
+    const Label: Component = () => null
+    expectTypeOf(Label.displayName).toEqualTypeOf<string | undefined>()
+    Label.displayName = "Label"
+    expectTypeOf(<Label />).toExtend<Node>()
+  })
+
   it("accepts every renderable result without adding implicit children", () => {
     const Text: Component<{ label: string }> = ({ label }) => label
     const Empty: Component = () => null

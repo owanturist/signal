@@ -179,14 +179,16 @@ function commentsIn(start: number, end: number, edits: HookEdits): string {
 
 function compileBuiltin(call: CallExpression, name: HookName, edits: HookEdits): void {
   if (call.arguments.length > HOOK_ARITY[name]) {
-    throw new Error(`${edits.locate(call.start)}: ${name} does not accept an explicit identity.`)
+    throw new Error(
+      `${edits.locate(call.start)}: The "${name}" hook does not accept an explicit identity.`,
+    )
   }
 
   const [first] = call.arguments
 
   if (!first) {
     throw new Error(
-      `${edits.locate(call.start)}: ${name} requires ${name === "useRef" ? "an initial value" : "a listener"}.`,
+      `${edits.locate(call.start)}: The "${name}" hook requires ${name === "useRef" ? "an initial value" : "a listener"}.`,
     )
   }
 
@@ -203,7 +205,7 @@ function compileMethod(callee: MemberExpression, name: string, id: string, edits
 
   if (object.type === "Super") {
     throw new Error(
-      `${edits.locate(callee.start)}: Calls to custom hooks through super are not supported.`,
+      `${edits.locate(callee.start)}: Calls to custom hooks through "super" are not supported.`,
     )
   }
 

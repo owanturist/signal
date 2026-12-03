@@ -65,7 +65,7 @@ describe("component-render", () => {
       return null
     }
 
-    expect(() => render(<App />)).toThrow("mount cannot be called while rendering")
+    expect(() => render(<App />)).toThrow(new Error('Cannot call "mount" while rendering.'))
   })
 })
 
@@ -79,7 +79,7 @@ describe("use-reader-callback (use(reader))", () => {
       return null
     }
 
-    expect(() => render(<App />)).toThrow("mount cannot be called while rendering")
+    expect(() => render(<App />)).toThrow(new Error('Cannot call "mount" while rendering.'))
   })
 })
 
@@ -93,7 +93,7 @@ describe("use-ref-initializer (useRef(init))", () => {
       return null
     }
 
-    expect(() => render(<App />)).toThrow("mount cannot be called while rendering")
+    expect(() => render(<App />)).toThrow(new Error('Cannot call "mount" while rendering.'))
   })
 })
 
@@ -107,7 +107,7 @@ describe("keyed-callback", () => {
       return null
     }
 
-    expect(() => render(<App />)).toThrow("mount cannot be called while rendering")
+    expect(() => render(<App />)).toThrow(new Error('Cannot call "mount" while rendering.'))
   })
 })
 
@@ -123,7 +123,7 @@ describe("readable-read", () => {
       return null
     }
 
-    expect(() => render(<App />)).toThrow("mount cannot be called while rendering")
+    expect(() => render(<App />)).toThrow(new Error('Cannot call "mount" while rendering.'))
   })
 })
 
@@ -134,7 +134,7 @@ describe("lazy-loader", () => {
       return Promise.resolve({ default: () => null })
     })
 
-    expect(() => render(<App />)).toThrow("mount cannot be called while rendering")
+    expect(() => render(<App />)).toThrow(new Error('Cannot call "mount" while rendering.'))
   })
 })
 
@@ -153,7 +153,7 @@ describe("render-callback-prop", () => {
       />
     )
 
-    expect(() => render(<App />)).toThrow("mount cannot be called while rendering")
+    expect(() => render(<App />)).toThrow(new Error('Cannot call "mount" while rendering.'))
   })
 })
 

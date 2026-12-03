@@ -176,7 +176,7 @@ class Scheduler {
           this.pendingEffects.clear()
 
           throw new Error(
-            "Too many renders: a render or an effect keeps writing to a signal it reads",
+            "The update limit was reached. Check for signal writes that repeatedly trigger renders, DOM updates, or effects.",
           )
         }
       }

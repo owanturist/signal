@@ -41,14 +41,14 @@ function lazy<TName extends string, TProps>(
     promise ??= runAsOwner("lazy-loader", () => runWithMonitor(null, load))
 
     if (promise == null || typeof promise.then !== "function") {
-      throw new TypeError("lazy loader must return a promise.")
+      throw new TypeError('The "lazy" loader must return a promise.')
     }
 
     const module = use(promise)
     const component = module?.[name]
 
     if (typeof component !== "function") {
-      throw new TypeError(`lazy export "${name}" must be a component function.`)
+      throw new TypeError(`The "lazy" export "${name}" must be a component function.`)
     }
 
     return createElementUnchecked(component, props)

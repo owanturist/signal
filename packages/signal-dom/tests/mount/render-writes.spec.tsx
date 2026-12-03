@@ -38,7 +38,11 @@ describe("dependency-change", () => {
 
     const root = mount(<App />)
 
-    expect(() => act(root, () => undefined)).toThrow("Too many renders")
+    expect(() => act(root, () => undefined)).toThrow(
+      new Error(
+        "The update limit was reached. Check for signal writes that repeatedly trigger renders, DOM updates, or effects.",
+      ),
+    )
 
     root.unmount()
   })

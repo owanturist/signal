@@ -72,7 +72,7 @@ describe("effect-callback", () => {
             log.push("initializer")
             return 1
           }),
-        ).toThrow("useRef can only be called while a component renders")
+        ).toThrow(new Error('Call "useRef" only while a component renders.'))
       }, [])
 
       return null
@@ -97,7 +97,7 @@ describe("effect-cleanup", () => {
               log.push("initializer")
               return 1
             }),
-          ).toThrow("useRef can only be called while a component renders")
+          ).toThrow(new Error('Call "useRef" only while a component renders.'))
         },
         [],
       )
@@ -128,7 +128,7 @@ describe("dom-ref-callback", () => {
               log.push("initializer")
               return 1
             }),
-          ).toThrow("useRef can only be called while a component renders")
+          ).toThrow(new Error('Call "useRef" only while a component renders.'))
         }}
       />
     )
@@ -159,7 +159,7 @@ describe("event-handler", () => {
               log.push("initializer")
               return 1
             }),
-          ).toThrow("useRef can only be called while a component renders")
+          ).toThrow(new Error('Call "useRef" only while a component renders.'))
         }}
       >
         Read
@@ -190,7 +190,7 @@ describe("timer-callback", () => {
             log.push("initializer")
             return 1
           }),
-        ).toThrow("useRef can only be called while a component renders")
+        ).toThrow(new Error('Call "useRef" only while a component renders.'))
       }, 0)
 
       return null
@@ -222,7 +222,7 @@ describe("promise-continuation", () => {
             log.push("initializer")
             return 1
           }),
-        ).toThrow("useRef can only be called while a component renders")
+        ).toThrow(new Error('Call "useRef" only while a component renders.'))
       })
 
       return null
@@ -247,7 +247,7 @@ describe("standalone-call", () => {
         log.push("initializer")
         return 1
       }),
-    ).toThrow("useRef can only be called while a component renders")
+    ).toThrow(new Error('Call "useRef" only while a component renders.'))
 
     expect(log).toStrictEqual([])
   })
@@ -733,7 +733,7 @@ describe("readable-read", () => {
           preview
         </button>,
       ),
-    ).toThrow("useRef can only be called while a component renders")
+    ).toThrow(new Error('Call "useRef" only while a component renders.'))
     expect(log).toStrictEqual([])
   })
 
@@ -755,7 +755,9 @@ describe("readable-read", () => {
       </p>
     )
 
-    expect(() => render(<App />)).toThrow("useRef can only be called while a component renders")
+    expect(() => render(<App />)).toThrow(
+      new Error('Call "useRef" only while a component renders.'),
+    )
     expect(log).toStrictEqual(["read"])
   })
 })
@@ -775,7 +777,9 @@ describe("use-ref-initializer (useRef(init))", () => {
       return null
     }
 
-    expect(() => render(<App />)).toThrow("useRef cannot be called inside a useRef initializer")
+    expect(() => render(<App />)).toThrow(
+      new Error('Cannot call "useRef" inside a "useRef" initializer.'),
+    )
     expect(log).toStrictEqual([])
   })
 })
@@ -792,7 +796,9 @@ describe("lazy-loader", () => {
       return Promise.resolve({ default: () => null })
     })
 
-    expect(() => render(<Content />)).toThrow("useRef can only be called while a component renders")
+    expect(() => render(<Content />)).toThrow(
+      new Error('Call "useRef" only while a component renders.'),
+    )
     expect(log).toStrictEqual([])
   })
 })

@@ -138,7 +138,7 @@ describe("input-contract", () => {
     "rejects %s so props cannot bypass child ownership",
     (property) => {
       expect(() => render(h("div", { [property]: "replacement" }))).toThrow(
-        `Use child nodes instead of the ${property} property.`,
+        new Error(`Use child nodes instead of the "${property}" property.`),
       )
     },
   )
@@ -152,6 +152,6 @@ describe("input-contract", () => {
           { ref },
         ),
       ),
-    ).toThrow("ref must be a writable signal or a callback.")
+    ).toThrow(new TypeError('The "ref" prop must be a writable signal or a callback.'))
   })
 })

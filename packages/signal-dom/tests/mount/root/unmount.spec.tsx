@@ -129,7 +129,7 @@ describe("component-render", () => {
       return null
     }
 
-    expect(() => render(<App />)).toThrow("unmount cannot be called while rendering")
+    expect(() => render(<App />)).toThrow(new Error('Cannot call "unmount" while rendering.'))
     expect(text(target)).toBe("target")
     target.unmount()
   })
@@ -147,7 +147,7 @@ describe("use-reader-callback (use(reader))", () => {
       return null
     }
 
-    expect(() => render(<App />)).toThrow("unmount cannot be called while rendering")
+    expect(() => render(<App />)).toThrow(new Error('Cannot call "unmount" while rendering.'))
     expect(text(target)).toBe("target")
     target.unmount()
   })
@@ -165,7 +165,7 @@ describe("use-ref-initializer (useRef(init))", () => {
       return null
     }
 
-    expect(() => render(<App />)).toThrow("unmount cannot be called while rendering")
+    expect(() => render(<App />)).toThrow(new Error('Cannot call "unmount" while rendering.'))
     expect(text(target)).toBe("target")
     target.unmount()
   })
@@ -183,7 +183,7 @@ describe("keyed-callback", () => {
       return null
     }
 
-    expect(() => render(<App />)).toThrow("unmount cannot be called while rendering")
+    expect(() => render(<App />)).toThrow(new Error('Cannot call "unmount" while rendering.'))
     expect(text(target)).toBe("target")
     target.unmount()
   })
@@ -203,7 +203,7 @@ describe("readable-read", () => {
       return null
     }
 
-    expect(() => render(<App />)).toThrow("unmount cannot be called while rendering")
+    expect(() => render(<App />)).toThrow(new Error('Cannot call "unmount" while rendering.'))
     expect(text(target)).toBe("target")
     target.unmount()
   })
@@ -218,7 +218,7 @@ describe("lazy-loader", () => {
       return Promise.resolve({ default: () => null })
     })
 
-    expect(() => render(<App />)).toThrow("unmount cannot be called while rendering")
+    expect(() => render(<App />)).toThrow(new Error('Cannot call "unmount" while rendering.'))
     expect(text(target)).toBe("target")
     target.unmount()
   })
@@ -241,7 +241,7 @@ describe("render-callback-prop", () => {
       />
     )
 
-    expect(() => render(<App />)).toThrow("unmount cannot be called while rendering")
+    expect(() => render(<App />)).toThrow(new Error('Cannot call "unmount" while rendering.'))
     expect(text(target)).toBe("target")
     target.unmount()
   })

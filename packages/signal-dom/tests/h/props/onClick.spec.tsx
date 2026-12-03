@@ -235,6 +235,6 @@ describe("errors", () => {
           action
         </button>,
       ),
-    ).toThrow("onClick must be a function, null, or undefined.")
+    ).toThrow(new TypeError('The "onClick" prop must be a function, null, or undefined.'))
   })
 })

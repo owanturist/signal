@@ -149,7 +149,31 @@ describe("component-render", () => {
 
     const Content = () => <p>{use(reference)}</p>
 
-    expect(() => render(<Content />)).toThrow("required context has no matching provider")
+    expect(() => render(<Content />)).toThrow(
+      new Error("A required context has no matching provider."),
+    )
+  })
+
+  it.each([
+    {
+      name: "the wrapper's display name when both names are set",
+      displayName: "Boundary",
+      message: 'Required context "Boundary" has no matching provider.',
+    },
+    {
+      name: "the context's display name when the wrapper is unnamed",
+      displayName: undefined,
+      message: 'Required context "BoundaryState" has no matching provider.',
+    },
+  ])("uses $name for a missing provider", ({ displayName, message }) => {
+    const Provider = createContext<string>()
+    Provider.displayName = "BoundaryState"
+
+    const Boundary = Object.assign(() => null, { Provider, displayName })
+
+    const Content = () => <p>{use(Boundary)}</p>
+
+    expect(() => render(<Content />)).toThrow(new Error(message))
   })
 })
 

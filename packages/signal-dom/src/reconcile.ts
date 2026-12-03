@@ -172,7 +172,7 @@ function reconcile(
     preparation.rollback(0)
 
     if (error instanceof Suspension) {
-      throw new Error("A component suspended without a SuspenseBoundary.", { cause: error })
+      throw new Error('A component suspended without a "SuspenseBoundary".', { cause: error })
     }
 
     throw error

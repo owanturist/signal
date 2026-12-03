@@ -222,7 +222,9 @@ describe("errors", () => {
     const transform = plugin.transform as (this: object, source: string, id: string) => unknown
     const source = "useCustom?.()"
 
-    expect(transform.call({}, source, "/project/ignored.ts")).toBeNull()
-    expect(() => transform.call({}, source, "/project/app.ts")).toThrow("app.ts:1:")
+    expect(transform.call({}, source, "project/ignored.ts")).toBeNull()
+    expect(() => transform.call({}, source, "project/app.ts")).toThrow(
+      new Error("project/app.ts:1:1: Optional calls to custom hooks are not supported."),
+    )
   })
 })

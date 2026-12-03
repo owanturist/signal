@@ -17,6 +17,8 @@ describe("initial", () => {
       return null
     }
 
-    expect(() => render(<App />)).toThrow("useEffect must return a cleanup function or undefined.")
+    expect(() => render(<App />)).toThrow(
+      new TypeError('The "useEffect" callback must return a cleanup function or undefined.'),
+    )
   })
 })

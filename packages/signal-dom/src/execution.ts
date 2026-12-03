@@ -14,7 +14,7 @@ function duringRender<TResult>(execute: () => TResult): TResult {
 
 function assertOutsideRender(caller: string): void {
   if (rendering) {
-    throw new Error(`${caller} cannot be called while rendering`)
+    throw new Error(`Cannot call "${caller}" while rendering.`)
   }
 }
 

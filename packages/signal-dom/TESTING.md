@@ -15,6 +15,7 @@
 - Multiple assertions and transitions may establish one responsibility. Split unrelated checks and remove unnecessary components, hooks, and setup.
 - Assert the initial values immediately after mounting, then each relevant transition. Check unwanted work when relevant: extra renders, replaced nodes, stale subscriptions, or repeated cleanup.
 - Ensure runtime callback assertions actually execute, using a log or call assertion outside the callback. Type assertions inside callbacks are checked by TypeScript without invoking them.
+- Assert the full error message with `toThrow(new Error("..."))`.
 - Before removing overlapping tests, compare ownership, timing, identity, and lifecycle. Similar output or line coverage does not establish equivalent behavior.
 
 ## Test style

@@ -177,7 +177,11 @@ describe("independent-roots", () => {
         runaway.write(1)
         count.write(1)
       }),
-    ).toThrow("Too many renders")
+    ).toThrow(
+      new Error(
+        "The update limit was reached. Check for signal writes that repeatedly trigger renders, DOM updates, or effects.",
+      ),
+    )
     expect(text(healthy)).toBe("0")
     expect(log).toStrictEqual([0])
 

@@ -82,7 +82,20 @@ describe("component-render", () => {
 
     const Content = () => use(Required)
 
-    expect(() => mount(<Content />)).toThrow("required context has no matching provider")
+    expect(() => mount(<Content />)).toThrow(
+      new Error("A required context has no matching provider."),
+    )
+  })
+
+  it("names the missing required context", () => {
+    const Value = createContext<string>()
+    Value.displayName = "Theme"
+
+    const Content = () => use(Value)
+
+    expect(() => mount(<Content />)).toThrow(
+      new Error('Required context "Theme" has no matching provider.'),
+    )
   })
 })
 
@@ -101,7 +114,7 @@ describe("use-reader-callback (use(reader))", () => {
       </Value>
     )
 
-    expect(() => render(<App />)).toThrow("required context has no matching provider")
+    expect(() => render(<App />)).toThrow(new Error("A required context has no matching provider."))
     expect(log).toStrictEqual(["reader"])
   })
 
@@ -113,7 +126,9 @@ describe("use-reader-callback (use(reader))", () => {
 
     const Content = () => {
       log.push(use(() => use(Value)))
-      expect(() => use(() => use(Missing))).toThrow("required context")
+      expect(() => use(() => use(Missing))).toThrow(
+        new Error("A required context has no matching provider."),
+      )
 
       return <p>{use(Value)}</p>
     }
@@ -484,7 +499,11 @@ describe("timer-callback", () => {
 
     const Content = () => {
       setTimeout(() => {
-        expect(() => use(Value)).toThrow("use can only be called")
+        expect(() => use(Value)).toThrow(
+          new Error(
+            'Call "use" synchronously during component rendering, a hook or ref callback, or a JSX event handler.',
+          ),
+        )
         log.push("rejected")
       }, 0)
       return null
@@ -519,7 +538,11 @@ describe("promise-continuation", () => {
           onClick={async () => {
             log.push(use(Value))
             await Promise.resolve()
-            expect(() => use(Value)).toThrow("use can only be called")
+            expect(() => use(Value)).toThrow(
+              new Error(
+                'Call "use" synchronously during component rendering, a hook or ref callback, or a JSX event handler.',
+              ),
+            )
             log.push("rejected")
             finished.resolve()
           }}
@@ -543,8 +566,12 @@ describe("standalone-call", () => {
     const Required = createContext<string>()
     const Optional = createContext("fallback")
 
-    expect(() => use(Required)).toThrow("use can only be called")
-    expect(() => use(Optional)).toThrow("use can only be called")
+    const failure = new Error(
+      'Call "use" synchronously during component rendering, a hook or ref callback, or a JSX event handler.',
+    )
+
+    expect(() => use(Required)).toThrow(failure)
+    expect(() => use(Optional)).toThrow(failure)
   })
 })
 
@@ -577,7 +604,11 @@ describe("readable-read", () => {
           <Content />
         </Value>,
       ),
-    ).toThrow("signal's read method")
+    ).toThrow(
+      new Error(
+        'Do not call "use" inside the "read" method of a signal. Use the supplied monitor for signal reads.',
+      ),
+    )
   })
 })
 
@@ -595,7 +626,7 @@ describe("lazy-loader", () => {
           <Content />
         </Value>,
       ),
-    ).toThrow("lazy loader")
+    ).toThrow(new Error('Call "use" in the component body instead of a "lazy" loader.'))
   })
 })
 
