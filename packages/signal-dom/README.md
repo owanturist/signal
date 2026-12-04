@@ -314,7 +314,7 @@ DOM bindings are one-way; input edits need an event handler to write back to the
 
 `memo(Component, arePropsEqual?)` lets a component reuse its last committed output on a parent render. Define the wrapper outside rendering. By default, each prop, including `children`, is compared with `Object.is`.
 
-The wrapper's `displayName` defaults to `memo(Name)`, using the component's explicit `displayName` or its JavaScript function name. An unnamed component gets `Memo`. Assign `displayName` on the wrapper to override it.
+By default, the wrapper uses its compiler-generated variable name as `displayName`, such as `Panel` in `const Panel = memo(...)`. Without a generated name it uses `Memo`. Assign `displayName` on the wrapper to override it.
 
 If the original component has a `.Provider` association, `use(Wrapped)` reads the same context as `use(Original)`.
 
@@ -395,7 +395,7 @@ const UserPage = ({ user }: { user: Promise<{ name: string }> }) => (
 
 `lazy(loader, exportName?)` defines a component loaded on its first render. Define it once, outside rendering; all its instances share the cached promise, including across roots and remounts. It selects the module's `default` export unless an export name is supplied. Component exports receive props and children, with types inferred from the selected export. Static JSX exports such as `export default <div>hello</div>` take no props. Each mount gives the exported JSX its own DOM and component lifecycle.
 
-The wrapper's `displayName` starts as `Lazy` for a default export or `lazy(ExportName)` for a named export. When a component loads, its `displayName` or function name supplies `lazy(Name)`. Static JSX keeps the initial name. Assign `displayName` on the wrapper to override it.
+By default, the wrapper uses its compiler-generated variable name as `displayName`. Without a generated name it uses `Lazy` for the default export or `lazy(ExportName)` for a named export. The name stays stable as the export loads. Assign `displayName` on the wrapper to override it.
 
 ```tsx
 import { ErrorBoundary, SuspenseBoundary, lazy } from "@owanturist/signal-dom"

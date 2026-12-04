@@ -85,6 +85,7 @@ function imported(scopes: ScopeTracker, name: string) {
   return {
     module: binding.importNode.source.value,
     name: importedName.type === "Identifier" ? importedName.name : importedName.value,
+    named: specifier.type === "ImportSpecifier",
     namespace: specifier.type === "ImportNamespaceSpecifier",
   }
 }

@@ -100,6 +100,16 @@ describe("development", () => {
 })
 
 describe("production", () => {
+  it("bundles generated display names for lazy and memo wrappers", async () => {
+    vi.stubEnv("NODE_ENV", "production")
+
+    const { code } = await buildFixture("wrapper-display-names.ts")
+    const compiled = await import(`data:text/javascript,${encodeURIComponent(code)}`)
+
+    expect(compiled.Settings.displayName).toBe("Settings")
+    expect(compiled.Panel.displayName).toBe("Panel")
+  })
+
   it("bundles compact identities with the required runtime helpers", async () => {
     vi.stubEnv("NODE_ENV", "production")
 

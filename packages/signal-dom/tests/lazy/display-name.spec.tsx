@@ -4,7 +4,11 @@ import { screen } from "@testing-library/dom"
 import { render } from "../helpers"
 
 describe("initial", () => {
-  it("keeps Lazy after an explicitly selected default JSX export loads", async () => {
+  it("uses Lazy when a default export has no generated name", () => {
+    expect(lazy(() => Promise.resolve({ default: <p>settings</p> })).displayName).toBe("Lazy")
+  })
+
+  it("keeps the generated name after an explicitly selected default JSX export loads", async () => {
     const Content = lazy(() => Promise.resolve({ default: <p>settings</p> }), "default")
 
     const { act } = render(
@@ -13,21 +17,21 @@ describe("initial", () => {
       </SuspenseBoundary>,
     )
 
-    expect(Content.displayName).toBe("Lazy")
+    expect(Content.displayName).toBe("Content")
 
     await act(async () => {
       await Promise.resolve()
     })
 
     expect(screen.getByText("settings")).toBeInTheDocument()
-    expect(Content.displayName).toBe("Lazy")
+    expect(Content.displayName).toBe("Content")
   })
 
-  it("starts with Lazy and adopts the default component's function name", async () => {
-    const Panel = () => null
+  it("keeps the generated name after the default component loads", async () => {
+    const Panel = () => <p>settings</p>
     const Content = lazy(() => Promise.resolve({ default: Panel }))
 
-    expect(Content.displayName).toBe("Lazy")
+    expect(Content.displayName).toBe("Content")
 
     const { act } = render(
       <SuspenseBoundary fallback={null}>
@@ -35,54 +39,23 @@ describe("initial", () => {
       </SuspenseBoundary>,
     )
 
-    expect(Content.displayName).toBe("Lazy")
-
-    await act(async () => {
-      await Promise.resolve()
-    })
-
-    expect(Content.displayName).toBe("lazy(Panel)")
-  })
-
-  it("starts with the export name and adopts the loaded component's function name", async () => {
-    const Settings = () => null
-    const Content = lazy(() => Promise.resolve({ panel: Settings }), "panel")
-
-    expect(Content.displayName).toBe("lazy(panel)")
-
-    const { act } = render(
-      <SuspenseBoundary fallback={null}>
-        <Content />
-      </SuspenseBoundary>,
-    )
-
-    await act(async () => {
-      await Promise.resolve()
-    })
-
-    expect(Content.displayName).toBe("lazy(Settings)")
-  })
-
-  it("keeps the export-based name for static JSX", async () => {
-    const Content = lazy(() => Promise.resolve({ panel: <p>settings</p> }), "panel")
-
-    expect(Content.displayName).toBe("lazy(panel)")
-
-    const { act } = render(
-      <SuspenseBoundary fallback={null}>
-        <Content />
-      </SuspenseBoundary>,
-    )
+    expect(Content.displayName).toBe("Content")
 
     await act(async () => {
       await Promise.resolve()
     })
 
     expect(screen.getByText("settings")).toBeInTheDocument()
-    expect(Content.displayName).toBe("lazy(panel)")
+    expect(Content.displayName).toBe("Content")
   })
 
-  it("adopts the display names of default and named memo exports", async () => {
+  it("uses the export name when a named export has no generated name", () => {
+    expect(lazy(() => Promise.resolve({ panel: <p>settings</p> }), "panel").displayName).toBe(
+      "lazy(panel)",
+    )
+  })
+
+  it("keeps generated names after default and named memo exports load", async () => {
     const load = () => import("../fixtures/lazy-memo")
     const DefaultPanel = lazy(load)
     const NamedPanel = lazy(load, "ProfilePanel")
@@ -94,8 +67,8 @@ describe("initial", () => {
       </SuspenseBoundary>,
     )
 
-    expect(DefaultPanel.displayName).toBe("Lazy")
-    expect(NamedPanel.displayName).toBe("lazy(ProfilePanel)")
+    expect(DefaultPanel.displayName).toBe("DefaultPanel")
+    expect(NamedPanel.displayName).toBe("NamedPanel")
 
     await act(async () => {
       await load()
@@ -103,13 +76,13 @@ describe("initial", () => {
 
     expect(screen.getByText("settings")).toBeInTheDocument()
     expect(screen.getByText("profile")).toBeInTheDocument()
-    expect(DefaultPanel.displayName).toBe("lazy(memo(Panel))")
-    expect(NamedPanel.displayName).toBe("lazy(memo(Profile))")
+    expect(DefaultPanel.displayName).toBe("DefaultPanel")
+    expect(NamedPanel.displayName).toBe("NamedPanel")
   })
 })
 
 describe("update", () => {
-  it("uses an explicit display name and allows an independent override", async () => {
+  it("keeps a separate display name from the loaded component", async () => {
     const Status = () => null
     Status.displayName = "Connection status"
 
@@ -121,13 +94,13 @@ describe("update", () => {
       </SuspenseBoundary>,
     )
 
-    expect(Wrapped.displayName).toBe("Lazy")
+    expect(Wrapped.displayName).toBe("Wrapped")
 
     await act(async () => {
       await Promise.resolve()
     })
 
-    expect(Wrapped.displayName).toBe("lazy(Connection status)")
+    expect(Wrapped.displayName).toBe("Wrapped")
 
     Wrapped.displayName = "Custom status"
 
@@ -135,7 +108,7 @@ describe("update", () => {
     expect(Status.displayName).toBe("Connection status")
   })
 
-  it.each(["Custom settings", "Lazy"])("keeps the explicit name %s after loading", async (name) => {
+  it("keeps an explicit name set before loading completes", async () => {
     const Panel = () => <p>settings</p>
     const Content = lazy(() => Promise.resolve({ default: Panel }))
 
@@ -145,15 +118,15 @@ describe("update", () => {
       </SuspenseBoundary>,
     )
 
-    expect(Content.displayName).toBe("Lazy")
+    expect(Content.displayName).toBe("Content")
 
-    Content.displayName = name
+    Content.displayName = "Custom settings"
 
     await act(async () => {
       await Promise.resolve()
     })
 
     expect(screen.getByText("settings")).toBeInTheDocument()
-    expect(Content.displayName).toBe(name)
+    expect(Content.displayName).toBe("Custom settings")
   })
 })

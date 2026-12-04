@@ -4,7 +4,6 @@ import {
   type Element,
   type ElementProps,
   createElementUnchecked,
-  getComponentName,
   isElement,
 } from "./node"
 import { runAsOwner } from "./owner"
@@ -45,8 +44,8 @@ function isStaticElement(value: unknown): value is Element {
  * nearest SuspenseBoundary; failures reach the nearest ErrorBoundary.
  * The shared loader runs untracked without a component owner. A synchronous throw
  * can be retried; a returned promise, including its rejection, stays cached.
- * The wrapper starts with Lazy or lazy(ExportName). When a named component
- * loads, the wrapper uses lazy(Name) unless its displayName was set explicitly.
+ * The wrapper's writable display name defaults to its compiler-generated variable
+ * name, or to Lazy for a default export and lazy(ExportName) for a named export.
  */
 function lazy<TComponent extends Component<never> = Component>(
   load: () => PromiseLike<{ readonly default: TComponent }>,
@@ -63,13 +62,46 @@ function lazy<TName extends string, TProps>(
   load: () => PromiseLike<Readonly<Record<TName, Component<TProps> | Element>>>,
   exportName?: TName,
 ): Component<TProps> {
+  return createLazyWrapper(undefined, load, exportName)
+}
+
+function createLazy<TComponent extends Component<never> = Component>(
+  fallbackName: string,
+  load: () => PromiseLike<{ readonly default: TComponent }>,
+): Component<ElementProps<TComponent>>
+function createLazy<TProps>(
+  fallbackName: string,
+  load: () => PromiseLike<{ readonly default: Component<TProps> }>,
+): Component<TProps>
+function createLazy(
+  fallbackName: string,
+  load: () => PromiseLike<{ readonly default: Element }>,
+): Component
+function createLazy<
+  TModule,
+  TName extends ExportName<TModule, Component<never>> | ExportName<TModule, Element>,
+>(
+  fallbackName: string,
+  load: () => PromiseLike<TModule>,
+  exportName: TName,
+): Component<LazyProps<TModule[TName]>>
+function createLazy<TName extends string, TProps>(
+  fallbackName: string,
+  load: () => PromiseLike<Readonly<Record<TName, Component<TProps> | Element>>>,
+  exportName?: TName,
+): Component<TProps> {
+  return createLazyWrapper(fallbackName, load, exportName)
+}
+
+function createLazyWrapper<TName extends string, TProps>(
+  fallbackName: string | undefined,
+  load: () => PromiseLike<Readonly<Record<TName, Component<TProps> | Element>>>,
+  exportName?: TName,
+): Component<TProps> {
   let promise: ReturnType<typeof load> | undefined
 
   // biome-ignore lint/nursery/noUnsafeTypeAssertion: the overload without a name requires a default export; the named overload requires the selected export
   const name = (exportName ?? "default") as TName
-  let displayName: string | undefined = name === "default" ? "Lazy" : `lazy(${name})`
-  let nameOnLoad = true
-
   const wrapped: Component<TProps> = (props) => {
     promise ??= runAsOwner("lazy-loader", () => runWithMonitor(null, load))
 
@@ -81,14 +113,6 @@ function lazy<TName extends string, TProps>(
     const selected = module?.[name]
 
     if (typeof selected === "function") {
-      if (nameOnLoad) {
-        const componentName = getComponentName(selected)
-        if (componentName) {
-          displayName = `lazy(${componentName})`
-        }
-        nameOnLoad = false
-      }
-
       return createElementUnchecked(selected, props)
     }
 
@@ -99,17 +123,9 @@ function lazy<TName extends string, TProps>(
     throw new TypeError(`The "lazy" export "${name}" must be a component function or JSX element.`)
   }
 
-  Object.defineProperty(wrapped, "displayName", {
-    configurable: true,
-    enumerable: true,
-    get: () => displayName,
-    set: (value: string | undefined) => {
-      displayName = value
-      nameOnLoad = false
-    },
-  })
+  wrapped.displayName = fallbackName ?? (name === "default" ? "Lazy" : `lazy(${name})`)
 
   return wrapped
 }
 
-export { lazy }
+export { createLazy, lazy }

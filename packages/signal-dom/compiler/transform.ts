@@ -1,3 +1,4 @@
+// biome-ignore lint/style/noExcessiveLinesPerFile: hook and display-name transforms share one AST walk and source editor
 import { createHash } from "node:crypto"
 import path from "node:path"
 import process from "node:process"
@@ -28,7 +29,14 @@ type Program = ESTree.Program
 type Comment = ParseResult["comments"][number]
 
 type HookName = keyof typeof HOOK_ARITY
-type RuntimeName = HookName | "scopeHook" | "scopeMethod" | "setContextDisplayName"
+type NamedFactory = "createContext" | "lazy" | "memo"
+type RuntimeName =
+  | HookName
+  | "lazy"
+  | "memo"
+  | "scopeHook"
+  | "scopeMethod"
+  | "setContextDisplayName"
 
 interface HookEdits {
   readonly source: string
@@ -115,36 +123,72 @@ function target(call: CallExpression, scopes: ScopeTracker) {
   return callee.type === "MemberExpression" ? memberTarget(callee, scopes) : null
 }
 
-function isContextFactory(callee: Expression, scopes: ScopeTracker): boolean {
+function namedFactory(callee: Expression, scopes: ScopeTracker): NamedFactory | null {
+  let name: string | null
+
   if (callee.type === "Identifier") {
     const binding = imported(scopes, callee.name)
 
-    return binding?.module === SIGNAL_DOM_MODULE && binding.name === "createContext"
-  }
-
-  if (callee.type === "MemberExpression" && memberName(callee) === "createContext") {
+    name = binding?.module === SIGNAL_DOM_MODULE && binding.named ? binding.name : null
+  } else if (callee.type === "MemberExpression") {
     const receiver = unwrap(callee.object)
     const binding = receiver.type === "Identifier" ? imported(scopes, receiver.name) : null
 
-    return binding?.module === SIGNAL_DOM_MODULE && binding.namespace
+    name = binding?.module === SIGNAL_DOM_MODULE && binding.namespace ? memberName(callee) : null
+  } else {
+    return null
   }
 
-  return false
+  return name === "createContext" || name === "lazy" || name === "memo" ? name : null
 }
 
-function nameContext(node: ESTree.VariableDeclarator, scopes: ScopeTracker, edits: HookEdits) {
+function wrapperCallee(callee: Expression): Expression | null {
+  switch (callee.type) {
+    case "ParenthesizedExpression":
+    case "TSNonNullExpression":
+    case "TSInstantiationExpression":
+      return wrapperCallee(callee.expression)
+    case "TSAsExpression":
+    case "TSSatisfiesExpression":
+    case "TSTypeAssertion":
+      // A type annotation on the callee describes the public signature.
+      return null
+    default:
+      return callee
+  }
+}
+
+function nameFactoryResult(
+  node: ESTree.VariableDeclarator,
+  scopes: ScopeTracker,
+  edits: HookEdits,
+) {
   if (node.id.type !== "Identifier" || node.init == null) {
     return
   }
 
   const call = unwrap(node.init)
 
-  if (call.type === "CallExpression" && isContextFactory(unwrap(call.callee), scopes)) {
-    edits.output.prependLeft(
-      call.start,
-      `${edits.helper("setContextDisplayName")}(${JSON.stringify(node.id.name)}, `,
-    )
+  if (call.type !== "CallExpression") {
+    return
+  }
+
+  const factory = namedFactory(unwrap(call.callee), scopes)
+  const name = JSON.stringify(node.id.name)
+
+  if (factory === "createContext") {
+    edits.output.prependLeft(call.start, `${edits.helper("setContextDisplayName")}(${name}, `)
     edits.output.appendLeft(call.end, ")")
+  } else if (factory !== null) {
+    const [first] = call.arguments
+    const callee = wrapperCallee(call.callee)
+
+    if (first && callee && !call.optional && !hasOptionalChain(call.callee)) {
+      const comments = commentsIn(callee.start, callee.end, edits)
+
+      edits.output.overwrite(callee.start, callee.end, `${edits.helper(factory)}${comments}`)
+      edits.output.prependLeft(first.start, `${name}, `)
+    }
   }
 }
 
@@ -321,7 +365,7 @@ function addRuntimeImports(
 
 /**
  * Routes built-in hooks through compiler-only entry points, scopes custom hooks,
- * and names contexts from their variable bindings.
+ * and names contexts and component wrappers from their variable bindings.
  * Oxc supplies the syntax tree; source edits preserve formatting and original mappings.
  * Returns null for unchanged modules.
  */
@@ -361,7 +405,7 @@ function transformHooks(source: string, options: TransformOptions) {
       if (node.type === "CallExpression") {
         compileCall(node, scopes, edits)
       } else if (node.type === "VariableDeclarator") {
-        nameContext(node, scopes, edits)
+        nameFactoryResult(node, scopes, edits)
       }
     },
   })

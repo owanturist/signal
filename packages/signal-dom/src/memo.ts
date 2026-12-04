@@ -1,6 +1,6 @@
 import { duringRender } from "./execution"
 import { runWithMonitor } from "./monitor"
-import { type Component, type ComponentRender, type Props, getComponentName } from "./node"
+import type { Component, ComponentRender, Props } from "./node"
 import { runAsOwner } from "./owner"
 
 interface Memo {
@@ -41,7 +41,8 @@ type AllowedComponentStatics<TComponent> =
  * A custom comparator receives the last rendered props and the next props.
  * It must be pure and synchronous, and cannot call hooks or use.
  * Define the wrapper outside rendering. Independent updates can still render it.
- * The wrapper's display name defaults to memo(name), or Memo for an unnamed component.
+ * The wrapper's writable display name defaults to its compiler-generated
+ * variable name or Memo.
  * The wrapper retains the component's Provider association for use.
  */
 function memo<TComponent extends ComponentRender<never>>(
@@ -62,9 +63,32 @@ function memo<TProps>(
   component: ComponentRender<TProps>,
   arePropsEqual?: PropsComparator<TProps>,
 ): Component<TProps> {
-  const name = getComponentName(component)
+  return createMemo(undefined, component, arePropsEqual)
+}
+
+function createMemo<TComponent extends ComponentRender<never>>(
+  fallbackName: string | undefined,
+  component: TComponent &
+    Record<Exclude<keyof TComponent, AllowedComponentStatics<TComponent>>, never>,
+  arePropsEqual?: PropsComparator<Parameters<TComponent>[0]>,
+): TComponent & Pick<Component, "displayName">
+function createMemo<TProps, TProvider>(
+  fallbackName: string | undefined,
+  component: ComponentRender<TProps> & Record<"Provider", TProvider>,
+  arePropsEqual?: PropsComparator<TProps>,
+): Component<TProps> & Record<"Provider", TProvider>
+function createMemo<TProps = Record<string, never>>(
+  fallbackName: string | undefined,
+  component: ComponentRender<TProps>,
+  arePropsEqual?: PropsComparator<TProps>,
+): ComponentRender<TProps>
+function createMemo<TProps>(
+  fallbackName: string | undefined,
+  component: ComponentRender<TProps>,
+  arePropsEqual?: PropsComparator<TProps>,
+): Component<TProps> {
   const wrapped: Component<TProps> = (props) => component(props)
-  wrapped.displayName = name ? `memo(${name})` : "Memo"
+  wrapped.displayName = fallbackName ?? "Memo"
   if ("Provider" in component) {
     // biome-ignore lint/style/useNamingConvention: Provider is the public context association
     Object.assign(wrapped, { Provider: component.Provider })
@@ -94,4 +118,4 @@ function memo<TProps>(
   return wrapped
 }
 
-export { getMemo, memo, shallowEqualProps }
+export { createMemo, getMemo, memo, shallowEqualProps }
