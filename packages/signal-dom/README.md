@@ -395,6 +395,8 @@ const UserPage = ({ user }: { user: Promise<{ name: string }> }) => (
 
 `lazy(loader, exportName?)` defines a component loaded on its first render. Define it once, outside rendering; all its instances share the cached promise, including across roots and remounts. It selects the module's `default` export unless an export name is supplied. Component exports receive props and children, with types inferred from the selected export. Static JSX exports such as `export default <div>hello</div>` take no props. Each mount gives the exported JSX its own DOM and component lifecycle.
 
+The wrapper's `displayName` starts as `Lazy` for a default export or `lazy(ExportName)` for a named export. When a component loads, its `displayName` or function name supplies `lazy(Name)`. Static JSX keeps the initial name. Assign `displayName` on the wrapper to override it.
+
 ```tsx
 import { ErrorBoundary, SuspenseBoundary, lazy } from "@owanturist/signal-dom"
 
