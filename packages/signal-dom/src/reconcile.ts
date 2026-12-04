@@ -3,6 +3,7 @@ import { isContext } from "./context"
 import { EMPTY_PROVIDERS, ProviderState } from "./context-environment"
 import type { DomScope } from "./dom"
 import { Instance, type RenderContext } from "./instance"
+import { getMemo, shallowEqualProps } from "./memo"
 import { untrackedMonitor } from "./monitor"
 import { type ComponentElement, type Node, h, isChildArray } from "./node"
 import { type Plan, Preparation } from "./preparation"
@@ -11,7 +12,7 @@ import { prepareFragment } from "./prepare-fragment"
 import { prepareNativeElement } from "./prepare-native-element"
 import { isReadableSignal } from "./readable-signal"
 import type { Rendered } from "./rendered"
-import type { Scheduler } from "./scheduler"
+import type { RenderPath, Scheduler } from "./scheduler"
 import { SignalChild } from "./signal-child"
 import { Suspension } from "./use"
 
@@ -86,47 +87,83 @@ function prepareComponent(
   const instance = same ? previous.instance : new Instance(next, parent, scheduler, context)
   const needsRender =
     same && (instance === preparation.renderTarget || scheduler.hasPendingRender(instance))
-  const boundary = next.type === SuspenseBoundary || next.type === ErrorBoundary
+  const memo = getMemo(next.type)
+  const type = memo?.type ?? next.type
+  const boundary = type === SuspenseBoundary || type === ErrorBoundary
+  const work = memo === undefined ? undefined : preparation.renderWork(instance)
+  const { commit } = preparation
 
-  if (
+  const reuse =
     same &&
     !needsRender &&
-    !boundary &&
-    preparation.canReuseComponents &&
-    Reflect.ownKeys(next.props).length === 0 &&
-    Reflect.ownKeys(instance.node.props).length === 0 &&
-    hasSameRenderScope(instance, context, preparation.values)
-  ) {
-    return () => previous
+    (memo === undefined
+      ? preparation.canReuseComponents &&
+        !boundary &&
+        Reflect.ownKeys(next.props).length === 0 &&
+        Reflect.ownKeys(instance.node.props).length === 0
+      : preparation.canReuseMemo && work !== "source") &&
+    hasSameRenderScope(instance, context, preparation.values) &&
+    (memo === undefined || memo.equal(instance.node.props, next.props))
+
+  if (reuse && work !== "ancestor") {
+    return () => {
+      if (memo !== undefined) {
+        commit.after(() => {
+          instance.memoProps = next.props
+        })
+      }
+      return previous
+    }
   }
 
-  const attempt = instance.begin(next, context)
+  if (boundary && needsRender) {
+    preparation.includeRenderPath(scheduler.getRenderPath(instance))
+  }
 
-  preparation.track(instance, attempt, !same)
+  // An update routed through a boundary must not revive previously skipped props.
+  const keepProps =
+    work === "source" &&
+    instance.memoProps !== undefined &&
+    shallowEqualProps(instance.memoProps, next.props)
+  const input = reuse || keepProps ? instance.node : next
+  // A boundary routes descendant updates through its subtree. Traverse the
+  // memoized ancestor's committed output without calling its component again.
+  const attempt = reuse && !boundary ? undefined : instance.begin(input, context)
+
+  if (attempt !== undefined) {
+    preparation.track(instance, attempt, !same)
+  }
 
   let descendants = context
 
-  if (isContext(next.type)) {
-    instance.provider ??= new ProviderState(next.props.value)
-    preparation.provide(instance.provider, next.props.value)
+  if (isContext(type)) {
+    instance.provider ??= new ProviderState(input.props.value)
+    if (!reuse) {
+      preparation.provide(instance.provider, input.props.value)
+    }
 
     const providers = new Map(context.providers)
-    providers.set(next.type, instance.provider)
+    providers.set(type, instance.provider)
     descendants = { ...context, providers }
   }
 
-  const outputPlan = boundary
-    ? prepareBoundary(scheduler, instance, attempt, context, preparation, needsRender)
-    : prepare(
-        scheduler,
-        instance,
-        instance.output,
-        instance.evaluate(attempt, preparation.values),
-        descendants,
-        preparation,
-      )
-
-  const { commit } = preparation
+  const output =
+    attempt === undefined
+      ? instance.memoOutput
+      : boundary
+        ? undefined
+        : instance.evaluate(attempt, preparation.values)
+  const outputPlan =
+    boundary && attempt !== undefined
+      ? prepareBoundary(
+          scheduler,
+          instance,
+          attempt,
+          context,
+          preparation,
+          needsRender || work === "source",
+        )
+      : prepare(scheduler, instance, instance.output, output, descendants, preparation)
 
   return (dom) => {
     if (!same) {
@@ -135,10 +172,10 @@ function prepareComponent(
 
     const scope = instance.attach(dom, commit)
 
-    const { output } = instance
+    const previousOutput = instance.output
 
     commit.record(() => {
-      instance.output = output
+      instance.output = previousOutput
     })
     instance.output = outputPlan(scope)
 
@@ -146,11 +183,21 @@ function prepareComponent(
       commit.place(scope, [instance.output])
     }
 
-    commit.after(() => instance.commit(attempt))
+    if (memo !== undefined || attempt !== undefined) {
+      commit.after(() => {
+        if (memo !== undefined) {
+          instance.memoOutput = output
+          instance.memoProps = next.props
+        }
+        if (attempt !== undefined) {
+          instance.commit(attempt)
+        }
+      })
+    }
 
-    if (instance.provider !== undefined) {
+    if (!reuse && instance.provider !== undefined) {
       const { provider } = instance
-      scheduler.scheduleContext(() => provider.signal.write({ value: next.props.value }))
+      scheduler.scheduleContext(() => provider.signal.write({ value: input.props.value }))
     }
 
     return { kind: "component", instance }
@@ -242,8 +289,9 @@ function reconcile(
   dom: DomScope | null,
   context: RenderContext = ROOT_CONTEXT,
   renderTarget?: Instance,
+  renderPath?: RenderPath,
 ): Rendered {
-  const preparation = new Preparation(scheduler, renderTarget)
+  const preparation = new Preparation(scheduler, renderTarget, renderPath)
   const rollback = preparation.commit.checkpoint()
 
   let rendered: Rendered
@@ -267,7 +315,7 @@ function reconcile(
   return rendered
 }
 
-function renderInstance(instance: Instance): void {
+function renderInstance(instance: Instance, path: RenderPath | undefined): void {
   reconcile(
     instance.scheduler,
     instance.parent,
@@ -276,6 +324,7 @@ function renderInstance(instance: Instance): void {
     instance.scope,
     instance.context,
     instance,
+    path,
   )
 }
 

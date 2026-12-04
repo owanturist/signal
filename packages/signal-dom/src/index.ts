@@ -45,6 +45,10 @@ export {
 } from "./boundaries"
 export { lazy } from "./lazy"
 
+// Component memoization
+
+export { memo } from "./memo"
+
 // Native props, styles, events, and refs
 
 export type { AriaAttributes, AriaRole } from "./aria-attributes"
@@ -62,4 +66,5 @@ export type { Ref, RefCallback } from "./dom-refs"
 // Inspection and testing
 
 export { act } from "./act"
+export { rerender } from "./rerender"
 export { type NativeElementSnapshot, type Snapshot, snapshot } from "./snapshot"

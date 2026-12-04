@@ -4,6 +4,7 @@ import {
   SuspenseBoundary,
   keyed,
   lazy,
+  memo,
   mount,
   use,
   useEffect,
@@ -465,5 +466,23 @@ describe("use-memo-factory", () => {
     render(<App />)
 
     expect(screen.getByRole("paragraph")).toHaveTextContent("ready")
+  })
+})
+
+describe("memo-comparator", () => {
+  it("rejects a fulfilled promise", () => {
+    const promise = Promise.resolve(true)
+    Object.assign(promise, { status: "fulfilled", value: true })
+
+    const Child = memo(
+      () => null,
+      () => use(promise),
+    )
+
+    const { rerender } = render(<Child />)
+
+    expect(() => rerender(<Child />)).toThrow(
+      new Error('Cannot call "use" inside a "memo" comparator.'),
+    )
   })
 })

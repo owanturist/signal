@@ -17,12 +17,12 @@ import type { EffectSlot } from "./effect-slot"
 import { captureError } from "./error-handler"
 import { duringRender } from "./execution"
 import { runWithMonitor } from "./monitor"
-import type { ComponentElement, Node } from "./node"
+import type { ComponentElement, Node, Props } from "./node"
 import { runAsOwner } from "./owner"
 import type { RetryDependencies } from "./preparation"
 import { renderInstance } from "./reconcile"
 import { type Rendered, unmount } from "./rendered"
-import type { Scheduler } from "./scheduler"
+import type { RenderPath, Scheduler } from "./scheduler"
 
 interface MemoSlot {
   readonly kind: "memo"
@@ -91,6 +91,8 @@ class Instance {
   public readonly depth: number
   public anchor: Comment | null = null
   public output: Rendered = null
+  public memoOutput: Node = undefined
+  public memoProps: Props | undefined
   public isMounted = true
   public provider: ProviderState | undefined
   private boundaryState: BoundaryState | undefined
@@ -111,8 +113,18 @@ class Instance {
 
   public requestRender = (): void => {
     if (this.isMounted) {
+      const target = this.context.boundary ?? this
+
+      for (
+        let component: Instance | null = this;
+        component !== target && component !== null;
+        component = component.parent
+      ) {
+        this.scheduler.markRenderPath(target, component, component === this ? "source" : "ancestor")
+      }
+
       invalidateSuspenseContent(this.context)
-      this.scheduler.scheduleRender(this.context.boundary ?? this)
+      this.scheduler.scheduleRender(target)
     }
   }
 
@@ -131,8 +143,8 @@ class Instance {
     this.requestRender()
   }
 
-  public render = (): void => {
-    renderInstance(this)
+  public render = (path: RenderPath | undefined): void => {
+    renderInstance(this, path)
   }
 
   public requestRetry = (): void => {

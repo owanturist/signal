@@ -4,7 +4,7 @@ import type { DomScope } from "./dom"
 import type { Attempt, Instance } from "./instance"
 import type { ComponentElement } from "./node"
 import type { Rendered } from "./rendered"
-import type { Scheduler } from "./scheduler"
+import type { RenderPath, Scheduler } from "./scheduler"
 
 type Plan = (dom: DomScope | null) => Rendered
 type RetryProviders = Map<ProviderState, unknown>
@@ -26,6 +26,8 @@ class Preparation {
   public readonly commit: Commit
   public readonly values = new Map<ProviderState, unknown>()
   public canReuseComponents = true
+  public canReuseMemo = true
+  private readonly renderPaths: Array<RenderPath> = []
   private rollbacks: Array<Rollback> = []
   private readonly nodes = new Map<Instance, ComponentElement>()
   private readonly retainedContextReads = new Map<VoidFunction, ContextReads>()
@@ -33,18 +35,41 @@ class Preparation {
   public constructor(
     scheduler: Scheduler,
     public readonly renderTarget?: Instance,
+    renderPath?: RenderPath,
   ) {
     this.commit = new Commit(scheduler)
+    this.includeRenderPath(renderPath)
   }
 
-  public withoutComponentReuse<TResult>(execute: () => TResult): TResult {
+  public includeRenderPath(path: RenderPath | undefined): void {
+    if (path !== undefined) {
+      this.renderPaths.push(path)
+    }
+  }
+
+  public renderWork(instance: Instance): "source" | "ancestor" | undefined {
+    for (const path of this.renderPaths) {
+      const work = path.get(instance)
+
+      if (work !== undefined) {
+        return work
+      }
+    }
+
+    return undefined
+  }
+
+  public withoutComponentReuse<TResult>(execute: () => TResult, retained = false): TResult {
     const previous = this.canReuseComponents
+    const previousMemo = this.canReuseMemo
     this.canReuseComponents = false
+    this.canReuseMemo = previousMemo && !retained
 
     try {
       return execute()
     } finally {
       this.canReuseComponents = previous
+      this.canReuseMemo = previousMemo
     }
   }
 

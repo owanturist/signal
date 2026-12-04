@@ -3,6 +3,7 @@ import {
   ErrorBoundary,
   act,
   lazy,
+  memo,
   mount,
   use,
   useEffect,
@@ -1102,5 +1103,53 @@ describe("use-memo-factory", () => {
     act(() => tracked.write(1))
     expect(screen.getByText("1")).toBeInTheDocument()
     expect(log).toStrictEqual(["factory"])
+  })
+})
+
+describe("memo-comparator", () => {
+  it("rejects a signal read", () => {
+    const source = Signal(true)
+
+    const Child = memo(
+      () => null,
+      () => use(source),
+    )
+
+    const { rerender } = render(<Child />)
+
+    expect(() => rerender(<Child />)).toThrow(
+      new Error('Cannot call "use" inside a "memo" comparator.'),
+    )
+  })
+
+  it("keeps reads forbidden during synchronous event dispatch", () => {
+    expect.assertions(1)
+
+    const source = Signal(0)
+
+    render(
+      <button
+        type="button"
+        onClick={() => {
+          expect(() => use(source)).toThrow(
+            new Error('Cannot call "use" inside a "memo" comparator.'),
+          )
+        }}
+      >
+        Read
+      </button>,
+    )
+    const button = screen.getByRole("button", { name: "Read" })
+    const Child = memo(
+      () => null,
+      () => {
+        button.click()
+        return true
+      },
+    )
+
+    const { rerender } = render(<Child />)
+
+    rerender(<Child />)
   })
 })

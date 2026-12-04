@@ -4,6 +4,7 @@ import {
   act,
   keyed,
   lazy,
+  memo,
   mount,
   use,
   useEffect,
@@ -1210,5 +1211,22 @@ describe("use-memo-factory", () => {
     expect(() => render(<App />)).toThrow(
       new Error('Cannot call "useMemo" inside a "useMemo" factory.'),
     )
+  })
+})
+
+describe("memo-comparator", () => {
+  it("rejects before invoking the reader", () => {
+    const reader = vi.fn(() => true)
+    const Child = memo(
+      () => null,
+      () => use(reader),
+    )
+
+    const { rerender } = render(<Child />)
+
+    expect(() => rerender(<Child />)).toThrow(
+      new Error('Cannot call "use" inside a "memo" comparator.'),
+    )
+    expect(reader).not.toHaveBeenCalled()
   })
 })

@@ -234,6 +234,7 @@ export type {
   Attributes,
   Component,
   ComponentElement,
+  ComponentRender,
   Element,
   ElementProps,
   Key,

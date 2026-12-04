@@ -22,6 +22,7 @@ type OwnerContext =
   | "effect-cleanup"
   | "event-handler"
   | "lazy-loader"
+  | "memo-comparator"
   | "readable-read"
 
 let current: OwnerContext = null
@@ -29,7 +30,7 @@ let current: OwnerContext = null
 function runAsOwner<TResult>(owner: OwnerContext, execute: () => TResult): TResult {
   const previous = current
 
-  current = owner
+  current = previous === "memo-comparator" ? previous : owner
 
   try {
     return execute()
@@ -39,6 +40,10 @@ function runAsOwner<TResult>(owner: OwnerContext, execute: () => TResult): TResu
 }
 
 function getOwner(caller: string): Owner {
+  if (current === "memo-comparator") {
+    throw new Error(`Cannot call "${caller}" inside a "memo" comparator.`)
+  }
+
   if (current === null || typeof current === "string") {
     throw new Error(`Call "${caller}" only while a component renders.`)
   }
@@ -47,6 +52,10 @@ function getOwner(caller: string): Owner {
 }
 
 function getUseMonitor(): Monitor {
+  if (current === "memo-comparator") {
+    throw new Error('Cannot call "use" inside a "memo" comparator.')
+  }
+
   if (current === "dom-property") {
     throw new Error('Call "use" in the component body instead of a DOM property binding.')
   }

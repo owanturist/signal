@@ -1,6 +1,6 @@
 import { onTestFinished } from "vitest"
 
-import { type Node, type Root, type Snapshot, act, mount, snapshot } from "../src"
+import { type Node, type Root, type Snapshot, act, mount, rerender, snapshot } from "../src"
 
 function render(node: Node, options: { container?: HTMLElement } = {}) {
   const container = options.container ?? document.createElement("main")
@@ -34,6 +34,7 @@ function render(node: Node, options: { container?: HTMLElement } = {}) {
   return {
     act: scopedAct,
     container,
+    rerender: (next: Node) => scopedAct(() => rerender(root, next)),
     root,
     unmount: root.unmount,
   }

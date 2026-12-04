@@ -5,6 +5,7 @@ import {
   SuspenseBoundary,
   createContext,
   keyed,
+  memo,
   mount,
   use,
   useEffect,
@@ -262,7 +263,7 @@ describe("unkeyed-loop", () => {
 
     expect(() => render(<App />)).toThrow(
       new Error(
-        'Duplicate hook identity ["tests/use-memo.spec.tsx:257:9","memo"]. Wrap repeated calls in "keyed" with a distinct key for each call.',
+        'Duplicate hook identity ["tests/use-memo.spec.tsx:258:9","memo"]. Wrap repeated calls in "keyed" with a distinct key for each call.',
       ),
     )
   })
@@ -866,5 +867,22 @@ describe("early-return", () => {
     act(() => active.write(true))
     expect(screen.getByText("second")).toBeInTheDocument()
     expect(log).toStrictEqual(["render", "render", "render"])
+  })
+})
+
+describe("memo-comparator", () => {
+  it("rejects before invoking the factory", () => {
+    const factory = vi.fn(() => true)
+    const Child = memo(
+      () => null,
+      () => useMemo(factory, []),
+    )
+
+    const { rerender } = render(<Child />)
+
+    expect(() => rerender(<Child />)).toThrow(
+      new Error('Cannot call "useMemo" inside a "memo" comparator.'),
+    )
+    expect(factory).not.toHaveBeenCalled()
   })
 })

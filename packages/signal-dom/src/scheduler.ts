@@ -1,8 +1,10 @@
 interface Renderable {
   readonly depth: number
   readonly isMounted: boolean
-  readonly render: VoidFunction
+  readonly render: (renderPath: RenderPath | undefined) => void
 }
+
+type RenderPath = ReadonlyMap<Renderable, "source" | "ancestor">
 
 interface Runnable {
   readonly run: VoidFunction
@@ -21,6 +23,7 @@ const MAX_RUNS_PER_FLUSH = 1000
  */
 class Scheduler {
   private readonly pendingRenders = new Set<Renderable>()
+  private readonly renderPaths = new Map<Renderable, Map<Renderable, "source" | "ancestor">>()
   private readonly pendingBindings = new Set<Binding>()
   private readonly pendingEffects = new Set<Runnable>()
   private readonly pendingCommits: Array<VoidFunction> = []
@@ -43,6 +46,32 @@ class Scheduler {
 
   public unscheduleRender(instance: Renderable): void {
     this.pendingRenders.delete(instance)
+    this.renderPaths.delete(instance)
+  }
+
+  public markRenderPath(
+    target: Renderable,
+    component: Renderable,
+    role: "source" | "ancestor",
+  ): void {
+    if (this.isDisposed) {
+      return
+    }
+
+    let path = this.renderPaths.get(target)
+
+    if (path === undefined) {
+      path = new Map()
+      this.renderPaths.set(target, path)
+    }
+
+    if (path.get(component) !== "source") {
+      path.set(component, role)
+    }
+  }
+
+  public getRenderPath(target: Renderable): RenderPath | undefined {
+    return this.renderPaths.get(target)
   }
 
   public hasPendingRender(instance: Renderable): boolean {
@@ -176,6 +205,7 @@ class Scheduler {
       for (let runs = 1; this.runNext(); runs += 1) {
         if (runs >= MAX_RUNS_PER_FLUSH) {
           this.pendingRenders.clear()
+          this.renderPaths.clear()
           this.pendingBindings.clear()
           this.pendingEffects.clear()
 
@@ -208,6 +238,7 @@ class Scheduler {
   public dispose(): void {
     this.isDisposed = true
     this.pendingRenders.clear()
+    this.renderPaths.clear()
     this.pendingBindings.clear()
     this.pendingEffects.clear()
     this.pendingCommits.length = 0
@@ -289,8 +320,11 @@ class Scheduler {
     const instance = this.takeShallowestRender()
 
     if (instance !== undefined) {
+      const path = this.renderPaths.get(instance)
+      this.renderPaths.delete(instance)
+
       if (instance.isMounted) {
-        instance.render()
+        instance.render(path)
         this.finishRender()
       }
 
@@ -318,4 +352,5 @@ class Scheduler {
   }
 }
 
+export type { RenderPath }
 export { Scheduler }

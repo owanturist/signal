@@ -7,6 +7,7 @@ import {
   createContext,
   keyed,
   lazy,
+  memo,
   mount,
   use,
   useEffect,
@@ -1335,5 +1336,26 @@ describe("use-memo-factory", () => {
     act(() => source.write("second"))
     expect(screen.getByText("loading")).toBeInTheDocument()
     expect(log).toStrictEqual(["first", "second"])
+  })
+})
+
+describe("memo-comparator", () => {
+  it("rejects a context read even with a matching provider", () => {
+    const Value = createContext<boolean>()
+
+    const Child = memo(
+      () => null,
+      () => use(Value),
+    )
+
+    const app = (
+      <Value value={true}>
+        <Child />
+      </Value>
+    )
+
+    const { rerender } = render(app)
+
+    expect(() => rerender(app)).toThrow(new Error('Cannot call "use" inside a "memo" comparator.'))
   })
 })

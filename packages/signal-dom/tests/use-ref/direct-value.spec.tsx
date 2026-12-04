@@ -4,6 +4,7 @@ import {
   act,
   keyed,
   lazy,
+  memo,
   mount,
   use,
   useEffect,
@@ -241,7 +242,7 @@ describe("unkeyed-loop", () => {
 
     expect(() => mount(<App />)).toThrow(
       new Error(
-        'Duplicate hook identity ["tests/use-ref/direct-value.spec.tsx:236:9","ref"]. Wrap repeated calls in "keyed" with a distinct key for each call.',
+        'Duplicate hook identity ["tests/use-ref/direct-value.spec.tsx:237:9","ref"]. Wrap repeated calls in "keyed" with a distinct key for each call.',
       ),
     )
   })
@@ -597,6 +598,21 @@ describe("use-memo-factory", () => {
 
     expect(() => render(<App />)).toThrow(
       new Error('Cannot call "useRef" inside a "useMemo" factory.'),
+    )
+  })
+})
+
+describe("memo-comparator", () => {
+  it("rejects registration", () => {
+    const Child = memo(
+      () => null,
+      () => useRef(true),
+    )
+
+    const { rerender } = render(<Child />)
+
+    expect(() => rerender(<Child />)).toThrow(
+      new Error('Cannot call "useRef" inside a "memo" comparator.'),
     )
   })
 })

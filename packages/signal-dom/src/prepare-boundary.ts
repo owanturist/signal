@@ -4,6 +4,7 @@ import {
   SuspenseBoundary,
 } from "./boundaries"
 import type { Attempt, Instance, RenderContext } from "./instance"
+import { getMemo } from "./memo"
 import { type ComponentElement, type Node, h } from "./node"
 import type { Plan, Preparation, RetryDependencies } from "./preparation"
 import { prepare } from "./reconcile"
@@ -47,7 +48,7 @@ function prepareBoundaryOutput(
 ): Plan {
   const { node: next } = attempt
   const state = instance.boundary
-  const suspense = next.type === SuspenseBoundary
+  const suspense = (getMemo(next.type)?.type ?? next.type) === SuspenseBoundary
   const fallbackContext: RenderContext = { ...context, boundary: context.boundary ?? instance }
   const childContext: RenderContext = {
     ...fallbackContext,
@@ -73,7 +74,7 @@ function prepareBoundaryOutput(
   const runContent =
     suspense && state.showingFallback && state.content !== null
       ? <TResult>(execute: () => TResult) =>
-          content.run(() => preparation.withoutComponentReuse(execute))
+          content.run(() => preparation.withoutComponentReuse(execute, true))
       : content.run
   preparation.retain(dependencies)
 

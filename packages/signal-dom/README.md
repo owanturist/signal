@@ -130,7 +130,9 @@ Children are passed through `props.children`. Fragments (`<>...</>`) and nested 
 
 `mount(node, container)` owns the container's children, replacing existing content and unmounting any previous root there. Elements, shadow roots, and document fragments are supported. Omitting the container renders snapshots without accessing the DOM. `root.unmount()` removes rendered nodes, listeners, and refs.
 
-For tests, `act(root, () => count.write(1))` runs an action and settles that root's pending renders, bindings, and effects before returning. Call it from test code outside the component render and lifecycle cycle, including outside component event handlers, timers, and promise continuations. Await `act(root, async () => { ... })` for asynchronous test actions; only work awaited by the callback is included. Awaited `user-event` interactions do not need an extra `act` wrapper. Import `snapshot(root)` to copy the current output. Both helpers are tree-shaken when unused; mounted roots expose only `unmount()`. Production updates flush automatically in a microtask.
+For tests, `act(root, () => count.write(1))` runs an action and settles that root's pending renders, bindings, and effects before returning. Call it from test code outside the component render and lifecycle cycle, including outside component event handlers, timers, and promise continuations. Await `act(root, async () => { ... })` for asynchronous test actions; only work awaited by the callback is included. Awaited `user-event` interactions do not need an extra `act` wrapper.
+
+Use `act(root, () => rerender(root, <App label="updated" />))` to update a mounted root while preserving matching DOM and component state. Import `snapshot(root)` to copy the current output. These utilities are tree-shaken when unused. Production updates flush automatically in a microtask.
 
 HTML props use camelCase spellings such as `className` (written to the `class` attribute), `autoComplete`, and `srcDoc`. Their original DOM spellings are excluded from the types. Both `for`/`htmlFor` remain available, and `data-*`/`aria-*` keep their hyphens. `onClick`, `onInput`, and other `on*` handlers receive native events; a `Capture` suffix enables capture. Updating a handler keeps its DOM listener attached and replaces only the callback. Controlled `value`, `checked`, and `selected` are restored on each render.
 
@@ -298,7 +300,25 @@ DOM bindings are one-way; input edits need an event handler to write back to the
 - **Keys cover hooks and children.** `keyed(id, fn)` scopes hooks inside `fn` and keys the node it returns; the outermost key wins. Use item keys in loops. Unkeyed children are matched by their index among siblings of the same type. For repeated children of one type, retained values stay at their positions when items reorder.
 - **Each mount is independent.** Its renders and effect re-runs batch into a microtask. Unmounting cancels its pending work. Shared signals can schedule multiple roots without coupling their queues.
 - **Prepare before committing.** Component functions run synchronously. The renderer prepares their output before changing DOM or committed hooks; suspended attempts are discarded. Replacement ref initializers run during preparation, before the previous component's cleanup.
-- **Reuse children without props.** A parent-only update can reuse a child's output when its type, key, and provider scope stay the same and both renders supply no props or children. Signal updates, changes to context used in rendering, and promise retries can still render the child. Context read only by an effect can update the effect independently.
+
+### Memoized components
+
+> [!NOTE]
+> Components with zero props automatically reuse their output on parent-only renders when their type, key, and provider scope stay the same and neither render supplies props or children. Signal updates, context changes, and promise retries can still render the component. Context read only by an effect can update the effect independently.
+>
+> ```tsx
+> const Status = () => <p>Ready</p>
+> // Both <Status /> and <MemoizedStatus /> skip the same parent-only renders.
+> const MemoizedStatus = memo(Status)
+> ```
+
+`memo(Component, arePropsEqual?)` lets a component reuse its last committed output on a parent render. Define the wrapper outside rendering. By default, each prop, including `children`, is compared with `Object.is`.
+
+```tsx
+const Greeting = memo(({ name }: { name: string }) => <p>Hello, {name}!</p>)
+```
+
+A custom comparator receives `(previousProps, nextProps)` and returns `true` to reuse the output or `false` to render with the incoming props. Compare every prop that affects the output, including callbacks. The comparator runs synchronously and must be pure. For nested wrappers, comparison proceeds from the outer wrapper inward and stops at the first `true`. Hooks and `use` calls throw there. Signal and context updates and promise retries can still render the component.
 
 ### Memoized values and functions
 
@@ -419,8 +439,6 @@ The [tests](./tests) cover these contracts. DOM tests use Testing Library querie
 ## Roadmap
 
 **`useEvent` hook.** Register a callback during render and return a stable function that can be passed through props, attached to a JSX event, or scheduled with a timer. Each call runs the latest committed callback without a dependency array. Invoking it during render throws before the callback runs. During synchronous callback execution, `use(signal)` and `use(reader)` receive an untracked monitor and `use(Context)` reads from the registering component’s provider environment without subscribing. Handle promises with `await` and `try/catch`. `use(promise)` remains render-only, and the supplied monitor and provider environment expire when the synchronous call returns. Add the callback as an execution context in the contracts.
-
-**Component `memo` wrapper.** Add `memo(Component, arePropsEqual?)` with the same comparator signature as React. By default, compare props, including `children`, shallowly with `Object.is`. The optional `arePropsEqual(previousProps, nextProps)` is a pure, synchronous function. Returning `true` allows reuse of committed output on a parent-driven render. Returning `false` renders the component with the new props. Preserve independently scheduled updates from signals and context, and retries from promise settlement. Add `memo-comparator` as an execution context in the contracts. Calls to any hook or form of `use` must throw inside the comparator, including through synchronous helpers.
 
 **Portals.** Render children into a separate DOM container while preserving their place in the component tree, including context, lifecycle ownership, boundaries, and scheduling within the originating root. Support updates and cleanup when the portal is removed or its target changes. Decide event propagation semantics explicitly, including how portals interact with any future event delegation.
 

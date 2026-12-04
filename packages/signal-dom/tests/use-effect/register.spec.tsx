@@ -4,6 +4,7 @@ import {
   type Node,
   act,
   lazy,
+  memo,
   mount,
   use,
   useEffect,
@@ -359,7 +360,7 @@ describe("unkeyed-loop", () => {
 
     expect(() => mount(<App />)).toThrow(
       new Error(
-        'Duplicate hook identity ["tests/use-effect/register.spec.tsx:354:9","effect"]. Wrap repeated calls in "keyed" with a distinct key for each call.',
+        'Duplicate hook identity ["tests/use-effect/register.spec.tsx:355:9","effect"]. Wrap repeated calls in "keyed" with a distinct key for each call.',
       ),
     )
   })
@@ -613,6 +614,26 @@ describe("use-memo-factory", () => {
 
     expect(() => render(<App />)).toThrow(
       new Error('Cannot call "useEffect" inside a "useMemo" factory.'),
+    )
+    expect(listener).not.toHaveBeenCalled()
+  })
+})
+
+describe("memo-comparator", () => {
+  it("rejects before invoking the listener", () => {
+    const listener = vi.fn()
+    const Child = memo(
+      () => null,
+      () => {
+        useEffect(listener, [])
+        return true
+      },
+    )
+
+    const { rerender } = render(<Child />)
+
+    expect(() => rerender(<Child />)).toThrow(
+      new Error('Cannot call "useEffect" inside a "memo" comparator.'),
     )
     expect(listener).not.toHaveBeenCalled()
   })

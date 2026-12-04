@@ -18,8 +18,9 @@ function mount(node: Node, container?: Container): Root {
   assertOutsideRender("mount")
 
   const scheduler = new Scheduler()
+  const scope = container === undefined ? null : { parent: container, before: null }
   const root: Root = {
-    [ROOT_STATE]: { scheduler, rendered: null },
+    [ROOT_STATE]: { scheduler, rendered: null, scope },
     unmount: () => {
       assertOutsideRender("unmount")
       scheduler.dispose()
@@ -30,6 +31,7 @@ function mount(node: Node, container?: Container): Root {
 
       const { rendered } = root[ROOT_STATE]
       root[ROOT_STATE].rendered = null
+      root[ROOT_STATE].scope = undefined
       unmount(rendered)
     },
   }
@@ -41,13 +43,7 @@ function mount(node: Node, container?: Container): Root {
   }
 
   try {
-    root[ROOT_STATE].rendered = reconcile(
-      scheduler,
-      null,
-      null,
-      node,
-      container === undefined ? null : { parent: container, before: null },
-    )
+    root[ROOT_STATE].rendered = reconcile(scheduler, null, null, node, scope)
     scheduler.finishRender()
   } catch (error) {
     root.unmount()
