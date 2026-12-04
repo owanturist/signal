@@ -316,6 +316,8 @@ DOM bindings are one-way; input edits need an event handler to write back to the
 
 The wrapper's `displayName` defaults to `memo(Name)`, using the component's explicit `displayName` or its JavaScript function name. An unnamed component gets `Memo`. Assign `displayName` on the wrapper to override it.
 
+If the original component has a `.Provider` association, `use(Wrapped)` reads the same context as `use(Original)`.
+
 ```tsx
 const Greeting = memo(({ name }: { name: string }) => <p>Hello, {name}!</p>)
 ```

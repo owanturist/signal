@@ -31,12 +31,9 @@ type PropsComparator<TProps> = (
   next: Readonly<NoInfer<TProps>>,
 ) => boolean
 
-type AllowedComponentStatics<TComponent> = string extends TComponent[Extract<
-  "displayName",
-  keyof TComponent
->]
-  ? "displayName"
-  : never
+type AllowedComponentStatics<TComponent> =
+  | "Provider"
+  | (string extends TComponent[Extract<"displayName", keyof TComponent>] ? "displayName" : never)
 
 /**
  * Defines a component that can reuse its last committed output on a parent render.
@@ -45,12 +42,17 @@ type AllowedComponentStatics<TComponent> = string extends TComponent[Extract<
  * It must be pure and synchronous, and cannot call hooks or use.
  * Define the wrapper outside rendering. Independent updates can still render it.
  * The wrapper's display name defaults to memo(name), or Memo for an unnamed component.
+ * The wrapper retains the component's Provider association for use.
  */
 function memo<TComponent extends ComponentRender<never>>(
   component: TComponent &
     Record<Exclude<keyof TComponent, AllowedComponentStatics<TComponent>>, never>,
   arePropsEqual?: PropsComparator<Parameters<TComponent>[0]>,
 ): TComponent & Pick<Component, "displayName">
+function memo<TProps, TProvider>(
+  component: ComponentRender<TProps> & Record<"Provider", TProvider>,
+  arePropsEqual?: PropsComparator<TProps>,
+): Component<TProps> & Record<"Provider", TProvider>
 // Keep prop inference for inputs with additional static fields, which memo does not copy.
 function memo<TProps = Record<string, never>>(
   component: ComponentRender<TProps>,
@@ -63,6 +65,11 @@ function memo<TProps>(
   const name = getComponentName(component)
   const wrapped: Component<TProps> = (props) => component(props)
   wrapped.displayName = name ? `memo(${name})` : "Memo"
+  if ("Provider" in component) {
+    // biome-ignore lint/style/useNamingConvention: Provider is the public context association
+    Object.assign(wrapped, { Provider: component.Provider })
+  }
+
   const inner = getMemo(component)
   // biome-ignore lint/nursery/noUnsafeTypeAssertion: only renderer props for this wrapper reach its typed comparator
   const compare = arePropsEqual as Memo["equal"] | undefined

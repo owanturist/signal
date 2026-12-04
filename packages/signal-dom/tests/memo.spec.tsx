@@ -2,6 +2,7 @@ import { Signal } from "@owanturist/signal"
 import {
   type Component,
   ErrorBoundary,
+  type Node,
   SuspenseBoundary,
   createContext,
   memo,
@@ -45,6 +46,28 @@ describe("construction", () => {
       <Provider value="provided">
         <Content />
       </Provider>,
+    )
+
+    expect(screen.getByRole("paragraph")).toHaveTextContent("provided")
+  })
+
+  it("retains the component's context association through memo wrappers", () => {
+    const Value = createContext<string>()
+
+    const Panel = ({ label, children }: { label: string; children?: Node }) => (
+      <Value value={label}>{children}</Value>
+    )
+    Panel.Provider = Value
+
+    const Wrapped = memo(memo(Panel))
+    const Content = () => <p>{use(Wrapped)}</p>
+
+    expect(Wrapped.Provider).toBe(Value)
+
+    render(
+      <Wrapped label="provided">
+        <Content />
+      </Wrapped>,
     )
 
     expect(screen.getByRole("paragraph")).toHaveTextContent("provided")
@@ -117,6 +140,19 @@ describe("construction", () => {
 })
 
 describe("public-types", () => {
+  it("preserves the associated provider type when a component has other static fields", () => {
+    const Value = createContext<number>()
+
+    const Panel = () => null
+    Panel.Provider = Value
+    Panel.version = 1
+
+    const Wrapped = memo(Panel)
+
+    expectTypeOf(Wrapped.Provider).toEqualTypeOf<typeof Value>()
+    expectTypeOf(Wrapped).not.toHaveProperty("version")
+  })
+
   it("preserves the relationship between generic JSX props", () => {
     const Content = memo(<T,>({ value, format }: { value: T; format: (value: T) => string }) => (
       <p>{format(value)}</p>
