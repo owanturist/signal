@@ -263,7 +263,7 @@ const ModeLabel = () => <span>{use(Panel)}</span>
 
 Components and contexts have an optional, writable `displayName`. The compiler gives `const Theme = createContext()` the display name `"Theme"` in development and production. This works for direct calls to named or namespace imports from `@owanturist/signal-dom`. Assign `Theme.displayName` to override it.
 
-A missing required provider produces an error such as `Required context "Theme" has no matching provider.` A context alias uses the wrapper component's `displayName` when set, then the context's. Unnamed required contexts use a generic message.
+A missing required provider produces an error such as `Required context "Theme" has no matching provider.` A context alias uses the wrapper component's `displayName`, then its JavaScript function name, then the context's name. Unnamed required contexts use a generic message.
 
 ### Signals first, updates stay local
 
@@ -313,6 +313,8 @@ DOM bindings are one-way; input edits need an event handler to write back to the
 > ```
 
 `memo(Component, arePropsEqual?)` lets a component reuse its last committed output on a parent render. Define the wrapper outside rendering. By default, each prop, including `children`, is compared with `Object.is`.
+
+The wrapper's `displayName` defaults to `memo(Name)`, using the component's explicit `displayName` or its JavaScript function name. An unnamed component gets `Memo`. Assign `displayName` on the wrapper to override it.
 
 ```tsx
 const Greeting = memo(({ name }: { name: string }) => <p>Hello, {name}!</p>)

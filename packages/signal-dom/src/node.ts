@@ -39,6 +39,16 @@ interface Component<TProps = Record<string, never>> extends ComponentRender<TPro
   displayName?: string
 }
 
+function getComponentName(value: object): string {
+  if (typeof value !== "function") {
+    return ""
+  }
+
+  const displayName = "displayName" in value ? value.displayName : undefined
+
+  return (typeof displayName === "string" && displayName) || value.name
+}
+
 type FunctionProps<TComponent extends Component<never>> =
   Parameters<TComponent> extends [] ? Record<string, never> : Parameters<TComponent>[0]
 
@@ -242,4 +252,14 @@ export type {
   Node,
   Props,
 }
-export { Fragment, button, createElementUnchecked, div, h, isChildArray, isElement, span }
+export {
+  Fragment,
+  button,
+  createElementUnchecked,
+  div,
+  getComponentName,
+  h,
+  isChildArray,
+  isElement,
+  span,
+}

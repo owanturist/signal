@@ -1,4 +1,4 @@
-import type { Component, Node } from "./node"
+import { type Component, type Node, getComponentName } from "./node"
 
 const CONTEXT = Symbol("Context")
 declare const CONTEXT_VALUE: unique symbol
@@ -65,17 +65,14 @@ function readContextFallback(context: Context<never>, source: object): unknown {
   const metadata = context[CONTEXT]
 
   if (!("fallback" in metadata)) {
-    const displayName =
-      typeof source === "function" &&
-      "displayName" in source &&
-      typeof source.displayName === "string"
-        ? source.displayName
-        : context.displayName
+    // All contexts share an internal provider function name.
+    const aliasName = source === context ? "" : getComponentName(source)
+    const name = aliasName || context.displayName
 
     throw new Error(
-      displayName === undefined
-        ? "A required context has no matching provider."
-        : `Required context ${JSON.stringify(displayName)} has no matching provider.`,
+      name
+        ? `Required context ${JSON.stringify(name)} has no matching provider.`
+        : "A required context has no matching provider.",
     )
   }
 

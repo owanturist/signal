@@ -1,6 +1,6 @@
 import { duringRender } from "./execution"
 import { runWithMonitor } from "./monitor"
-import type { ComponentRender, Props } from "./node"
+import { type Component, type ComponentRender, type Props, getComponentName } from "./node"
 import { runAsOwner } from "./owner"
 
 interface Memo {
@@ -26,18 +26,43 @@ function shallowEqualProps(previous: Props, next: Props): boolean {
   )
 }
 
+type PropsComparator<TProps> = (
+  previous: Readonly<NoInfer<TProps>>,
+  next: Readonly<NoInfer<TProps>>,
+) => boolean
+
+type AllowedComponentStatics<TComponent> = string extends TComponent[Extract<
+  "displayName",
+  keyof TComponent
+>]
+  ? "displayName"
+  : never
+
 /**
  * Defines a component that can reuse its last committed output on a parent render.
  * Props, including children, are compared shallowly with Object.is by default.
  * A custom comparator receives the last rendered props and the next props.
  * It must be pure and synchronous, and cannot call hooks or use.
  * Define the wrapper outside rendering. Independent updates can still render it.
+ * The wrapper's display name defaults to memo(name), or Memo for an unnamed component.
  */
+function memo<TComponent extends ComponentRender<never>>(
+  component: TComponent &
+    Record<Exclude<keyof TComponent, AllowedComponentStatics<TComponent>>, never>,
+  arePropsEqual?: PropsComparator<Parameters<TComponent>[0]>,
+): TComponent & Pick<Component, "displayName">
+// Keep prop inference for inputs with additional static fields, which memo does not copy.
 function memo<TProps = Record<string, never>>(
   component: ComponentRender<TProps>,
-  arePropsEqual?: (previous: Readonly<NoInfer<TProps>>, next: Readonly<NoInfer<TProps>>) => boolean,
-): ComponentRender<TProps> {
-  const wrapped: ComponentRender<TProps> = (props) => component(props)
+  arePropsEqual?: PropsComparator<TProps>,
+): ComponentRender<TProps>
+function memo<TProps>(
+  component: ComponentRender<TProps>,
+  arePropsEqual?: PropsComparator<TProps>,
+): Component<TProps> {
+  const name = getComponentName(component)
+  const wrapped: Component<TProps> = (props) => component(props)
+  wrapped.displayName = name ? `memo(${name})` : "Memo"
   const inner = getMemo(component)
   // biome-ignore lint/nursery/noUnsafeTypeAssertion: only renderer props for this wrapper reach its typed comparator
   const compare = arePropsEqual as Memo["equal"] | undefined

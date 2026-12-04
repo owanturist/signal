@@ -175,6 +175,18 @@ describe("component-render", () => {
 
     expect(() => render(<Content />)).toThrow(new Error(message))
   })
+
+  it("uses the wrapper's function name when its display name is unset", () => {
+    const Provider = createContext<string>()
+    const Boundary = () => null
+    Boundary.Provider = Provider
+
+    const Content = () => <p>{use(Boundary)}</p>
+
+    expect(() => render(<Content />)).toThrow(
+      new Error('Required context "Boundary" has no matching provider.'),
+    )
+  })
 })
 
 describe("public-types", () => {
