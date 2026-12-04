@@ -48,6 +48,9 @@ describe("initial", () => {
 
     expectTypeOf(LazyNamed).parameter(0).toExtend<{ label: string }>()
 
+    const selectNamed = lazy<Awaited<ReturnType<typeof load>>, "named">
+    expectTypeOf(selectNamed).returns.parameter(0).toEqualTypeOf<{ label: string }>()
+
     lazy(
       load,
       // @ts-expect-error the module does not export this name
@@ -55,7 +58,7 @@ describe("initial", () => {
     )
     lazy(
       load,
-      // @ts-expect-error the selected export must be a component
+      // @ts-expect-error the selected export must be a component or JSX element
       "version",
     )
     lazy(

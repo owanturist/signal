@@ -113,34 +113,39 @@ describe("initial", () => {
 })
 
 describe("errors", () => {
-  it.each([null, undefined, 42, {}, { default: "div" }])(
-    "rejects a module without a callable default export: %s",
-    (module) => {
-      const promise = Promise.resolve(module)
-      Object.assign(promise, { status: "fulfilled", value: module })
-      const Content = lazy<Component>(
-        // @ts-expect-error A noncallable default export must reach the runtime export guard.
-        () => promise,
-      )
-
-      expect(() => render(<Content />)).toThrow(
-        new TypeError('The "lazy" export "default" must be a component function.'),
-      )
-    },
-  )
-
-  it("rejects a noncallable selected named export", () => {
-    const module = { Named: "div" }
+  it.each([
+    null,
+    undefined,
+    42,
+    {},
+    { default: "div" },
+    { default: { kind: "native", tag: "div", props: {} } },
+    { default: { kind: "component", type: () => null, props: {} } },
+  ])("rejects a module without a component or JSX default export: %s", (module) => {
     const promise = Promise.resolve(module)
     Object.assign(promise, { status: "fulfilled", value: module })
-    const Content = lazy<{ Named: Component }, "Named">(
-      // @ts-expect-error A noncallable named export must reach the runtime export guard.
+    const Content = lazy<Component>(
+      // @ts-expect-error Pass an invalid default export to exercise runtime validation.
       () => promise,
-      "Named",
     )
 
     expect(() => render(<Content />)).toThrow(
-      new TypeError('The "lazy" export "Named" must be a component function.'),
+      new TypeError('The "lazy" export "default" must be a component function or JSX element.'),
+    )
+  })
+
+  it("rejects a named export that is neither a component nor JSX", () => {
+    const module = { content: "div" }
+    const promise = Promise.resolve(module)
+    Object.assign(promise, { status: "fulfilled", value: module })
+    const Content = lazy<{ content: Component }, "content">(
+      // @ts-expect-error Pass an invalid named export to exercise runtime validation.
+      () => promise,
+      "content",
+    )
+
+    expect(() => render(<Content />)).toThrow(
+      new TypeError('The "lazy" export "content" must be a component function or JSX element.'),
     )
   })
 

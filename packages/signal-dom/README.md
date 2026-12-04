@@ -393,7 +393,7 @@ const UserPage = ({ user }: { user: Promise<{ name: string }> }) => (
 )
 ```
 
-`lazy(loader, exportName?)` defines a component loaded on its first render. Define it once, outside rendering; all its instances share the cached promise, including across roots and remounts. It selects the module's `default` export unless an export name is supplied. TypeScript checks the selected export is a component and infers its props; props and children are forwarded.
+`lazy(loader, exportName?)` defines a component loaded on its first render. Define it once, outside rendering; all its instances share the cached promise, including across roots and remounts. It selects the module's `default` export unless an export name is supplied. Component exports receive props and children, with types inferred from the selected export. Static JSX exports such as `export default <div>hello</div>` take no props. Each mount gives the exported JSX its own DOM and component lifecycle.
 
 ```tsx
 import { ErrorBoundary, SuspenseBoundary, lazy } from "@owanturist/signal-dom"
@@ -447,8 +447,6 @@ The [tests](./tests) cover these contracts. DOM tests use Testing Library querie
 **Portals.** Render children into a separate DOM container while preserving their place in the component tree, including context, lifecycle ownership, boundaries, and scheduling within the originating root. Support updates and cleanup when the portal is removed or its target changes. Decide event propagation semantics explicitly, including how portals interact with any future event delegation.
 
 **Raw HTML rendering.** Introduce an explicit API for inserting caller-supplied HTML, with contents managed separately from ordinary JSX children. Define updates, removal, transitions to and from managed children, and lifecycle cleanup. Make the caller's responsibility for supplying trusted or sanitized HTML clear.
-
-**Lazy-loaded static JSX.** Allow `lazy` to load static JSX exports such as `export default <div>hello</div>`, alongside component functions, for both default and named exports. Preserve prop inference for functions; static JSX accepts no component props. Shared exports must produce independent DOM and lifecycle instances at each rendered location while retaining the wrapper's shared loader cache and boundary behavior.
 
 **Research: static context requirements.** Explore compiler analysis of context requirements across components, custom hooks, and callbacks, with diagnostics for missing required providers. Combine consumption across reachable branches and intersect provider guarantees across paths where a child slot renders. Resolve requirements within their actual provider scope: returned providers cannot satisfy the component's own reads or sibling consumers. Preserve callback execution ownership and transitive requirements across modules. Assess TypeScript or lint integration, distinguishing verified coverage, missing providers, and unknown dynamic composition.
 
