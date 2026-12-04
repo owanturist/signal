@@ -49,7 +49,8 @@ function createElement(scope: DomScope | null, node: NativeElement): Element | n
 }
 
 function* nodes(rendered: Rendered): Generator<Node> {
-  if (rendered === null) {
+  // A portal owns DOM in its destination only. Source placement must never move that range.
+  if (rendered === null || rendered.kind === "portal") {
     return
   }
 

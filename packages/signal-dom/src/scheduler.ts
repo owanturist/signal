@@ -30,6 +30,7 @@ class Scheduler {
   private readonly pendingContexts: Array<VoidFunction> = []
   private readonly pendingSubscriptions: Array<VoidFunction> = []
   private readonly pendingRefs: Array<VoidFunction> = []
+  private cleanupFailure: { error: unknown } | undefined
   private errorListeners: Set<(error: unknown) => void> | undefined
   private isScheduled = false
   private isFlushing = false
@@ -138,6 +139,10 @@ class Scheduler {
     }
   }
 
+  public reportCleanupFailure(failure: { error: unknown } | undefined): void {
+    this.cleanupFailure ??= failure
+  }
+
   public checkpoint(): VoidFunction {
     const commits = this.pendingCommits.length
     const refs = this.pendingRefs.length
@@ -157,6 +162,21 @@ class Scheduler {
    * updated the DOM. Initial effects remain synchronous without flushing writes.
    */
   public finishRender(): void {
+    const failure = this.cleanupFailure
+    this.cleanupFailure = undefined
+    try {
+      this.publishRender()
+    } catch (error) {
+      if (failure === undefined) {
+        throw error
+      }
+    }
+    if (failure !== undefined) {
+      throw failure.error
+    }
+  }
+
+  private publishRender(): void {
     for (const publish of this.pendingContexts.splice(0)) {
       if (this.isDisposed) {
         return

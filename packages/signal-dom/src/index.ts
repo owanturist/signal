@@ -20,6 +20,7 @@ export {
 
 export type { Container } from "./dom"
 export { mount } from "./mount"
+export { Portal, type PortalProps } from "./portal"
 export type { Root } from "./root"
 
 // Hooks and keyed scopes

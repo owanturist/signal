@@ -10,7 +10,7 @@ const roots = new WeakMap<Container, Root>()
 
 /**
  * Renders `node` and keeps it up to date until `unmount` is called.
- * A container's existing children are replaced. Omit it to render snapshots only.
+ * Replaces all existing children. Omit the container for snapshots.
  * Elements, shadow roots, and document fragments can each contain an independent root.
  * Root lifecycle operations cannot run during component or binding evaluation.
  */
@@ -18,6 +18,10 @@ function mount(node: Node, container?: Container): Root {
   assertOutsideRender("mount")
 
   const scheduler = new Scheduler()
+  if (container !== undefined) {
+    roots.get(container)?.unmount()
+    container.replaceChildren()
+  }
   const scope = container === undefined ? null : { parent: container, before: null }
   const root: Root = {
     [ROOT_STATE]: { scheduler, rendered: null, scope },
@@ -37,8 +41,6 @@ function mount(node: Node, container?: Container): Root {
   }
 
   if (container !== undefined) {
-    roots.get(container)?.unmount()
-    container.replaceChildren()
     roots.set(container, root)
   }
 

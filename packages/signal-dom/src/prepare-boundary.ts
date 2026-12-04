@@ -7,6 +7,7 @@ import type { Attempt, Instance, RenderContext } from "./instance"
 import { getMemo } from "./memo"
 import { type ComponentElement, type Node, h } from "./node"
 import type { Plan, Preparation, RetryDependencies } from "./preparation"
+import { hidePortals } from "./prepare-portal"
 import { prepare } from "./reconcile"
 import type { Rendered } from "./rendered"
 import { sameChild } from "./same-child"
@@ -116,6 +117,7 @@ function prepareBoundaryOutput(
         } else if (scope !== null) {
           const storage = scope.parent.ownerDocument.createDocumentFragment()
           commit.place({ parent: storage, before: null }, [state.content])
+          hidePortals(state.content, commit)
         }
       }
 

@@ -1,11 +1,38 @@
 import { Signal } from "@owanturist/signal"
-import { use } from "@owanturist/signal-dom"
+import { Portal, use } from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 import userEvent from "@testing-library/user-event"
 
 import { render } from "../../../../helpers"
 
 describe("commit-order", () => {
+  it("uses the committed control when a portaled option's bound value changes", () => {
+    const value = Signal("local")
+    const option = Signal("unavailable")
+    const host = render(
+      <select aria-label="Choice" value={value}>
+        <option value="local">Local</option>
+      </select>,
+    )
+    const select = screen.getByRole("combobox", { name: "Choice" })
+    const source = render(
+      <Portal target={select}>
+        <option value={option}>Remote</option>
+      </Portal>,
+    )
+
+    expect(select).toHaveValue("local")
+    host.act(() => value.write("remote"))
+
+    expect(select).toHaveProperty("selectedIndex", -1)
+    source.act(() => option.write("remote"))
+
+    expect(select).toHaveValue("remote")
+    source.act(() => option.write("unavailable"))
+
+    expect(select).toHaveProperty("selectedIndex", -1)
+  })
+
   it("applies the value after pending option updates", () => {
     const value = Signal("a")
     const option = Signal("a")

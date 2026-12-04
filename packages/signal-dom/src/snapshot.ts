@@ -28,6 +28,8 @@ function snapshotRendered(rendered: Rendered): null | Snapshot {
       return rendered.value
     case "component":
       return snapshotRendered(rendered.instance.output)
+    case "portal":
+      return snapshotRendered(rendered.content)
     case "fragment":
       return rendered.children.flatMap((child) => snapshotRendered(child) ?? [])
     case "native":

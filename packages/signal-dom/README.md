@@ -128,7 +128,7 @@ Define components once as ordinary functions receiving props. JSX or `h(Counter,
 
 Children are passed through `props.children`. Fragments (`<>...</>`) and nested arrays group children without adding an HTML element. Use `keyed(id, fn)` to identify sibling nodes and scope hooks called inside its callback. A prop named `key` is an ordinary prop and does not assign node identity.
 
-`mount(node, container)` owns the container's children, replacing existing content and unmounting any previous root there. Elements, shadow roots, and document fragments are supported. Omitting the container renders snapshots without accessing the DOM. `root.unmount()` removes rendered nodes, listeners, and refs.
+`mount(node, container)` unmounts the previous root and replaces ordinary content in the container. Portals from other roots stay in place. Elements, shadow roots, and document fragments are supported. Omitting the container renders snapshots without accessing the DOM. `root.unmount()` removes its rendered nodes, listeners, and refs.
 
 For tests, `act(root, () => count.write(1))` runs an action and settles that root's pending renders, bindings, and effects before returning. Call it from test code outside the component render and lifecycle cycle, including outside component event handlers, timers, and promise continuations. Await `act(root, async () => { ... })` for asynchronous test actions; only work awaited by the callback is included. Awaited `user-event` interactions do not need an extra `act` wrapper.
 
@@ -264,6 +264,24 @@ const ModeLabel = () => <span>{use(Panel)}</span>
 Components and contexts have an optional, writable `displayName`. The compiler gives `const Theme = createContext()` the display name `"Theme"` in development and production. This works for direct calls to named or namespace imports from `@owanturist/signal-dom`. Assign `Theme.displayName` to override it.
 
 A missing required provider produces an error such as `Required context "Theme" has no matching provider.` A context alias uses the wrapper component's `displayName`, then its JavaScript function name, then the context's name. Unnamed required contexts use a generic message.
+
+### Portals
+
+`<Portal target={container}>` renders its children into an element, shadow root, or document fragment. Children still read context from the providers surrounding `<Portal>` in JSX. Their effects, boundaries, and updates belong to the same root.
+
+```tsx
+const Toolbar = () => (
+  <Theme value="dark">
+    <Portal target={document.body}>
+      <Menu />
+    </Portal>
+  </Theme>
+)
+```
+
+`Menu` can read `"dark"` with `use(Theme)`. Its native events follow the browser’s DOM path. If one JSX button contains another through a portal to `document.body`, clicking the inner button reaches a bubbling listener on the body and skips the outer button. The same rule applies to `submit` from a portaled form.
+
+Use `target={use(elementRef)}` when a JSX ref supplies the target. A `null` target leaves the children unmounted. Once the ref points to a container, the portal appends its children alongside the container’s existing content. Updating children at the same target preserves their identity. Switching containers starts a fresh subtree. Mounting a new root directly into the target clears its existing DOM, including portal content. The portal’s source root still owns its lifecycle. Rerendering the portal into that same cleared target throws. An enclosing error boundary in the source tree can display the error.
 
 ### Signals first, updates stay local
 
@@ -446,8 +464,6 @@ The [tests](./tests) cover these contracts. DOM tests use Testing Library querie
 
 **`useEvent` hook.** Register a callback during render and return a stable function that can be passed through props, attached to a JSX event, or scheduled with a timer. Each call runs the latest committed callback without a dependency array. Invoking it during render throws before the callback runs. During synchronous callback execution, `use(signal)` and `use(reader)` receive an untracked monitor and `use(Context)` reads from the registering component’s provider environment without subscribing. Handle promises with `await` and `try/catch`. `use(promise)` remains render-only, and the supplied monitor and provider environment expire when the synchronous call returns. Add the callback as an execution context in the contracts.
 
-**Portals.** Render children into a separate DOM container while preserving their place in the component tree, including context, lifecycle ownership, boundaries, and scheduling within the originating root. Support updates and cleanup when the portal is removed or its target changes. Decide event propagation semantics explicitly, including how portals interact with any future event delegation.
-
 **Raw HTML rendering.** Introduce an explicit API for inserting caller-supplied HTML, with contents managed separately from ordinary JSX children. Define updates, removal, transitions to and from managed children, and lifecycle cleanup. Make the caller's responsibility for supplying trusted or sanitized HTML clear.
 
 **Research: static context requirements.** Explore compiler analysis of context requirements across components, custom hooks, and callbacks, with diagnostics for missing required providers. Combine consumption across reachable branches and intersect provider guarantees across paths where a child slot renders. Resolve requirements within their actual provider scope: returned providers cannot satisfy the component's own reads or sibling consumers. Preserve callback execution ownership and transitive requirements across modules. Assess TypeScript or lint integration, distinguishing verified coverage, missing providers, and unknown dynamic composition.
@@ -486,7 +502,7 @@ After completing the feature and test coverage roadmaps, establish repeatable pe
 
 **Lazy render monitors.** Defer creating and connecting a component's render monitor until its first tracked signal read through `use`. Components without tracked reads should avoid this allocation, including those that only use lifecycle hooks. Preserve callback ownership, dependency cleanup, and suspended-render behavior. Benchmark static components and components with tracked reads.
 
-**Event delegation.** Consider sharing native event listeners within each mounted root. Benchmark listener setup, updates, teardown, memory, and dispatch time against the current direct listeners. Account for propagation, capture, non-bubbling events, `currentTarget`, and independent roots before deciding whether the gains justify the added complexity.
+**Event delegation.** Consider sharing native event listeners within each mounted root. Benchmark listener setup, updates, teardown, memory, and dispatch time against the current direct listeners. Preserve the native event path through portal destinations, capture, non-bubbling events, `currentTarget`, and independent roots.
 
 ## Open questions
 

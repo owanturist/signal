@@ -1,11 +1,130 @@
 import { Signal } from "@owanturist/signal"
-import { use } from "@owanturist/signal-dom"
+import { Portal, use } from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 import userEvent from "@testing-library/user-event"
 
 import { render } from "../../../helpers"
 
 describe("update", () => {
+  it("selects a matching option when the select's ref becomes a portal target", () => {
+    const target = Signal<HTMLSelectElement | null>(null)
+    const Choice = () => (
+      <>
+        <select aria-label="Choice" value="remote" ref={target}>
+          <option value="local">Local</option>
+        </select>
+        <Portal target={use(target)}>
+          <option value="remote">Remote</option>
+        </Portal>
+      </>
+    )
+
+    const { act } = render(<Choice />)
+
+    const select = screen.getByRole("combobox", { name: "Choice" })
+    expect(select).toHaveProperty("selectedIndex", -1)
+    act(() => undefined)
+
+    expect(select).toHaveValue("remote")
+  })
+
+  it("reapplies both controls when a source root retargets or unmounts its option group", () => {
+    render(
+      <>
+        <select aria-label="First" value="remote">
+          <option value="local">First local</option>
+        </select>
+        <select aria-label="Second" value="remote">
+          <option value="local">Second local</option>
+        </select>
+      </>,
+    )
+    const first = screen.getByRole("combobox", { name: "First" })
+    const second = screen.getByRole("combobox", { name: "Second" })
+    const Choices = ({ target }: { target: HTMLElement }) => (
+      <Portal target={target}>
+        <optgroup label="Remote">
+          <option value="remote">Remote</option>
+        </optgroup>
+      </Portal>
+    )
+
+    expect(first).toHaveProperty("selectedIndex", -1)
+    expect(second).toHaveProperty("selectedIndex", -1)
+    const source = render(<Choices target={first} />)
+
+    expect(first).toHaveValue("remote")
+    expect(second).toHaveProperty("selectedIndex", -1)
+    source.rerender(<Choices target={second} />)
+
+    expect(first).toHaveProperty("selectedIndex", -1)
+    expect(second).toHaveValue("remote")
+    source.unmount()
+
+    expect(second).toHaveProperty("selectedIndex", -1)
+  })
+
+  it("selects a portaled option when its reactive text becomes the controlled value", () => {
+    const label = Signal("Draft")
+    render(
+      <select aria-label="Choice" value="Ready">
+        <option>Local</option>
+      </select>,
+    )
+    const select = screen.getByRole("combobox", { name: "Choice" })
+    const source = render(
+      <Portal target={select}>
+        <option>{label}</option>
+      </Portal>,
+    )
+
+    expect(select).toHaveProperty("selectedIndex", -1)
+    source.act(() => label.write("Ready"))
+
+    expect(select).toHaveValue("Ready")
+    source.act(() => label.write("Changed"))
+
+    expect(select).toHaveProperty("selectedIndex", -1)
+  })
+
+  it("restores the current native selection when a portaled option rolls back", async () => {
+    const user = userEvent.setup()
+    render(
+      <select aria-label="Choice" value="controlled">
+        <option value="controlled">Controlled</option>
+        <option value="edited">Edited</option>
+      </select>,
+    )
+    const select = screen.getByRole("combobox", { name: "Choice" })
+    const source = render(null)
+
+    expect(select).toHaveValue("controlled")
+    await user.selectOptions(select, "edited")
+
+    expect(select).toHaveValue("edited")
+    const failure = new Error("option commit failed")
+    const title = {
+      read: () => {
+        throw failure
+      },
+    }
+    expect(() =>
+      source.rerender(
+        <>
+          <Portal target={select}>
+            <option value="speculative" selected={true}>
+              Speculative
+            </option>
+          </Portal>
+          <p title={title} />
+        </>,
+      ),
+    ).toThrow(failure)
+
+    expect(screen.queryByRole("option", { name: "Speculative" })).toBeNull()
+    expect(select).toHaveValue("edited")
+  })
+
   it("applies the value after option children are created or updated", () => {
     const value = Signal("b")
 
@@ -192,6 +311,14 @@ describe("removal", () => {
     expect(element).toHaveProperty("value", "")
 
     await user.selectOptions(element, "b")
+
+    const source = render(
+      <Portal target={element}>
+        <option value="remote">Remote</option>
+      </Portal>,
+    )
+    expect(element).toHaveValue("b")
+    source.unmount()
 
     act(() => tick.write(1))
 

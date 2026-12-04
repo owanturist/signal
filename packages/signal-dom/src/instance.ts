@@ -21,7 +21,7 @@ import type { ComponentElement, Node, Props } from "./node"
 import { runAsOwner } from "./owner"
 import type { RetryDependencies } from "./preparation"
 import { renderInstance } from "./reconcile"
-import { type Rendered, unmount } from "./rendered"
+import { type Cleanup, type Rendered, disposeRendered, unmount } from "./rendered"
 import type { RenderPath, Scheduler } from "./scheduler"
 
 interface MemoSlot {
@@ -526,6 +526,14 @@ class Instance {
   }
 
   public unmount(): void {
+    unmount({ kind: "component", instance: this })
+  }
+
+  public get hiddenContent(): Rendered {
+    return this.boundaryState?.showingFallback ? this.boundaryState.content : null
+  }
+
+  public dispose(cleanup: Cleanup): void {
     if (!this.isMounted) {
       return
     }
@@ -541,15 +549,12 @@ class Instance {
 
     this.pendingCommits.clear()
     this.clearSubscriptions()
-    unmount(this.output)
-
-    if (this.boundaryState?.showingFallback) {
-      unmount(this.boundaryState.content)
-    }
+    disposeRendered(this.output, cleanup)
+    disposeRendered(this.hiddenContent, cleanup)
 
     for (const slot of this.slots.values()) {
       if (slot.kind === "effect") {
-        slot.dispose()
+        cleanup(() => slot.dispose())
       } else if (slot.kind === "memo") {
         slot.disconnect()
       }

@@ -4,6 +4,13 @@ import { EMPTY_PROVIDERS, type ProviderEnvironment, runWithProviders } from "./c
 import { isContainer } from "./dom"
 import { CONTROLLED_PROPERTIES, disposeBindings, patchBinding } from "./dom-bindings"
 import { writeRef } from "./dom-refs"
+import {
+  isSelect,
+  optionSelect,
+  restoreSelectValue,
+  setSelectControl,
+  setSelectValue,
+} from "./dom-select"
 import { captureError } from "./error-handler"
 import type { Instance } from "./instance"
 import { runWithMonitor, untrackedMonitor } from "./monitor"
@@ -335,19 +342,27 @@ function rememberCheckedRadio(
 }
 
 function setProperty(element: Element, name: string, value: unknown, commit?: Commit): void {
-  if (name === "value" && element.localName === "select") {
-    if (Array.isArray(value)) {
-      throw new TypeError('The "value" prop on <select> must be a scalar. Arrays are unsupported.')
-    }
-
+  if (name === "value" && isSelect(element)) {
+    setSelectValue(element, value, commit)
     if (value == null) {
-      Reflect.set(element, "selectedIndex", -1)
       setAttribute(element, name, value, commit)
-
-      return
     }
+    return
   }
 
+  const select =
+    element.localName === "option" && (name === "value" || name === "selected")
+      ? optionSelect(element.parentNode, element)
+      : null
+
+  commit?.changeOptions(select)
+  setNativeProperty(element, name, value, commit)
+  if (commit === undefined) {
+    restoreSelectValue(select)
+  }
+}
+
+function setNativeProperty(element: Element, name: string, value: unknown, commit?: Commit): void {
   const current: unknown = Reflect.get(element, name)
 
   if (commit !== undefined && name === "checked") {
@@ -445,6 +460,9 @@ function patchProps(
 
     patchControlledProperties(scheduler, element, previous, next, preparation)
   })
+  if (isSelect(element) && !("value" in next)) {
+    setSelectControl(element, undefined, preparation.commit)
+  }
 }
 
 function patchControlledProperties(
@@ -483,6 +501,9 @@ function patchRef(element: Element, previous: unknown, next: unknown): void {
 
 function disposeProps(element: Element): void {
   disposeBindings(element)
+  if (isSelect(element)) {
+    setSelectControl(element, undefined)
+  }
 
   for (const name of listeners.get(element)?.keys() ?? []) {
     patchEvent(element, name, undefined)

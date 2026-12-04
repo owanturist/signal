@@ -37,7 +37,7 @@
 
 - Prefer the DOM `render` helper. Call production mounting APIs directly when testing those APIs.
 - Use `rerender(node)` to supply new JSX to the same root. Use `act` to exercise reactive updates.
-- Use `screen` queries by role and accessible name, label, or text; narrow with `within` when needed. Avoid CSS selectors and test IDs when meaningful queries exist.
+- Query with `screen` by role and accessible name, label, or text. Use `within` when matches would collide or the nodes are outside `screen`'s scope, such as in a detached container or shadow root. Avoid CSS selectors and test IDs when meaningful queries exist.
 - Assert DOM text with `expect(element).toHaveTextContent(...)`, rather than comparing `.textContent`. Prefer plain expected strings. For windowless documents, use exact Testing Library text queries. Native text reads remain appropriate in application code or lifecycle logs.
 - Drive interactions from the test with awaited `userEvent` calls. Use native APIs or `fireEvent` when the scenario requires them, and make the reason clear.
 - Inside simulated application code, use production APIs rather than testing helpers. For example, an effect that programmatically clicks a ref should call `untracked(ref)!.click()`.

@@ -2,14 +2,17 @@ import { ErrorBoundary, SuspenseBoundary } from "./boundaries"
 import { isContext } from "./context"
 import { EMPTY_PROVIDERS, ProviderState } from "./context-environment"
 import type { DomScope } from "./dom"
+import { optionSelect } from "./dom-select"
 import { Instance, type RenderContext } from "./instance"
 import { getMemo, shallowEqualProps } from "./memo"
 import { untrackedMonitor } from "./monitor"
 import { type ComponentElement, type Node, h, isChildArray } from "./node"
+import { Portal, type PortalProps } from "./portal"
 import { type Plan, Preparation } from "./preparation"
 import { prepareBoundary } from "./prepare-boundary"
 import { prepareFragment } from "./prepare-fragment"
 import { prepareNativeElement } from "./prepare-native-element"
+import { preparePortal } from "./prepare-portal"
 import { isReadableSignal } from "./readable-signal"
 import type { Rendered } from "./rendered"
 import type { RenderPath, Scheduler } from "./scheduler"
@@ -24,6 +27,9 @@ const ROOT_CONTEXT: RenderContext = {
 }
 
 function readsProvider(rendered: Rendered, provider: ProviderState): boolean {
+  if (rendered?.kind === "portal") {
+    return readsProvider(rendered.content, provider)
+  }
   if (rendered?.kind === "component") {
     return (
       rendered.instance.readsProvider(provider) || readsProvider(rendered.instance.output, provider)
@@ -163,7 +169,16 @@ function prepareComponent(
           preparation,
           needsRender || work === "source",
         )
-      : prepare(scheduler, instance, instance.output, output, descendants, preparation)
+      : type === Portal
+        ? preparePortal(
+            instance,
+            // biome-ignore lint/nursery/noUnsafeTypeAssertion: Portal's public props validate its target.
+            input.props.target as PortalProps["target"],
+            output,
+            descendants,
+            preparation,
+          )
+        : prepare(scheduler, instance, instance.output, output, descendants, preparation)
 
   return (dom) => {
     if (!same) {
@@ -234,6 +249,7 @@ function prepare(
       if (dom !== null) {
         if (dom.data !== value) {
           const { data } = dom
+          preparation.commit.changeOptions(optionSelect(dom.parentNode, dom))
 
           preparation.commit.record(() => {
             dom.data = data

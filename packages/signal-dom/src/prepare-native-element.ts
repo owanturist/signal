@@ -1,8 +1,10 @@
 import { type DomScope, createElement } from "./dom"
 import { patchProps, patchRef } from "./dom-props"
 import { validateRef } from "./dom-refs"
+import { isSelect } from "./dom-select"
 import type { Instance, RenderContext } from "./instance"
 import type { NativeElement, Props } from "./node"
+import { hostScope } from "./portal-range"
 import type { Plan, Preparation } from "./preparation"
 import { prepareChildren } from "./prepare-children"
 import type { Rendered } from "./rendered"
@@ -37,22 +39,12 @@ function prepareNativeElement(
     const dom = same ? previous.dom : createElement(scope, next)
     const before = same ? previous.node.props : {}
 
-    if (same && dom?.localName === "select") {
-      // Changing the options can change selection before the select props are patched.
-      // biome-ignore lint/nursery/noUnsafeTypeAssertion: A native select exposes its options collection.
-      const select = dom as HTMLSelectElement
-      const selected = Array.from(select.options).filter((option) => option.selected)
-
-      commit.record(() => {
-        select.selectedIndex = -1
-
-        for (const option of selected) {
-          option.selected = true
-        }
-      })
+    if (isSelect(dom)) {
+      // Native insertion and later portaled options can change the selection during this commit.
+      commit.changeOptions(dom)
     }
 
-    const children = childrenPlan(dom === null ? null : { parent: dom, before: null })
+    const children = childrenPlan(dom === null ? null : hostScope(dom))
 
     if (dom !== null) {
       commitNativeElement(
@@ -82,23 +74,9 @@ function commitNativeElement(
   preparation: Preparation,
 ): void {
   const { commit } = preparation
-  commit.place({ parent: dom, before: null }, children)
+  commit.place(hostScope(dom), children)
   patchProps(scheduler, dom, previous, next, context.errorBoundary, context.providers, preparation)
   validateRef(next.ref)
-
-  if (scope !== null && dom.localName === "select" && "value" in next) {
-    const value: unknown = Reflect.get(dom, "value")
-    const hasSelection = Reflect.get(dom, "selectedIndex") !== -1
-
-    // Connecting the select can apply native default selection. Restore control before refs.
-    scheduler.scheduleRef(() => {
-      if (hasSelection) {
-        Reflect.set(dom, "value", value)
-      } else {
-        Reflect.set(dom, "selectedIndex", -1)
-      }
-    })
-  }
 
   if (scope !== null) {
     commit.insert(scope, dom)

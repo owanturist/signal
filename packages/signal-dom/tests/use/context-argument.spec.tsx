@@ -3,6 +3,7 @@ import {
   type Context,
   ErrorBoundary,
   type Node,
+  Portal,
   SuspenseBoundary,
   createContext,
   keyed,
@@ -19,6 +20,64 @@ import userEvent from "@testing-library/user-event"
 
 import { readContext } from "../fixtures/uncompiled"
 import { deferred, render, text } from "../helpers"
+
+describe("portal-content", () => {
+  it("uses the fallback when only the destination root provides the context", () => {
+    const Value = createContext("fallback")
+
+    const Content = () => <output aria-label="Value">{use(Value)}</output>
+
+    render(
+      <Value value="destination">
+        <section aria-label="Overlay" />
+      </Value>,
+    )
+    const target = screen.getByRole("region", { name: "Overlay" })
+
+    render(
+      <Portal target={target}>
+        <Content />
+      </Portal>,
+    )
+
+    expect(screen.getByRole("status", { name: "Value" })).toHaveTextContent("fallback")
+  })
+
+  it("reads the source provider even when the destination has its own provider", () => {
+    const Value = createContext<string>()
+
+    const Content = () => <output aria-label="Value">{use(Value)}</output>
+
+    render(
+      <Value value="destination">
+        <section aria-label="Overlay" />
+      </Value>,
+    )
+    const target = screen.getByRole("region", { name: "Overlay" })
+
+    const Overlay = () => (
+      <Portal target={target}>
+        <Content />
+      </Portal>
+    )
+
+    const { rerender } = render(
+      <Value value="first">
+        <Overlay />
+      </Value>,
+    )
+
+    const output = screen.getByRole("status", { name: "Value" })
+    expect(output).toHaveTextContent("first")
+    rerender(
+      <Value value="second">
+        <Overlay />
+      </Value>,
+    )
+
+    expect(output).toHaveTextContent("second")
+  })
+})
 
 describe("component-render", () => {
   it("accepts an explicit undefined fallback and a required provider supplying undefined", () => {
@@ -397,6 +456,29 @@ describe("dom-ref-callback", () => {
 })
 
 describe("event-handler", () => {
+  it("reads the source provider in a portaled element's listener", async () => {
+    const log: Array<string> = []
+
+    const Value = createContext<string>()
+    const user = userEvent.setup()
+    const { container: target } = render(null)
+
+    render(
+      <Value value="source">
+        <Portal target={target}>
+          <button type="button" onClick={() => log.push(use(Value))}>
+            Read
+          </button>
+        </Portal>
+      </Value>,
+    )
+
+    expect(log).toStrictEqual([])
+    await user.click(screen.getByRole("button", { name: "Read" }))
+
+    expect(log).toStrictEqual(["source"])
+  })
+
   it("reads context from a provider's direct native child on click", async () => {
     const log: Array<string> = []
 

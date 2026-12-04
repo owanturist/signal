@@ -20,6 +20,9 @@ function describeRendered(
   }
 
   switch (rendered.kind) {
+    case "portal":
+      // A portal range only occurs as the output of its owning component.
+      return null
     case "text":
       return [TEXT, undefined]
     case "fragment":

@@ -1,8 +1,9 @@
 import { type DomScope, isContainer } from "./dom"
 import { assertOutsideRender } from "./execution"
 import type { Node } from "./node"
+import { hostScope } from "./portal-range"
 import { reconcile } from "./reconcile"
-import type { Rendered } from "./rendered"
+import { type Rendered, unmount } from "./rendered"
 import { ROOT_STATE, type Root } from "./root"
 
 function currentScope(scope: DomScope, rendered: Rendered): DomScope {
@@ -11,7 +12,9 @@ function currentScope(scope: DomScope, rendered: Rendered): DomScope {
       ? rendered.instance.anchor
       : rendered?.kind === "fragment"
         ? rendered.anchor
-        : rendered?.dom
+        : rendered && "dom" in rendered
+          ? rendered.dom
+          : null
   const parent = end?.parentNode ?? null
 
   // A document fragment's contents can move into another container.
@@ -19,9 +22,7 @@ function currentScope(scope: DomScope, rendered: Rendered): DomScope {
     return { parent, before: end.nextSibling }
   }
 
-  return scope.before === null || scope.before.parentNode === scope.parent
-    ? scope
-    : { parent: scope.parent, before: null }
+  return scope.before?.parentNode === scope.parent ? scope : hostScope(scope.parent)
 }
 
 /**
@@ -39,8 +40,14 @@ function rerender(root: Root, node: Node): void {
   }
 
   const target = scope === null ? null : currentScope(scope, rendered)
-  state.rendered = reconcile(scheduler, null, rendered, node, target)
-  state.scope = target
+  const updated = reconcile(scheduler, null, rendered, node, target)
+  if (state.scope === undefined) {
+    // A departing ref or effect can unmount the root while the replacement is committing.
+    unmount(updated)
+  } else {
+    state.rendered = updated
+    state.scope = target
+  }
   scheduler.finishRender()
 }
 

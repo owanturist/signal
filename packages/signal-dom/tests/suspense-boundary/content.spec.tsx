@@ -8,7 +8,7 @@ import {
   use,
   useEffect,
 } from "@owanturist/signal-dom"
-import { screen, within } from "@testing-library/dom"
+import { screen } from "@testing-library/dom"
 
 import { type Deferred, deferred, render, text } from "../helpers"
 
@@ -666,7 +666,7 @@ describe("independent-roots", () => {
     })
 
     expect(first.container).toBeEmptyDOMElement()
-    expect(within(second.container).getByText("ready")).toBeInTheDocument()
+    expect(screen.getByText("ready")).toBeInTheDocument()
     expect(log).toStrictEqual(["start:second"])
 
     second.unmount()
