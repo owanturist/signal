@@ -489,6 +489,7 @@ describe("use-reader-callback (use(reader))", () => {
 describe("readable-read", () => {
   it("rejects registration without a rendering component owner", () => {
     const title = {
+      // biome-ignore lint/plugin/use-hook-name: exercise a forbidden hook call in the read protocol.
       read() {
         useRef({ value: "retained" })
         return "ready"
@@ -510,6 +511,7 @@ describe("readable-read", () => {
     const App = () => (
       <p>
         {use({
+          // biome-ignore lint/plugin/use-hook-name: exercise a forbidden hook call in the read protocol.
           read() {
             log.push("read")
             const saved = useRef({ value: "retained" })

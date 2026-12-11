@@ -522,21 +522,21 @@ describe("timer-callback", () => {
   })
 
   it.each([
-    { origin: "render", schedule: (callback: VoidFunction) => callback() },
-    { origin: "initializer", schedule: (callback: VoidFunction) => useRef(callback) },
-    { origin: "effect", schedule: (callback: VoidFunction) => useEffect(callback, [callback]) },
+    { origin: "render", useSchedule: (callback: VoidFunction) => callback() },
+    { origin: "initializer", useSchedule: (callback: VoidFunction) => useRef(callback) },
+    { origin: "effect", useSchedule: (callback: VoidFunction) => useEffect(callback, [callback]) },
     {
       origin: "cleanup",
-      schedule: (callback: VoidFunction) => useEffect(() => callback, [callback]),
+      useSchedule: (callback: VoidFunction) => useEffect(() => callback, [callback]),
     },
-  ])("rejects reads in a timer created during $origin", ({ schedule }) => {
+  ])("rejects reads in a timer created during $origin", ({ useSchedule }) => {
     const log: Array<string> = []
 
     const source = Signal(1)
     vi.useFakeTimers()
 
     const Content = () => {
-      schedule(() => {
+      useSchedule(() => {
         setTimeout(() => {
           expect(() => use(source)).toThrow(MISSING_USE_MONITOR_ERROR)
           log.push("timer")
@@ -616,14 +616,14 @@ describe("promise-continuation", () => {
   })
 
   it.each([
-    { origin: "render", schedule: (callback: VoidFunction) => callback() },
-    { origin: "initializer", schedule: (callback: VoidFunction) => useRef(callback) },
-    { origin: "effect", schedule: (callback: VoidFunction) => useEffect(callback, [callback]) },
+    { origin: "render", useSchedule: (callback: VoidFunction) => callback() },
+    { origin: "initializer", useSchedule: (callback: VoidFunction) => useRef(callback) },
+    { origin: "effect", useSchedule: (callback: VoidFunction) => useEffect(callback, [callback]) },
     {
       origin: "cleanup",
-      schedule: (callback: VoidFunction) => useEffect(() => callback, [callback]),
+      useSchedule: (callback: VoidFunction) => useEffect(() => callback, [callback]),
     },
-  ])("rejects reads in a promise continuation created during $origin", async ({ schedule }) => {
+  ])("rejects reads in a promise continuation created during $origin", async ({ useSchedule }) => {
     const log: Array<string> = []
 
     const source = Signal(1)
@@ -631,7 +631,7 @@ describe("promise-continuation", () => {
     let continuation = Promise.resolve()
 
     const Content = () => {
-      schedule(() => {
+      useSchedule(() => {
         continuation = completion.promise.then(() => {
           expect(() => use(source)).toThrow(MISSING_USE_MONITOR_ERROR)
           log.push("continuation")
@@ -675,18 +675,18 @@ describe("standalone-call", () => {
 
 describe("render-callback-prop", () => {
   it.each([
-    { storage: "model", retain: (source: Signal<number>) => source },
+    { storage: "model", useRetain: (source: Signal<number>) => source },
     {
       storage: "parent ref with untracked",
-      retain: (source: Signal<number>) => useRef(() => Signal(untracked(source))),
+      useRetain: (source: Signal<number>) => useRef(() => Signal(untracked(source))),
     },
     {
       storage: "parent ref with use",
-      retain: (source: Signal<number>) => useRef(() => Signal(use(source))),
+      useRetain: (source: Signal<number>) => useRef(() => Signal(use(source))),
     },
   ])(
     "subscribes receiving children through shared and forwarded callbacks: $storage",
-    ({ retain }) => {
+    ({ useRetain }) => {
       const log: Array<unknown> = []
 
       const initial = 1
@@ -706,7 +706,7 @@ describe("render-callback-prop", () => {
 
       const App = () => {
         log.push("parent")
-        const source = retain(model)
+        const source = useRetain(model)
         retained = source
         const read = () => use(source)
 

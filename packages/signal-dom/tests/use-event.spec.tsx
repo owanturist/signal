@@ -157,11 +157,11 @@ describe("errors", () => {
 
 describe("use-reader-callback (use(reader))", () => {
   it("rejects registration through a helper", () => {
-    function register() {
+    function useRegister() {
       return useEvent(vi.fn())
     }
 
-    const App = () => use(() => register())()
+    const App = () => use(() => useRegister())()
 
     expect(() => render(<App />)).toThrow(USE_EVENT_IN_READER_ERROR)
   })
@@ -187,13 +187,13 @@ describe("use-event-callback", () => {
   it("rejects registration through a helper", () => {
     const log: Array<string> = []
 
-    function register() {
+    function useRegister() {
       return useEvent(vi.fn())
     }
 
     const App = () => {
       const invoke = useEvent(() => {
-        expect(register).toThrow(USE_EVENT_IN_EVENT_CALLBACK_ERROR)
+        expect(useRegister).toThrow(USE_EVENT_IN_EVENT_CALLBACK_ERROR)
         log.push("checked")
       })
       useEffect(() => {

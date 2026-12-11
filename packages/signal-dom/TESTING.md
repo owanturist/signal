@@ -47,3 +47,5 @@
 - Call `act` only from test code outside component execution. Component bodies, hooks, refs, event handlers, timers, and promise continuations use ordinary application code.
 
 Run `pnpm check:contracts` after changing contracts or tests. It checks matrix completeness, spec ownership, and column suite names. Review the assertions separately to confirm each declared behavior.
+
+The Biome hook naming rule has a [separate suite](./scripts/use-hook-name.spec.mjs) that runs the Biome CLI against a temporary consumer project. Run it with `pnpm test:run packages/signal-dom/scripts/use-hook-name.spec.mjs`.

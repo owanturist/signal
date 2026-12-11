@@ -592,18 +592,18 @@ describe("timer-callback", () => {
   })
 
   it.each([
-    { origin: "render", schedule: (work: VoidFunction) => work() },
-    { origin: "initializer", schedule: (work: VoidFunction) => useRef(work) },
-    { origin: "effect", schedule: (work: VoidFunction) => useEffect(work, [work]) },
-    { origin: "cleanup", schedule: (work: VoidFunction) => useEffect(() => work, [work]) },
-  ])("rejects before executing a reader scheduled by $origin", ({ schedule }) => {
+    { origin: "render", useSchedule: (work: VoidFunction) => work() },
+    { origin: "initializer", useSchedule: (work: VoidFunction) => useRef(work) },
+    { origin: "effect", useSchedule: (work: VoidFunction) => useEffect(work, [work]) },
+    { origin: "cleanup", useSchedule: (work: VoidFunction) => useEffect(() => work, [work]) },
+  ])("rejects before executing a reader scheduled by $origin", ({ useSchedule }) => {
     const log: Array<string> = []
 
     vi.useFakeTimers()
 
     const Content = () => {
       log.push("render")
-      schedule(() => {
+      useSchedule(() => {
         setTimeout(() => {
           log.push("timer")
           expect(() =>
@@ -653,18 +653,18 @@ describe("promise-continuation", () => {
   })
 
   it.each([
-    { origin: "render", schedule: (work: VoidFunction) => work() },
-    { origin: "initializer", schedule: (work: VoidFunction) => useRef(work) },
-    { origin: "effect", schedule: (work: VoidFunction) => useEffect(work, [work]) },
-    { origin: "cleanup", schedule: (work: VoidFunction) => useEffect(() => work, [work]) },
-  ])("rejects before executing a reader scheduled by $origin", async ({ schedule }) => {
+    { origin: "render", useSchedule: (work: VoidFunction) => work() },
+    { origin: "initializer", useSchedule: (work: VoidFunction) => useRef(work) },
+    { origin: "effect", useSchedule: (work: VoidFunction) => useEffect(work, [work]) },
+    { origin: "cleanup", useSchedule: (work: VoidFunction) => useEffect(() => work, [work]) },
+  ])("rejects before executing a reader scheduled by $origin", async ({ useSchedule }) => {
     const log: Array<string> = []
 
     let continuation = Promise.resolve()
 
     const Content = () => {
       log.push("render")
-      schedule(() => {
+      useSchedule(() => {
         continuation = Promise.resolve().then(() => {
           log.push("continuation")
           expect(() =>
@@ -706,18 +706,18 @@ describe("standalone-call", () => {
 
 describe("render-callback-prop", () => {
   it.each([
-    { storage: "model", retain: (source: Signal<number>) => source },
+    { storage: "model", useRetain: (source: Signal<number>) => source },
     {
       storage: "parent ref with untracked",
-      retain: (source: Signal<number>) => useRef(() => Signal(untracked(source))),
+      useRetain: (source: Signal<number>) => useRef(() => Signal(untracked(source))),
     },
     {
       storage: "parent ref with use",
-      retain: (source: Signal<number>) => useRef(() => Signal(use(source))),
+      useRetain: (source: Signal<number>) => useRef(() => Signal(use(source))),
     },
   ])(
     "subscribes receiving children through shared and forwarded callbacks: $storage",
-    ({ retain }) => {
+    ({ useRetain }) => {
       const log: Array<unknown> = []
 
       const initial = 1
@@ -737,7 +737,7 @@ describe("render-callback-prop", () => {
 
       const App = () => {
         log.push("parent")
-        const source = retain(model)
+        const source = useRetain(model)
         retained = source
         const read = () => use((current) => source.read(current))
 

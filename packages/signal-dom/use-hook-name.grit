@@ -1,0 +1,74 @@
+engine biome(1.0)
+language js(typescript, jsx)
+
+pattern functionBoundary() {
+  or {
+    JsFunctionDeclaration(),
+    JsFunctionExpression(),
+    JsArrowFunctionExpression(),
+    JsMethodObjectMember(),
+    JsMethodClassMember(),
+    JsConstructorClassMember(),
+    JsGetterObjectMember(),
+    JsSetterObjectMember(),
+    JsGetterClassMember(),
+    JsSetterClassMember()
+  }
+}
+
+pattern expressionWrapper() {
+  or {
+    JsParenthesizedExpression(),
+    TsAsExpression(),
+    TsSatisfiesExpression(),
+    TsTypeAssertionExpression(),
+    TsNonNullAssertionExpression(),
+    TsInstantiationExpression()
+  }
+}
+
+pattern functionValue($body) {
+  contains or {
+    JsFunctionExpression(body=$body),
+    JsArrowFunctionExpression(body=$body)
+  } until not expressionWrapper()
+}
+
+pattern aliasedHook() {
+  JsIdentifierExpression(name=$local) where {
+    $local <: within JsModule() as $module,
+    $module <: contains `import { $specifiers } from "@owanturist/signal-dom"` where {
+      $specifiers <: contains JsNamedImportSpecifier(name=r"use(?:Effect|Event|Memo|Ref)", local_name=$binding) where {
+        $binding == $local
+      }
+    }
+  }
+}
+
+// use() also reads signals and context outside rendering.
+pattern hookCall() {
+  JsCallExpression(callee=contains or {
+    JsIdentifierExpression(name=r"use[A-Z0-9].*"),
+    JsStaticMemberExpression(member=r"use[A-Z0-9].*"),
+    JsComputedMemberExpression(member=r"['\"]use[A-Z0-9].*['\"]"),
+    aliasedHook()
+  } until not expressionWrapper())
+}
+
+or {
+  JsFunctionDeclaration(id=$name, body=$body),
+  JsVariableDeclarator(id=$name, initializer=JsInitializerClause(expression=functionValue($body))),
+  JsMethodObjectMember(name=$name, body=$body),
+  JsMethodClassMember(name=$name, body=$body),
+  JsPropertyObjectMember(name=$name, value=functionValue($body)),
+  JsPropertyClassMember(name=$name, value=JsInitializerClause(expression=functionValue($body)))
+} where {
+  $name <: r"['\"]?([a-z_$][\w$]*)['\"]?"($identifier),
+  $identifier <: not r"use[A-Z0-9].*",
+  $body <: contains hookCall() until functionBoundary(),
+  $capitalized = capitalize(string=$identifier),
+  if ($identifier <: r"[a-z].*") { $suggestion = `use$capitalized` } else {
+    $suggestion = `useHook$identifier`
+  },
+  register_diagnostic(span=$name, message=`Rename this helper to $suggestion because it calls a Signal DOM hook.`, severity="error")
+}

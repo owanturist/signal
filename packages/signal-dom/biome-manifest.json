@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "plugins": {
+    "rules": [{ "use-hook-name": "./use-hook-name.grit" }]
+  }
+}

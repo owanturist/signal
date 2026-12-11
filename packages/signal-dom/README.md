@@ -33,13 +33,14 @@ Import built-in hooks directly from `@owanturist/signal-dom`; named aliases and 
 
 `useRef`, `useMemo`, `useEvent`, and `useEffect` require the compiler and receive their identities from it. Development ids include the project-relative file and source location; production ids use a short module hash and call-site number. Compiler errors retain source locations in both modes. Vite selects the format automatically and accepts `include` and `exclude` filters; other tools can use `transformHooks` from `@owanturist/signal-dom/compiler` with `production: true` for compact ids. Optional custom hook calls and custom hook calls through `super` currently produce compiler errors.
 
-For Biome, use an override for files using signal-dom. Adjust `includes` to match your project's paths:
+For Biome 2.6 or later, enable the rule shipped with `@owanturist/signal-dom` in an override. Adjust `includes` to match your Signal DOM files.
 
 ```json
 {
   "overrides": [
     {
       "includes": ["src/**/*.{ts,tsx}"],
+      "plugins": ["@owanturist/signal-dom/use-hook-name"],
       "linter": {
         "rules": {
           "correctness": {
@@ -66,6 +67,8 @@ For Biome, use an override for files using signal-dom. Adjust `includes` to matc
 ```
 
 `useRef` returns a stable value for its active lifetime, so effects can capture it without listing it as a dependency. Changing props and values read during render still need dependencies. Signals read through `use` inside the effect are tracked independently. The top-level and iterable-key rules are disabled because hooks can be conditional and loops use `keyed`.
+
+`use-hook-name` flags helpers that call hooks and suggests a name such as `useRegister` when `register` calls `useEvent`. Components and custom hooks can call hooks conditionally. With Biome 2.5 and a `node_modules` installation, use `"./node_modules/@owanturist/signal-dom/use-hook-name.grit"` as the plugin entry.
 
 ## Current API
 
@@ -485,8 +488,6 @@ The [tests](./tests) cover these contracts. DOM tests use Testing Library querie
 **Raw HTML rendering.** Introduce an explicit API for inserting caller-supplied HTML, with contents managed separately from ordinary JSX children. Define updates, removal, transitions to and from managed children, and lifecycle cleanup. Make the caller's responsibility for supplying trusted or sanitized HTML clear.
 
 **Research: static context requirements.** Explore compiler analysis of context requirements across components, custom hooks, and callbacks, with diagnostics for missing required providers. Combine consumption across reachable branches and intersect provider guarantees across paths where a child slot renders. Resolve requirements within their actual provider scope: returned providers cannot satisfy the component's own reads or sibling consumers. Preserve callback execution ownership and transitive requirements across modules. Assess TypeScript or lint integration, distinguishing verified coverage, missing providers, and unknown dynamic composition.
-
-**Hook naming lint rule.** Add a Biome plugin in GritQL that requires the `use` prefix on Signal DOM helpers that call hooks. When `register` calls `useEvent`, flag the helper name and suggest `useRegister`. Allow conditional hook calls in components and custom hooks.
 
 **Shared event callback invocation.** Reuse the same invocation helper for `useEvent` callbacks and native JSX event handlers. Install the caller-supplied providers and untracked monitor for the synchronous call, reject `use(promise)`, and forward the receiver, arguments, and return value. Native handlers take their providers from the element at dispatch time and support synchronous dispatch during render. `useEvent` takes its providers from the registering component's committed state and rejects calls during render or before its first commit.
 

@@ -484,6 +484,7 @@ describe("readable-read", () => {
     const log: Array<unknown> = []
 
     const title = {
+      // biome-ignore lint/plugin/use-hook-name: exercise a forbidden hook call in the read protocol.
       read() {
         useEffect(() => {
           log.push("start")
@@ -511,6 +512,7 @@ describe("readable-read", () => {
     const App = () => (
       <p>
         {use({
+          // biome-ignore lint/plugin/use-hook-name: exercise a forbidden hook call in the read protocol.
           read() {
             log.push("read")
             useEffect(() => {
