@@ -15,6 +15,18 @@ import {
 import { screen } from "@testing-library/dom"
 import userEvent from "@testing-library/user-event"
 
+import {
+  USE_REF_IN_DOM_REF_ERROR,
+  USE_REF_IN_EFFECT_CLEANUP_ERROR,
+  USE_REF_IN_EFFECT_LISTENER_ERROR,
+  USE_REF_IN_EVENT_CALLBACK_ERROR,
+  USE_REF_IN_EVENT_HANDLER_ERROR,
+  USE_REF_IN_MEMO_COMPARATOR_ERROR,
+  USE_REF_IN_MEMO_FACTORY_ERROR,
+  USE_REF_IN_READER_ERROR,
+  USE_REF_IN_REF_INITIALIZER_ERROR,
+  USE_REF_OUTSIDE_RENDER_ERROR,
+} from "../fixtures/errors"
 import { render, text } from "../helpers"
 
 describe("component-render", () => {
@@ -75,7 +87,7 @@ describe("effect-callback", () => {
             log.push("initializer")
             return 1
           }),
-        ).toThrow(new Error('Cannot call "useRef" inside a "useEffect" listener.'))
+        ).toThrow(USE_REF_IN_EFFECT_LISTENER_ERROR)
       }, [])
 
       return null
@@ -100,7 +112,7 @@ describe("effect-cleanup", () => {
               log.push("initializer")
               return 1
             }),
-          ).toThrow(new Error('Cannot call "useRef" inside a "useEffect" cleanup.'))
+          ).toThrow(USE_REF_IN_EFFECT_CLEANUP_ERROR)
         },
         [],
       )
@@ -131,7 +143,7 @@ describe("dom-ref-callback", () => {
               log.push("initializer")
               return 1
             }),
-          ).toThrow(new Error('Cannot call "useRef" inside a DOM "ref" callback.'))
+          ).toThrow(USE_REF_IN_DOM_REF_ERROR)
         }}
       />
     )
@@ -162,7 +174,7 @@ describe("event-handler", () => {
               log.push("initializer")
               return 1
             }),
-          ).toThrow(new Error('Cannot call "useRef" inside a JSX event handler.'))
+          ).toThrow(USE_REF_IN_EVENT_HANDLER_ERROR)
         }}
       >
         Read
@@ -193,7 +205,7 @@ describe("timer-callback", () => {
             log.push("initializer")
             return 1
           }),
-        ).toThrow(new Error('Call "useRef" only while a component renders.'))
+        ).toThrow(USE_REF_OUTSIDE_RENDER_ERROR)
       }, 0)
 
       return null
@@ -225,7 +237,7 @@ describe("promise-continuation", () => {
             log.push("initializer")
             return 1
           }),
-        ).toThrow(new Error('Call "useRef" only while a component renders.'))
+        ).toThrow(USE_REF_OUTSIDE_RENDER_ERROR)
       })
 
       return null
@@ -250,7 +262,7 @@ describe("standalone-call", () => {
         log.push("initializer")
         return 1
       }),
-    ).toThrow(new Error('Call "useRef" only while a component renders.'))
+    ).toThrow(USE_REF_OUTSIDE_RENDER_ERROR)
 
     expect(log).toStrictEqual([])
   })
@@ -689,9 +701,7 @@ describe("use-reader-callback (use(reader))", () => {
 
     const App = () => use(() => useRef(initializer))
 
-    expect(() => render(<App />)).toThrow(
-      new Error('Cannot call "useRef" inside a "use" reader callback.'),
-    )
+    expect(() => render(<App />)).toThrow(USE_REF_IN_READER_ERROR)
     expect(initializer).not.toHaveBeenCalled()
   })
 })
@@ -716,7 +726,7 @@ describe("readable-read", () => {
           preview
         </button>,
       ),
-    ).toThrow(new Error('Call "useRef" only while a component renders.'))
+    ).toThrow(USE_REF_OUTSIDE_RENDER_ERROR)
     expect(log).toStrictEqual([])
   })
 
@@ -738,9 +748,7 @@ describe("readable-read", () => {
       </p>
     )
 
-    expect(() => render(<App />)).toThrow(
-      new Error('Call "useRef" only while a component renders.'),
-    )
+    expect(() => render(<App />)).toThrow(USE_REF_OUTSIDE_RENDER_ERROR)
     expect(log).toStrictEqual(["read"])
   })
 })
@@ -760,9 +768,7 @@ describe("use-ref-initializer (useRef(init))", () => {
       return null
     }
 
-    expect(() => render(<App />)).toThrow(
-      new Error('Cannot call "useRef" inside a "useRef" initializer.'),
-    )
+    expect(() => render(<App />)).toThrow(USE_REF_IN_REF_INITIALIZER_ERROR)
     expect(log).toStrictEqual([])
   })
 })
@@ -779,9 +785,7 @@ describe("lazy-loader", () => {
       return Promise.resolve({ default: () => null })
     })
 
-    expect(() => render(<Content />)).toThrow(
-      new Error('Call "useRef" only while a component renders.'),
-    )
+    expect(() => render(<Content />)).toThrow(USE_REF_OUTSIDE_RENDER_ERROR)
     expect(log).toStrictEqual([])
   })
 })
@@ -834,9 +838,7 @@ describe("use-memo-factory", () => {
       return null
     }
 
-    expect(() => render(<App />)).toThrow(
-      new Error('Cannot call "useRef" inside a "useMemo" factory.'),
-    )
+    expect(() => render(<App />)).toThrow(USE_REF_IN_MEMO_FACTORY_ERROR)
     expect(initializer).not.toHaveBeenCalled()
   })
 })
@@ -851,9 +853,7 @@ describe("memo-comparator", () => {
 
     const { rerender } = render(<Child />)
 
-    expect(() => rerender(<Child />)).toThrow(
-      new Error('Cannot call "useRef" inside a "memo" comparator.'),
-    )
+    expect(() => rerender(<Child />)).toThrow(USE_REF_IN_MEMO_COMPARATOR_ERROR)
     expect(initialize).not.toHaveBeenCalled()
   })
 })
@@ -870,9 +870,7 @@ describe("use-event-callback", () => {
       return null
     }
 
-    expect(() => render(<App />)).toThrow(
-      new Error('Cannot call "useRef" inside a "useEvent" callback.'),
-    )
+    expect(() => render(<App />)).toThrow(USE_REF_IN_EVENT_CALLBACK_ERROR)
     expect(work).not.toHaveBeenCalled()
   })
 })

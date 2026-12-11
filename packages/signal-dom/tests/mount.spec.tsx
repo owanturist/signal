@@ -18,6 +18,8 @@ import userEvent from "@testing-library/user-event"
 
 import { render, text } from "./helpers"
 
+const MOUNT_DURING_RENDER_ERROR = new Error('Cannot call "mount" while rendering.')
+
 describe("effect-callback", () => {
   it("restores the enclosing effect's tracking after mounting a nested root", () => {
     const log: Array<string> = []
@@ -65,7 +67,7 @@ describe("component-render", () => {
       return null
     }
 
-    expect(() => render(<App />)).toThrow(new Error('Cannot call "mount" while rendering.'))
+    expect(() => render(<App />)).toThrow(MOUNT_DURING_RENDER_ERROR)
   })
 })
 
@@ -79,7 +81,7 @@ describe("use-reader-callback (use(reader))", () => {
       return null
     }
 
-    expect(() => render(<App />)).toThrow(new Error('Cannot call "mount" while rendering.'))
+    expect(() => render(<App />)).toThrow(MOUNT_DURING_RENDER_ERROR)
   })
 })
 
@@ -93,7 +95,7 @@ describe("use-ref-initializer (useRef(init))", () => {
       return null
     }
 
-    expect(() => render(<App />)).toThrow(new Error('Cannot call "mount" while rendering.'))
+    expect(() => render(<App />)).toThrow(MOUNT_DURING_RENDER_ERROR)
   })
 })
 
@@ -107,7 +109,7 @@ describe("keyed-callback", () => {
       return null
     }
 
-    expect(() => render(<App />)).toThrow(new Error('Cannot call "mount" while rendering.'))
+    expect(() => render(<App />)).toThrow(MOUNT_DURING_RENDER_ERROR)
   })
 })
 
@@ -123,7 +125,7 @@ describe("readable-read", () => {
       return null
     }
 
-    expect(() => render(<App />)).toThrow(new Error('Cannot call "mount" while rendering.'))
+    expect(() => render(<App />)).toThrow(MOUNT_DURING_RENDER_ERROR)
   })
 })
 
@@ -134,7 +136,7 @@ describe("lazy-loader", () => {
       return Promise.resolve({ default: () => null })
     })
 
-    expect(() => render(<App />)).toThrow(new Error('Cannot call "mount" while rendering.'))
+    expect(() => render(<App />)).toThrow(MOUNT_DURING_RENDER_ERROR)
   })
 })
 
@@ -153,7 +155,7 @@ describe("render-callback-prop", () => {
       />
     )
 
-    expect(() => render(<App />)).toThrow(new Error('Cannot call "mount" while rendering.'))
+    expect(() => render(<App />)).toThrow(MOUNT_DURING_RENDER_ERROR)
   })
 })
 

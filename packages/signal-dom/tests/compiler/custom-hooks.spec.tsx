@@ -6,6 +6,16 @@ import { parseSync } from "vite"
 import { transformHooks } from "../../compiler/transform"
 import { deferred, render, text } from "../helpers"
 
+const DUPLICATE_HOOK_IDENTITY_ERROR = new Error(
+  'Duplicate hook identity ["tests/compiler/custom-hooks.spec.tsx:80:9","tests/compiler/custom-hooks.spec.tsx:20:17","ref"]. Wrap repeated calls in "keyed" with a distinct key for each call.',
+)
+const OPTIONAL_CUSTOM_HOOK_CALL_ERROR = new Error(
+  "src/app.ts:1:1: Optional calls to custom hooks are not supported.",
+)
+const SUPER_CUSTOM_HOOK_CALL_ERROR = new Error(
+  'src/app.ts:1:45: Calls to custom hooks through "super" are not supported.',
+)
+
 function useCounter() {
   const count = useRef(() => Signal(0))
 
@@ -73,11 +83,7 @@ describe("unkeyed-loop", () => {
       return <div />
     }
 
-    expect(() => mount(<App />)).toThrow(
-      new Error(
-        'Duplicate hook identity ["tests/compiler/custom-hooks.spec.tsx:70:9","tests/compiler/custom-hooks.spec.tsx:10:17","ref"]. Wrap repeated calls in "keyed" with a distinct key for each call.',
-      ),
-    )
+    expect(() => mount(<App />)).toThrow(DUPLICATE_HOOK_IDENTITY_ERROR)
   })
 })
 
@@ -371,15 +377,13 @@ describe("errors", () => {
   })
 
   it.each([
-    ["useValue?.()", "src/app.ts:1:1: Optional calls to custom hooks are not supported."],
+    ["useValue?.()", OPTIONAL_CUSTOM_HOOK_CALL_ERROR],
     [
       "class Child extends Parent { run() { return super.useValue() } }",
-      'src/app.ts:1:45: Calls to custom hooks through "super" are not supported.',
+      SUPER_CUSTOM_HOOK_CALL_ERROR,
     ],
-  ])("retains source locations in production compiler errors: %s", (source, message) => {
-    expect(() => transformHooks(source, { ...options, production: true })).toThrow(
-      new Error(message),
-    )
+  ])("retains source locations in production compiler errors: %s", (source, error) => {
+    expect(() => transformHooks(source, { ...options, production: true })).toThrow(error)
   })
 
   it("restores custom hook scopes after a caught error", () => {
@@ -427,18 +431,14 @@ describe("errors", () => {
   it.each(["useValue?.()", "hooks?.useValue()", "hooks?.get().useValue()"])(
     "rejects unsupported optional calls: %s",
     (source) => {
-      expect(() => transformHooks(source, options)).toThrow(
-        new Error("src/app.ts:1:1: Optional calls to custom hooks are not supported."),
-      )
+      expect(() => transformHooks(source, options)).toThrow(OPTIONAL_CUSTOM_HOOK_CALL_ERROR)
     },
   )
 
   it("rejects calls through super", () => {
     const source = "class Child extends Parent { run() { return super.useValue() } }"
 
-    expect(() => transformHooks(source, options)).toThrow(
-      new Error('src/app.ts:1:45: Calls to custom hooks through "super" are not supported.'),
-    )
+    expect(() => transformHooks(source, options)).toThrow(SUPER_CUSTOM_HOOK_CALL_ERROR)
   })
 })
 

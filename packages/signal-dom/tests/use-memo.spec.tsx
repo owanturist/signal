@@ -17,7 +17,39 @@ import { screen } from "@testing-library/dom"
 import userEvent from "@testing-library/user-event"
 
 import { deferred, render } from "./helpers"
+import { USE_MEMO_IN_MEMO_FACTORY_ERROR } from "./fixtures/errors"
 import { Memo } from "./fixtures/uncompiled"
+
+const DUPLICATE_HOOK_IDENTITY_ERROR = new Error(
+  'Duplicate hook identity ["tests/use-memo.spec.tsx:291:9","memo"]. Wrap repeated calls in "keyed" with a distinct key for each call.',
+)
+const USE_MEMO_IN_READER_ERROR = new Error('Cannot call "useMemo" inside a "use" reader callback.')
+const USE_MEMO_IN_REF_INITIALIZER_ERROR = new Error(
+  'Cannot call "useMemo" inside a "useRef" initializer.',
+)
+const USE_MEMO_OUTSIDE_RENDER_ERROR = new Error('Call "useMemo" only while a component renders.')
+const USE_MEMO_IN_EFFECT_LISTENER_ERROR = new Error(
+  'Cannot call "useMemo" inside a "useEffect" listener.',
+)
+const USE_MEMO_IN_EFFECT_CLEANUP_ERROR = new Error(
+  'Cannot call "useMemo" inside a "useEffect" cleanup.',
+)
+const USE_MEMO_IN_DOM_REF_ERROR = new Error('Cannot call "useMemo" inside a DOM "ref" callback.')
+const USE_MEMO_IN_EVENT_HANDLER_ERROR = new Error(
+  'Cannot call "useMemo" inside a JSX event handler.',
+)
+const UNCOMPILED_USE_MEMO_ERROR = new Error(
+  'The "useMemo" hook requires the signal-dom hooks compiler.',
+)
+const MISSING_USE_MEMO_DEPENDENCIES_ERROR = new Error(
+  'The "useMemo" hook requires a dependency array.',
+)
+const USE_MEMO_IN_MEMO_COMPARATOR_ERROR = new Error(
+  'Cannot call "useMemo" inside a "memo" comparator.',
+)
+const USE_MEMO_IN_EVENT_CALLBACK_ERROR = new Error(
+  'Cannot call "useMemo" inside a "useEvent" callback.',
+)
 
 describe("component-render", () => {
   it("returns the factory result and passes no arguments", () => {
@@ -262,11 +294,7 @@ describe("unkeyed-loop", () => {
       return null
     }
 
-    expect(() => render(<App />)).toThrow(
-      new Error(
-        'Duplicate hook identity ["tests/use-memo.spec.tsx:259:9","memo"]. Wrap repeated calls in "keyed" with a distinct key for each call.',
-      ),
-    )
+    expect(() => render(<App />)).toThrow(DUPLICATE_HOOK_IDENTITY_ERROR)
   })
 })
 
@@ -412,9 +440,7 @@ describe("use-reader-callback (use(reader))", () => {
 
     const App = () => use(() => useMemo(factory, []))
 
-    expect(() => render(<App />)).toThrow(
-      new Error('Cannot call "useMemo" inside a "use" reader callback.'),
-    )
+    expect(() => render(<App />)).toThrow(USE_MEMO_IN_READER_ERROR)
     expect(factory).not.toHaveBeenCalled()
   })
 })
@@ -425,9 +451,7 @@ describe("use-ref-initializer (useRef(init))", () => {
 
     const App = () => useRef(() => useMemo(factory, []))
 
-    expect(() => render(<App />)).toThrow(
-      new Error('Cannot call "useMemo" inside a "useRef" initializer.'),
-    )
+    expect(() => render(<App />)).toThrow(USE_MEMO_IN_REF_INITIALIZER_ERROR)
     expect(factory).not.toHaveBeenCalled()
   })
 })
@@ -438,9 +462,7 @@ describe("use-memo-factory", () => {
 
     const App = () => <p>{useMemo(() => useMemo(inner, []), [])}</p>
 
-    expect(() => render(<App />)).toThrow(
-      new Error('Cannot call "useMemo" inside a "useMemo" factory.'),
-    )
+    expect(() => render(<App />)).toThrow(USE_MEMO_IN_MEMO_FACTORY_ERROR)
     expect(inner).not.toHaveBeenCalled()
   })
 })
@@ -449,9 +471,7 @@ describe("standalone-call", () => {
   it("rejects registration before running the factory", () => {
     const factory = vi.fn(() => 1)
 
-    expect(() => useMemo(factory, [])).toThrow(
-      new Error('Call "useMemo" only while a component renders.'),
-    )
+    expect(() => useMemo(factory, [])).toThrow(USE_MEMO_OUTSIDE_RENDER_ERROR)
     expect(factory).not.toHaveBeenCalled()
   })
 })
@@ -467,9 +487,7 @@ describe("effect-callback", () => {
       return null
     }
 
-    expect(() => render(<App />)).toThrow(
-      new Error('Cannot call "useMemo" inside a "useEffect" listener.'),
-    )
+    expect(() => render(<App />)).toThrow(USE_MEMO_IN_EFFECT_LISTENER_ERROR)
     expect(factory).not.toHaveBeenCalled()
   })
 })
@@ -490,9 +508,7 @@ describe("effect-cleanup", () => {
 
     const root = mount(<App />)
 
-    expect(() => root.unmount()).toThrow(
-      new Error('Cannot call "useMemo" inside a "useEffect" cleanup.'),
-    )
+    expect(() => root.unmount()).toThrow(USE_MEMO_IN_EFFECT_CLEANUP_ERROR)
     expect(factory).not.toHaveBeenCalled()
   })
 })
@@ -509,7 +525,7 @@ describe("dom-ref-callback", () => {
           }}
         />,
       ),
-    ).toThrow(new Error('Cannot call "useMemo" inside a DOM "ref" callback.'))
+    ).toThrow(USE_MEMO_IN_DOM_REF_ERROR)
     expect(factory).not.toHaveBeenCalled()
   })
 })
@@ -525,7 +541,7 @@ describe("event-handler", () => {
         type="button"
         onClick={() => {
           expect(() => useMemo(() => log.push("compute"), [])).toThrow(
-            new Error('Cannot call "useMemo" inside a JSX event handler.'),
+            USE_MEMO_IN_EVENT_HANDLER_ERROR,
           )
           log.push("click")
         }}
@@ -587,9 +603,7 @@ describe("error-fallback-callback", () => {
 
 describe("without-compiler", () => {
   it("requires a generated identity even while rendering", () => {
-    expect(() => render(<Memo />)).toThrow(
-      new Error('The "useMemo" hook requires the signal-dom hooks compiler.'),
-    )
+    expect(() => render(<Memo />)).toThrow(UNCOMPILED_USE_MEMO_ERROR)
   })
 })
 
@@ -645,9 +659,7 @@ describe("errors", () => {
       return useMemo(...args)
     }
 
-    expect(() => render(<App />)).toThrow(
-      new Error('The "useMemo" hook requires a dependency array.'),
-    )
+    expect(() => render(<App />)).toThrow(MISSING_USE_MEMO_DEPENDENCIES_ERROR)
     expect(factory).not.toHaveBeenCalled()
   })
 
@@ -881,9 +893,7 @@ describe("memo-comparator", () => {
 
     const { rerender } = render(<Child />)
 
-    expect(() => rerender(<Child />)).toThrow(
-      new Error('Cannot call "useMemo" inside a "memo" comparator.'),
-    )
+    expect(() => rerender(<Child />)).toThrow(USE_MEMO_IN_MEMO_COMPARATOR_ERROR)
     expect(factory).not.toHaveBeenCalled()
   })
 })
@@ -900,9 +910,7 @@ describe("use-event-callback", () => {
       return null
     }
 
-    expect(() => render(<App />)).toThrow(
-      new Error('Cannot call "useMemo" inside a "useEvent" callback.'),
-    )
+    expect(() => render(<App />)).toThrow(USE_MEMO_IN_EVENT_CALLBACK_ERROR)
     expect(work).not.toHaveBeenCalled()
   })
 })

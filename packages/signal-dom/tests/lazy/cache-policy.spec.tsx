@@ -4,6 +4,14 @@ import { screen } from "@testing-library/dom"
 
 import { deferred, render } from "../helpers"
 
+const INVALID_LAZY_DEFAULT_EXPORT_ERROR = new TypeError(
+  'The "lazy" export "default" must be a component function or JSX element.',
+)
+const INVALID_LAZY_NAMED_EXPORT_ERROR = new TypeError(
+  'The "lazy" export "content" must be a component function or JSX element.',
+)
+const INVALID_LAZY_LOADER_RESULT_ERROR = new TypeError('The "lazy" loader must return a promise.')
+
 describe("initial", () => {
   it("retries a synchronous loader throw after its consumer receives new props", async () => {
     const log: Array<string> = []
@@ -129,9 +137,7 @@ describe("errors", () => {
       () => promise,
     )
 
-    expect(() => render(<Content />)).toThrow(
-      new TypeError('The "lazy" export "default" must be a component function or JSX element.'),
-    )
+    expect(() => render(<Content />)).toThrow(INVALID_LAZY_DEFAULT_EXPORT_ERROR)
   })
 
   it("rejects a named export that is neither a component nor JSX", () => {
@@ -144,9 +150,7 @@ describe("errors", () => {
       "content",
     )
 
-    expect(() => render(<Content />)).toThrow(
-      new TypeError('The "lazy" export "content" must be a component function or JSX element.'),
-    )
+    expect(() => render(<Content />)).toThrow(INVALID_LAZY_NAMED_EXPORT_ERROR)
   })
 
   it("rejects a synchronous module result instead of a promise", () => {
@@ -155,8 +159,6 @@ describe("errors", () => {
       () => ({ default: () => <p>ready</p> }),
     )
 
-    expect(() => render(<Content />)).toThrow(
-      new TypeError('The "lazy" loader must return a promise.'),
-    )
+    expect(() => render(<Content />)).toThrow(INVALID_LAZY_LOADER_RESULT_ERROR)
   })
 })

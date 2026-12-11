@@ -4,6 +4,8 @@ import { screen } from "@testing-library/dom"
 
 import { render } from "../../../helpers"
 
+const SELF_REFERENTIAL_SIGNAL_CHILD_ERROR = new Error("A signal child cannot contain itself.")
+
 describe("replacement", () => {
   it("allows a replacement wrapper to retain a previously rendered nested source", () => {
     const inner = Signal("first")
@@ -113,9 +115,7 @@ describe("initial", () => {
       first.write(value)
       second.write(first)
 
-      expect(() => render(<p>{first}</p>)).toThrow(
-        new Error("A signal child cannot contain itself."),
-      )
+      expect(() => render(<p>{first}</p>)).toThrow(SELF_REFERENTIAL_SIGNAL_CHILD_ERROR)
     },
   )
 })

@@ -492,8 +492,6 @@ The [tests](./tests) cover these contracts. DOM tests use Testing Library querie
 
 ## Test coverage roadmap
 
-**Named error expectations.** Across the Signal DOM test suite, define expected `Error` objects with their full messages in `UPPER_SNAKE_CASE` constants. Use those constants in assertions such as `expect(run).toThrow(EXPECTED_ERROR)` and reuse them when multiple assertions expect the same error.
-
 **HTML attributes and properties with special behavior.** Extend the contracts and focused tests for:
 
 - `textarea.value`, including its relationship to children, default text, and user edits.

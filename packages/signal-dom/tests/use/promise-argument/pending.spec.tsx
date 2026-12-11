@@ -13,8 +13,19 @@ import {
 import { screen } from "@testing-library/dom"
 import userEvent from "@testing-library/user-event"
 
+import {
+  MISSING_USE_MONITOR_ERROR,
+  USE_IN_DOM_BINDING_ERROR,
+  USE_IN_LAZY_LOADER_ERROR,
+  USE_IN_SIGNAL_READ_ERROR,
+  USE_PROMISE_OUTSIDE_RENDER_ERROR,
+} from "../../fixtures/errors"
 import { readPromise } from "../../fixtures/uncompiled"
 import { deferred, render } from "../../helpers"
+
+const MISSING_SUSPENSE_BOUNDARY_ERROR = new Error(
+  'A component suspended without a "SuspenseBoundary".',
+)
 
 describe("component-render", () => {
   it("reports the missing suspense boundary", () => {
@@ -22,9 +33,7 @@ describe("component-render", () => {
 
     const Content = () => <p>{use(value.promise)}</p>
 
-    expect(() => mount(<Content />)).toThrow(
-      new Error('A component suspended without a "SuspenseBoundary".'),
-    )
+    expect(() => mount(<Content />)).toThrow(MISSING_SUSPENSE_BOUNDARY_ERROR)
   })
 })
 
@@ -118,9 +127,7 @@ describe("effect-callback", () => {
     const Content = () => {
       useEffect(() => {
         log.push("effect")
-        expect(() => use(promise)).toThrow(
-          new Error('Call "use(promise)" only while a component renders.'),
-        )
+        expect(() => use(promise)).toThrow(USE_PROMISE_OUTSIDE_RENDER_ERROR)
       }, [])
 
       return null
@@ -142,9 +149,7 @@ describe("effect-cleanup", () => {
       useEffect(
         () => () => {
           log.push("cleanup")
-          expect(() => use(promise)).toThrow(
-            new Error('Call "use(promise)" only while a component renders.'),
-          )
+          expect(() => use(promise)).toThrow(USE_PROMISE_OUTSIDE_RENDER_ERROR)
         },
         [],
       )
@@ -172,9 +177,7 @@ describe("dom-ref-callback", () => {
     const { unmount } = render(
       <p
         ref={(element: HTMLParagraphElement | null) => {
-          expect(() => use(promise)).toThrow(
-            new Error('Call "use(promise)" only while a component renders.'),
-          )
+          expect(() => use(promise)).toThrow(USE_PROMISE_OUTSIDE_RENDER_ERROR)
 
           log.push(element)
         }}
@@ -206,9 +209,7 @@ describe("event-handler", () => {
         type="button"
         onClick={() => {
           log.push("event")
-          expect(() => use(promise)).toThrow(
-            new Error('Call "use(promise)" only while a component renders.'),
-          )
+          expect(() => use(promise)).toThrow(USE_PROMISE_OUTSIDE_RENDER_ERROR)
         }}
       >
         Read
@@ -236,11 +237,7 @@ describe("timer-callback", () => {
     const Content = () => {
       setTimeout(() => {
         log.push("timer")
-        expect(() => use(promise)).toThrow(
-          new Error(
-            'Call "use" synchronously during component rendering, a hook or ref callback, or a JSX event handler.',
-          ),
-        )
+        expect(() => use(promise)).toThrow(MISSING_USE_MONITOR_ERROR)
       }, 0)
 
       return null
@@ -269,11 +266,7 @@ describe("promise-continuation", () => {
     const Content = () => {
       continuation = Promise.resolve().then(() => {
         log.push("continuation")
-        expect(() => use(promise)).toThrow(
-          new Error(
-            'Call "use" synchronously during component rendering, a hook or ref callback, or a JSX event handler.',
-          ),
-        )
+        expect(() => use(promise)).toThrow(MISSING_USE_MONITOR_ERROR)
       })
 
       return null
@@ -293,11 +286,7 @@ describe("standalone-call", () => {
   it("rejects before observing the promise", () => {
     const promise = new Promise<string>(() => undefined)
 
-    expect(() => use(promise)).toThrow(
-      new Error(
-        'Call "use" synchronously during component rendering, a hook or ref callback, or a JSX event handler.',
-      ),
-    )
+    expect(() => use(promise)).toThrow(MISSING_USE_MONITOR_ERROR)
     expect(promise).not.toHaveProperty("status")
   })
 })
@@ -403,7 +392,7 @@ describe("readable-read", () => {
           preview
         </button>,
       ),
-    ).toThrow(new Error('Call "use" in the component body instead of a DOM property binding.'))
+    ).toThrow(USE_IN_DOM_BINDING_ERROR)
   })
 
   it("rejects nested promise access without suspending or observing the promise", () => {
@@ -411,11 +400,7 @@ describe("readable-read", () => {
 
     const Content = () => <p>{use({ read: () => use(value.promise) })}</p>
 
-    expect(() => render(<Content />)).toThrow(
-      new Error(
-        'Do not call "use" inside the "read" method of a signal. Use the supplied monitor for signal reads.',
-      ),
-    )
+    expect(() => render(<Content />)).toThrow(USE_IN_SIGNAL_READ_ERROR)
     expect(value.promise).not.toHaveProperty("status")
   })
 })
@@ -428,9 +413,7 @@ describe("lazy-loader", () => {
       return Promise.resolve({ default: () => <p>ready</p> })
     })
 
-    expect(() => render(<Content />)).toThrow(
-      new Error('Call "use" in the component body instead of a "lazy" loader.'),
-    )
+    expect(() => render(<Content />)).toThrow(USE_IN_LAZY_LOADER_ERROR)
   })
 })
 
@@ -495,9 +478,7 @@ describe("use-event-callback", () => {
       return null
     }
 
-    expect(() => render(<App />)).toThrow(
-      new Error('Call "use(promise)" only while a component renders.'),
-    )
+    expect(() => render(<App />)).toThrow(USE_PROMISE_OUTSIDE_RENDER_ERROR)
     expect(status).not.toHaveBeenCalled()
     expect(then).not.toHaveBeenCalled()
   })

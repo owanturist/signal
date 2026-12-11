@@ -18,6 +18,43 @@ import userEvent from "@testing-library/user-event"
 import { Effect } from "../fixtures/uncompiled"
 import { render, text } from "../helpers"
 
+const USE_EFFECT_IN_EFFECT_LISTENER_ERROR = new Error(
+  'Cannot call "useEffect" inside a "useEffect" listener.',
+)
+const USE_EFFECT_IN_EFFECT_CLEANUP_ERROR = new Error(
+  'Cannot call "useEffect" inside a "useEffect" cleanup.',
+)
+const USE_EFFECT_IN_DOM_REF_ERROR = new Error(
+  'Cannot call "useEffect" inside a DOM "ref" callback.',
+)
+const USE_EFFECT_IN_EVENT_HANDLER_ERROR = new Error(
+  'Cannot call "useEffect" inside a JSX event handler.',
+)
+const USE_EFFECT_OUTSIDE_RENDER_ERROR = new Error(
+  'Call "useEffect" only while a component renders.',
+)
+const UNCOMPILED_USE_EFFECT_ERROR = new Error(
+  'The "useEffect" hook requires the signal-dom hooks compiler.',
+)
+const DUPLICATE_HOOK_IDENTITY_ERROR = new Error(
+  'Duplicate hook identity ["tests/use-effect/register.spec.tsx:377:9","effect"]. Wrap repeated calls in "keyed" with a distinct key for each call.',
+)
+const USE_EFFECT_IN_READER_ERROR = new Error(
+  'Cannot call "useEffect" inside a "use" reader callback.',
+)
+const USE_EFFECT_IN_REF_INITIALIZER_ERROR = new Error(
+  'Cannot call "useEffect" inside a "useRef" initializer.',
+)
+const USE_EFFECT_IN_MEMO_FACTORY_ERROR = new Error(
+  'Cannot call "useEffect" inside a "useMemo" factory.',
+)
+const USE_EFFECT_IN_MEMO_COMPARATOR_ERROR = new Error(
+  'Cannot call "useEffect" inside a "memo" comparator.',
+)
+const USE_EFFECT_IN_EVENT_CALLBACK_ERROR = new Error(
+  'Cannot call "useEffect" inside a "useEvent" callback.',
+)
+
 describe("effect-callback", () => {
   it("rejects calls outside component rendering", () => {
     const log: Array<string> = []
@@ -25,9 +62,7 @@ describe("effect-callback", () => {
     const Content = () => {
       useEffect(() => {
         log.push("effect")
-        expect(() => useEffect(() => undefined, [])).toThrow(
-          new Error('Cannot call "useEffect" inside a "useEffect" listener.'),
-        )
+        expect(() => useEffect(() => undefined, [])).toThrow(USE_EFFECT_IN_EFFECT_LISTENER_ERROR)
       }, [])
 
       return null
@@ -47,9 +82,7 @@ describe("effect-cleanup", () => {
       useEffect(
         () => () => {
           log.push("cleanup")
-          expect(() => useEffect(() => undefined, [])).toThrow(
-            new Error('Cannot call "useEffect" inside a "useEffect" cleanup.'),
-          )
+          expect(() => useEffect(() => undefined, [])).toThrow(USE_EFFECT_IN_EFFECT_CLEANUP_ERROR)
         },
         [],
       )
@@ -75,9 +108,7 @@ describe("dom-ref-callback", () => {
       <p
         ref={() => {
           log.push("ref")
-          expect(() => useEffect(() => undefined, [])).toThrow(
-            new Error('Cannot call "useEffect" inside a DOM "ref" callback.'),
-          )
+          expect(() => useEffect(() => undefined, [])).toThrow(USE_EFFECT_IN_DOM_REF_ERROR)
         }}
       />
     )
@@ -103,9 +134,7 @@ describe("event-handler", () => {
         type="button"
         onClick={() => {
           log.push("event")
-          expect(() => useEffect(() => undefined, [])).toThrow(
-            new Error('Cannot call "useEffect" inside a JSX event handler.'),
-          )
+          expect(() => useEffect(() => undefined, [])).toThrow(USE_EFFECT_IN_EVENT_HANDLER_ERROR)
         }}
       >
         Read
@@ -131,9 +160,7 @@ describe("timer-callback", () => {
     const Content = () => {
       setTimeout(() => {
         log.push("timer")
-        expect(() => useEffect(() => undefined, [])).toThrow(
-          new Error('Call "useEffect" only while a component renders.'),
-        )
+        expect(() => useEffect(() => undefined, [])).toThrow(USE_EFFECT_OUTSIDE_RENDER_ERROR)
       }, 0)
 
       return null
@@ -160,9 +187,7 @@ describe("promise-continuation", () => {
     const Content = () => {
       continuation = Promise.resolve().then(() => {
         log.push("continuation")
-        expect(() => useEffect(() => undefined, [])).toThrow(
-          new Error('Call "useEffect" only while a component renders.'),
-        )
+        expect(() => useEffect(() => undefined, [])).toThrow(USE_EFFECT_OUTSIDE_RENDER_ERROR)
       })
 
       return null
@@ -180,9 +205,7 @@ describe("promise-continuation", () => {
 
 describe("standalone-call", () => {
   it("rejects calls outside component rendering", () => {
-    expect(() => useEffect(() => undefined, [])).toThrow(
-      new Error('Call "useEffect" only while a component renders.'),
-    )
+    expect(() => useEffect(() => undefined, [])).toThrow(USE_EFFECT_OUTSIDE_RENDER_ERROR)
   })
 })
 
@@ -225,9 +248,7 @@ describe("render-callback-prop", () => {
 
 describe("without-compiler", () => {
   it("reports the compiler requirement", () => {
-    expect(() => mount(<Effect />)).toThrow(
-      new Error('The "useEffect" hook requires the signal-dom hooks compiler.'),
-    )
+    expect(() => mount(<Effect />)).toThrow(UNCOMPILED_USE_EFFECT_ERROR)
   })
 })
 
@@ -359,11 +380,7 @@ describe("unkeyed-loop", () => {
       return <div />
     }
 
-    expect(() => mount(<App />)).toThrow(
-      new Error(
-        'Duplicate hook identity ["tests/use-effect/register.spec.tsx:356:9","effect"]. Wrap repeated calls in "keyed" with a distinct key for each call.',
-      ),
-    )
+    expect(() => mount(<App />)).toThrow(DUPLICATE_HOOK_IDENTITY_ERROR)
   })
 })
 
@@ -457,9 +474,7 @@ describe("use-reader-callback (use(reader))", () => {
       return null
     }
 
-    expect(() => render(<App />)).toThrow(
-      new Error('Cannot call "useEffect" inside a "use" reader callback.'),
-    )
+    expect(() => render(<App />)).toThrow(USE_EFFECT_IN_READER_ERROR)
     expect(listener).not.toHaveBeenCalled()
   })
 })
@@ -486,7 +501,7 @@ describe("readable-read", () => {
           preview
         </button>,
       ),
-    ).toThrow(new Error('Call "useEffect" only while a component renders.'))
+    ).toThrow(USE_EFFECT_OUTSIDE_RENDER_ERROR)
     expect(log).toStrictEqual([])
   })
 
@@ -510,9 +525,7 @@ describe("readable-read", () => {
       </p>
     )
 
-    expect(() => render(<App />)).toThrow(
-      new Error('Call "useEffect" only while a component renders.'),
-    )
+    expect(() => render(<App />)).toThrow(USE_EFFECT_OUTSIDE_RENDER_ERROR)
     expect(log).toStrictEqual(["read"])
   })
 })
@@ -534,9 +547,7 @@ describe("use-ref-initializer (useRef(init))", () => {
       return null
     }
 
-    expect(() => render(<App />)).toThrow(
-      new Error('Cannot call "useEffect" inside a "useRef" initializer.'),
-    )
+    expect(() => render(<App />)).toThrow(USE_EFFECT_IN_REF_INITIALIZER_ERROR)
     expect(log).toStrictEqual([])
   })
 })
@@ -555,9 +566,7 @@ describe("lazy-loader", () => {
       return Promise.resolve({ default: () => null })
     })
 
-    expect(() => render(<Content />)).toThrow(
-      new Error('Call "useEffect" only while a component renders.'),
-    )
+    expect(() => render(<Content />)).toThrow(USE_EFFECT_OUTSIDE_RENDER_ERROR)
     expect(log).toStrictEqual([])
   })
 })
@@ -613,9 +622,7 @@ describe("use-memo-factory", () => {
       return null
     }
 
-    expect(() => render(<App />)).toThrow(
-      new Error('Cannot call "useEffect" inside a "useMemo" factory.'),
-    )
+    expect(() => render(<App />)).toThrow(USE_EFFECT_IN_MEMO_FACTORY_ERROR)
     expect(listener).not.toHaveBeenCalled()
   })
 })
@@ -633,9 +640,7 @@ describe("memo-comparator", () => {
 
     const { rerender } = render(<Child />)
 
-    expect(() => rerender(<Child />)).toThrow(
-      new Error('Cannot call "useEffect" inside a "memo" comparator.'),
-    )
+    expect(() => rerender(<Child />)).toThrow(USE_EFFECT_IN_MEMO_COMPARATOR_ERROR)
     expect(listener).not.toHaveBeenCalled()
   })
 })
@@ -652,9 +657,7 @@ describe("use-event-callback", () => {
       return null
     }
 
-    expect(() => render(<App />)).toThrow(
-      new Error('Cannot call "useEffect" inside a "useEvent" callback.'),
-    )
+    expect(() => render(<App />)).toThrow(USE_EFFECT_IN_EVENT_CALLBACK_ERROR)
     expect(work).not.toHaveBeenCalled()
   })
 })

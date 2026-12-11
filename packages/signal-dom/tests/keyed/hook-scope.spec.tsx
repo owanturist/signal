@@ -5,6 +5,10 @@ import userEvent from "@testing-library/user-event"
 
 import { render, text } from "../helpers"
 
+const DUPLICATE_HOOK_IDENTITY_ERROR = new Error(
+  'Duplicate hook identity ["counter","tests/keyed/hook-scope.spec.tsx:191:32","tests/keyed/hook-scope.spec.tsx:13:17","ref"]. Wrap repeated calls in "keyed" with a distinct key for each call.',
+)
+
 function useCounter() {
   const count = useRef(() => Signal(0))
 
@@ -190,11 +194,7 @@ describe("errors", () => {
       return <div />
     }
 
-    expect(() => mount(<App />)).toThrow(
-      new Error(
-        'Duplicate hook identity ["counter","tests/keyed/hook-scope.spec.tsx:187:32","tests/keyed/hook-scope.spec.tsx:9:17","ref"]. Wrap repeated calls in "keyed" with a distinct key for each call.',
-      ),
-    )
+    expect(() => mount(<App />)).toThrow(DUPLICATE_HOOK_IDENTITY_ERROR)
   })
 
   it("restores the following hook's identity after a caught callback error", () => {

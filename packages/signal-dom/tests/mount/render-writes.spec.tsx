@@ -1,6 +1,7 @@
 import { Signal } from "@owanturist/signal"
 import { act, mount, use } from "@owanturist/signal-dom"
 
+import { UPDATE_LIMIT_ERROR } from "../fixtures/errors"
 import { text } from "../helpers"
 
 describe("synchronous-writes", () => {
@@ -38,11 +39,7 @@ describe("dependency-change", () => {
 
     const root = mount(<App />)
 
-    expect(() => act(root, () => undefined)).toThrow(
-      new Error(
-        "The update limit was reached. Check for signal writes that repeatedly trigger renders, DOM updates, or effects.",
-      ),
-    )
+    expect(() => act(root, () => undefined)).toThrow(UPDATE_LIMIT_ERROR)
 
     root.unmount()
   })

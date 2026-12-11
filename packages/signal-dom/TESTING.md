@@ -15,7 +15,8 @@
 - Multiple assertions and transitions may establish one responsibility. Split unrelated checks and remove unnecessary components, hooks, and setup.
 - Assert the initial values immediately after mounting, then each relevant transition. Check unwanted work when relevant: extra renders, replaced nodes, stale subscriptions, or repeated cleanup.
 - Ensure runtime callback assertions actually execute, using a log or call assertion outside the callback. Type assertions inside callbacks are checked by TypeScript without invoking them.
-- Assert the full error message with `toThrow(new Error("..."))`.
+- Define expected Signal DOM and compiler diagnostics with their full messages in `UPPER_SNAKE_CASE` constants ending in `_ERROR`. Pass the constants to matchers such as `expect(run).toThrow(EXPECTED_ERROR)` and reuse them across assertions for the same diagnostic. Errors created by a test can stay inline or in local variables.
+- Import existing expectations for common Signal DOM diagnostics from [`tests/fixtures/errors.ts`](./tests/fixtures/errors.ts).
 - Before removing overlapping tests, compare ownership, timing, identity, and lifecycle. Similar output or line coverage does not establish equivalent behavior.
 
 ## Test style

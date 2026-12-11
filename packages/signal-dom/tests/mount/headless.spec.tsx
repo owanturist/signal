@@ -3,6 +3,7 @@
 import { Signal } from "@owanturist/signal"
 import { act, mount, use, useEffect } from "@owanturist/signal-dom"
 
+import { UPDATE_LIMIT_ERROR } from "../fixtures/errors"
 import { text } from "../helpers"
 
 describe("independent-roots", () => {
@@ -177,11 +178,7 @@ describe("independent-roots", () => {
         runaway.write(1)
         count.write(1)
       }),
-    ).toThrow(
-      new Error(
-        "The update limit was reached. Check for signal writes that repeatedly trigger renders, DOM updates, or effects.",
-      ),
-    )
+    ).toThrow(UPDATE_LIMIT_ERROR)
     expect(text(healthy)).toBe("0")
     expect(log).toStrictEqual([0])
 

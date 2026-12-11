@@ -5,6 +5,8 @@ import userEvent from "@testing-library/user-event"
 
 import { render, text } from "../helpers"
 
+const DUPLICATE_SIBLING_KEY_ERROR = new Error("Two siblings share the key 1.")
+
 describe("reorder", () => {
   it("lets the outer scope override the returned node's key", async () => {
     const user = userEvent.setup()
@@ -57,6 +59,6 @@ describe("errors", () => {
       </div>
     )
 
-    expect(() => mount(<App />)).toThrow(new Error("Two siblings share the key 1."))
+    expect(() => mount(<App />)).toThrow(DUPLICATE_SIBLING_KEY_ERROR)
   })
 })

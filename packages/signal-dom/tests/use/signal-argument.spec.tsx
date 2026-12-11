@@ -15,6 +15,13 @@ import { screen } from "@testing-library/dom"
 import userEvent from "@testing-library/user-event"
 
 import { transformHooks } from "../../compiler/transform"
+import {
+  MISSING_USE_MONITOR_ERROR,
+  USE_IN_DOM_BINDING_ERROR,
+  USE_IN_LAZY_LOADER_ERROR,
+  USE_IN_MEMO_COMPARATOR_ERROR,
+  USE_IN_SIGNAL_READ_ERROR,
+} from "../fixtures/errors"
 import { readSignal } from "../fixtures/uncompiled"
 import { deferred, render, text } from "../helpers"
 
@@ -28,11 +35,7 @@ describe("component-render", () => {
     }
 
     expect(() => mount(<App />)).toThrow(new Error("render failed"))
-    expect(() => use(source)).toThrow(
-      new Error(
-        'Call "use" synchronously during component rendering, a hook or ref callback, or a JSX event handler.',
-      ),
-    )
+    expect(() => use(source)).toThrow(MISSING_USE_MONITOR_ERROR)
   })
 
   it("subscribes the component and renders updated values", () => {
@@ -258,21 +261,13 @@ describe("use-ref-initializer (useRef(init))", () => {
 
     expect(screen.getByText("1")).toBeInTheDocument()
     expect(log).toStrictEqual(["parent", 1])
-    expect(() => read()).toThrow(
-      new Error(
-        'Call "use" synchronously during component rendering, a hook or ref callback, or a JSX event handler.',
-      ),
-    )
+    expect(() => read()).toThrow(MISSING_USE_MONITOR_ERROR)
 
     act(() => source.write(2))
 
     expect(screen.getByText("2")).toBeInTheDocument()
     expect(log).toStrictEqual(["parent", 1, 2])
-    expect(() => read()).toThrow(
-      new Error(
-        'Call "use" synchronously during component rendering, a hook or ref callback, or a JSX event handler.',
-      ),
-    )
+    expect(() => read()).toThrow(MISSING_USE_MONITOR_ERROR)
   })
 
   it("tracks returned readers in their executing effect instead of the creating render", () => {
@@ -474,11 +469,7 @@ describe("timer-callback", () => {
     const App = () => {
       const schedule = useEvent(() => {
         setTimeout(() => {
-          expect(() => use(source)).toThrow(
-            new Error(
-              'Call "use" synchronously during component rendering, a hook or ref callback, or a JSX event handler.',
-            ),
-          )
+          expect(() => use(source)).toThrow(MISSING_USE_MONITOR_ERROR)
           checked()
         }, 0)
       })
@@ -507,11 +498,7 @@ describe("timer-callback", () => {
         onClick={() => {
           log.push(use(source))
           setTimeout(() => {
-            expect(() => use(source)).toThrow(
-              new Error(
-                'Call "use" synchronously during component rendering, a hook or ref callback, or a JSX event handler.',
-              ),
-            )
+            expect(() => use(source)).toThrow(MISSING_USE_MONITOR_ERROR)
             log.push("timer")
           }, 100)
         }}
@@ -551,11 +538,7 @@ describe("timer-callback", () => {
     const Content = () => {
       schedule(() => {
         setTimeout(() => {
-          expect(() => use(source)).toThrow(
-            new Error(
-              'Call "use" synchronously during component rendering, a hook or ref callback, or a JSX event handler.',
-            ),
-          )
+          expect(() => use(source)).toThrow(MISSING_USE_MONITOR_ERROR)
           log.push("timer")
         }, 0)
       })
@@ -592,11 +575,7 @@ describe("promise-continuation", () => {
 
     render(<App />)
 
-    await expect(continuation).rejects.toThrow(
-      new Error(
-        'Call "use" synchronously during component rendering, a hook or ref callback, or a JSX event handler.',
-      ),
-    )
+    await expect(continuation).rejects.toThrow(MISSING_USE_MONITOR_ERROR)
   })
 
   it("does not retain a JSX handler's monitor after await", async () => {
@@ -612,11 +591,7 @@ describe("promise-continuation", () => {
         onClick={async () => {
           log.push(use(source))
           await completion.promise
-          expect(() => use(source)).toThrow(
-            new Error(
-              'Call "use" synchronously during component rendering, a hook or ref callback, or a JSX event handler.',
-            ),
-          )
+          expect(() => use(source)).toThrow(MISSING_USE_MONITOR_ERROR)
           log.push("continuation")
         }}
       >
@@ -658,11 +633,7 @@ describe("promise-continuation", () => {
     const Content = () => {
       schedule(() => {
         continuation = completion.promise.then(() => {
-          expect(() => use(source)).toThrow(
-            new Error(
-              'Call "use" synchronously during component rendering, a hook or ref callback, or a JSX event handler.',
-            ),
-          )
+          expect(() => use(source)).toThrow(MISSING_USE_MONITOR_ERROR)
           log.push("continuation")
         })
       })
@@ -697,11 +668,7 @@ describe("standalone-call", () => {
       },
     }
 
-    expect(() => use(source)).toThrow(
-      new Error(
-        'Call "use" synchronously during component rendering, a hook or ref callback, or a JSX event handler.',
-      ),
-    )
+    expect(() => use(source)).toThrow(MISSING_USE_MONITOR_ERROR)
     expect(log).toStrictEqual([])
   })
 })
@@ -792,11 +759,7 @@ describe("readable-read", () => {
 
     const App = () => {
       log.push("render")
-      expect(() => use(source)).toThrow(
-        new Error(
-          'Do not call "use" inside the "read" method of a signal. Use the supplied monitor for signal reads.',
-        ),
-      )
+      expect(() => use(source)).toThrow(USE_IN_SIGNAL_READ_ERROR)
       references.push(useRef({}))
       return <p>{use(value)}</p>
     }
@@ -830,11 +793,7 @@ describe("readable-read", () => {
     const App = () => {
       log.push("render")
       useEffect(() => {
-        expect(() => use(source)).toThrow(
-          new Error(
-            'Do not call "use" inside the "read" method of a signal. Use the supplied monitor for signal reads.',
-          ),
-        )
+        expect(() => use(source)).toThrow(USE_IN_SIGNAL_READ_ERROR)
         log.push(use(tick))
       }, [])
       return null
@@ -869,11 +828,7 @@ describe("readable-read", () => {
       return <p>{source}</p>
     }
 
-    expect(() => render(<App />)).toThrow(
-      new Error(
-        'Do not call "use" inside the "read" method of a signal. Use the supplied monitor for signal reads.',
-      ),
-    )
+    expect(() => render(<App />)).toThrow(USE_IN_SIGNAL_READ_ERROR)
     expect(log).toStrictEqual(["render", "read"])
   })
 
@@ -887,7 +842,7 @@ describe("readable-read", () => {
           preview
         </button>,
       ),
-    ).toThrow(new Error('Call "use" in the component body instead of a DOM property binding.'))
+    ).toThrow(USE_IN_DOM_BINDING_ERROR)
   })
 })
 
@@ -1103,9 +1058,7 @@ describe("lazy-loader", () => {
       return Promise.resolve({ default: () => <p>ready</p> })
     })
 
-    expect(() => render(<Content />)).toThrow(
-      new Error('Call "use" in the component body instead of a "lazy" loader.'),
-    )
+    expect(() => render(<Content />)).toThrow(USE_IN_LAZY_LOADER_ERROR)
     expect(log).toStrictEqual(["loader"])
   })
 })
@@ -1170,9 +1123,7 @@ describe("memo-comparator", () => {
 
     const { rerender } = render(<Child />)
 
-    expect(() => rerender(<Child />)).toThrow(
-      new Error('Cannot call "use" inside a "memo" comparator.'),
-    )
+    expect(() => rerender(<Child />)).toThrow(USE_IN_MEMO_COMPARATOR_ERROR)
   })
 
   it("keeps reads forbidden during synchronous event dispatch", () => {
@@ -1184,9 +1135,7 @@ describe("memo-comparator", () => {
       <button
         type="button"
         onClick={() => {
-          expect(() => use(source)).toThrow(
-            new Error('Cannot call "use" inside a "memo" comparator.'),
-          )
+          expect(() => use(source)).toThrow(USE_IN_MEMO_COMPARATOR_ERROR)
         }}
       >
         Read

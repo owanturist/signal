@@ -4,6 +4,13 @@ import { screen } from "@testing-library/dom"
 
 import { render } from "../../helpers"
 
+const INVALID_REF_PROP_ERROR = new TypeError(
+  'The "ref" prop must be a writable signal or a callback.',
+)
+const INNER_HTML_PROP_ERROR = new Error('Use child nodes instead of the "innerHTML" property.')
+const OUTER_HTML_PROP_ERROR = new Error('Use child nodes instead of the "outerHTML" property.')
+const TEXT_CONTENT_PROP_ERROR = new Error('Use child nodes instead of the "textContent" property.')
+
 declare module "@owanturist/signal-dom" {
   interface IntrinsicElements {
     "my-field": NativeElementAttributes<HTMLElement> & {
@@ -134,14 +141,13 @@ describe("removal", () => {
 })
 
 describe("input-contract", () => {
-  it.each(["innerHTML", "outerHTML", "textContent"])(
-    "rejects %s so props cannot bypass child ownership",
-    (property) => {
-      expect(() => render(h("div", { [property]: "replacement" }))).toThrow(
-        new Error(`Use child nodes instead of the "${property}" property.`),
-      )
-    },
-  )
+  it.each([
+    ["innerHTML", INNER_HTML_PROP_ERROR],
+    ["outerHTML", OUTER_HTML_PROP_ERROR],
+    ["textContent", TEXT_CONTENT_PROP_ERROR],
+  ])("rejects %s so props cannot bypass child ownership", (property, error) => {
+    expect(() => render(h("div", { [property]: "replacement" }))).toThrow(error)
+  })
 
   it.each([false, 1, "ref", {}])("rejects an invalid native ref: %s", (ref) => {
     expect(() =>
@@ -152,6 +158,6 @@ describe("input-contract", () => {
           { ref },
         ),
       ),
-    ).toThrow(new TypeError('The "ref" prop must be a writable signal or a callback.'))
+    ).toThrow(INVALID_REF_PROP_ERROR)
   })
 })

@@ -3,6 +3,10 @@
 import { Signal } from "@owanturist/signal"
 import { act, keyed, mount, use, useEffect } from "@owanturist/signal-dom"
 
+const DUPLICATE_HOOK_IDENTITY_ERROR = new Error(
+  'Duplicate hook identity ["tests/use-effect/cleanup.spec.tsx:202:9","effect"]. Wrap repeated calls in "keyed" with a distinct key for each call.',
+)
+
 describe("update", () => {
   it("keeps cleanup reads untracked on rerun", ({ monitor }) => {
     const log: Array<string> = []
@@ -206,11 +210,7 @@ describe("unkeyed-loop", () => {
       return null
     }
 
-    expect(() => mount(<Content />)).toThrow(
-      new Error(
-        'Duplicate hook identity ["tests/use-effect/cleanup.spec.tsx:198:9","effect"]. Wrap repeated calls in "keyed" with a distinct key for each call.',
-      ),
-    )
+    expect(() => mount(<Content />)).toThrow(DUPLICATE_HOOK_IDENTITY_ERROR)
     expect(log).toStrictEqual([])
   })
 

@@ -5,6 +5,10 @@ import userEvent from "@testing-library/user-event"
 
 import { render } from "../../../helpers"
 
+const ARRAY_SELECT_VALUE_ERROR = new TypeError(
+  'The "value" prop on <select> must be a scalar. Arrays are unsupported.',
+)
+
 describe("update", () => {
   it("selects a matching option when the select's ref becomes a portal target", () => {
     const target = Signal<HTMLSelectElement | null>(null)
@@ -254,9 +258,7 @@ describe("input-contract", () => {
           <option value="b">B</option>
         </select>,
       ),
-    ).toThrow(
-      new TypeError('The "value" prop on <select> must be a scalar. Arrays are unsupported.'),
-    )
+    ).toThrow(ARRAY_SELECT_VALUE_ERROR)
   })
 
   it("applies selected directly to option elements without controlling the select value", () => {

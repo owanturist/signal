@@ -20,10 +20,45 @@ import { assert } from "vitest"
 import { deferred, render } from "./helpers"
 import { Event as UncompiledEvent } from "./fixtures/uncompiled"
 
-const requiredCallback = new Error('The "useEvent" hook requires exactly one callback.')
-const beforeCommit = new Error('Cannot call a "useEvent" callback before it commits.')
-const DUPLICATE_IDENTITY =
-  /^Duplicate hook identity \["[^"]+","event"\]\. Wrap repeated calls in "keyed" with a distinct key for each call\.$/u
+const USE_EVENT_IN_READER_ERROR = new Error(
+  'Cannot call "useEvent" inside a "use" reader callback.',
+)
+const USE_EVENT_IN_REF_INITIALIZER_ERROR = new Error(
+  'Cannot call "useEvent" inside a "useRef" initializer.',
+)
+const USE_EVENT_IN_MEMO_FACTORY_ERROR = new Error(
+  'Cannot call "useEvent" inside a "useMemo" factory.',
+)
+const USE_EVENT_IN_EVENT_CALLBACK_ERROR = new Error(
+  'Cannot call "useEvent" inside a "useEvent" callback.',
+)
+const USE_EVENT_IN_EFFECT_LISTENER_ERROR = new Error(
+  'Cannot call "useEvent" inside a "useEffect" listener.',
+)
+const USE_EVENT_IN_EFFECT_CLEANUP_ERROR = new Error(
+  'Cannot call "useEvent" inside a "useEffect" cleanup.',
+)
+const USE_EVENT_IN_DOM_REF_ERROR = new Error('Cannot call "useEvent" inside a DOM "ref" callback.')
+const USE_EVENT_IN_EVENT_HANDLER_ERROR = new Error(
+  'Cannot call "useEvent" inside a JSX event handler.',
+)
+const USE_EVENT_OUTSIDE_RENDER_ERROR = new Error('Call "useEvent" only while a component renders.')
+const UNCOMPILED_USE_EVENT_ERROR = new Error(
+  'The "useEvent" hook requires the signal-dom hooks compiler.',
+)
+const USE_EVENT_IN_MEMO_COMPARATOR_ERROR = new Error(
+  'Cannot call "useEvent" inside a "memo" comparator.',
+)
+
+const USE_EVENT_CALLBACK_COUNT_ERROR = new Error(
+  'The "useEvent" hook requires exactly one callback.',
+)
+const USE_EVENT_BEFORE_COMMIT_ERROR = new Error(
+  'Cannot call a "useEvent" callback before it commits.',
+)
+const DUPLICATE_HOOK_IDENTITY_ERROR = new Error(
+  'Duplicate hook identity ["tests/use-event.spec.tsx:510:30","event"]. Wrap repeated calls in "keyed" with a distinct key for each call.',
+)
 
 describe("component-render", () => {
   it("registers without executing the callback and preserves its signature", () => {
@@ -108,9 +143,9 @@ describe("errors", () => {
       }).toBeCallableWith()
 
       // @ts-expect-error Verify runtime validation for an invalid callback.
-      expect(() => useEvent(...invalid)).toThrow(requiredCallback)
-      expect(() => useEvent(...missing)).toThrow(requiredCallback)
-      expect(() => useEvent(...extra)).toThrow(requiredCallback)
+      expect(() => useEvent(...invalid)).toThrow(USE_EVENT_CALLBACK_COUNT_ERROR)
+      expect(() => useEvent(...missing)).toThrow(USE_EVENT_CALLBACK_COUNT_ERROR)
+      expect(() => useEvent(...extra)).toThrow(USE_EVENT_CALLBACK_COUNT_ERROR)
       return <p>checked</p>
     }
 
@@ -128,9 +163,7 @@ describe("use-reader-callback (use(reader))", () => {
 
     const App = () => use(() => register())()
 
-    expect(() => render(<App />)).toThrow(
-      new Error('Cannot call "useEvent" inside a "use" reader callback.'),
-    )
+    expect(() => render(<App />)).toThrow(USE_EVENT_IN_READER_ERROR)
   })
 })
 
@@ -138,9 +171,7 @@ describe("use-ref-initializer (useRef(init))", () => {
   it("rejects registration", () => {
     const App = () => useRef(() => useEvent(vi.fn()))()
 
-    expect(() => render(<App />)).toThrow(
-      new Error('Cannot call "useEvent" inside a "useRef" initializer.'),
-    )
+    expect(() => render(<App />)).toThrow(USE_EVENT_IN_REF_INITIALIZER_ERROR)
   })
 })
 
@@ -148,9 +179,7 @@ describe("use-memo-factory", () => {
   it("rejects registration", () => {
     const App = () => useMemo(() => useEvent(vi.fn()), [])()
 
-    expect(() => render(<App />)).toThrow(
-      new Error('Cannot call "useEvent" inside a "useMemo" factory.'),
-    )
+    expect(() => render(<App />)).toThrow(USE_EVENT_IN_MEMO_FACTORY_ERROR)
   })
 })
 
@@ -164,7 +193,7 @@ describe("use-event-callback", () => {
 
     const App = () => {
       const invoke = useEvent(() => {
-        expect(register).toThrow(new Error('Cannot call "useEvent" inside a "useEvent" callback.'))
+        expect(register).toThrow(USE_EVENT_IN_EVENT_CALLBACK_ERROR)
         log.push("checked")
       })
       useEffect(() => {
@@ -188,9 +217,7 @@ describe("effect-callback", () => {
       return null
     }
 
-    expect(() => render(<App />)).toThrow(
-      new Error('Cannot call "useEvent" inside a "useEffect" listener.'),
-    )
+    expect(() => render(<App />)).toThrow(USE_EVENT_IN_EFFECT_LISTENER_ERROR)
   })
 })
 
@@ -208,7 +235,7 @@ describe("effect-cleanup", () => {
 
     const { unmount } = render(<App />)
 
-    expect(unmount).toThrow(new Error('Cannot call "useEvent" inside a "useEffect" cleanup.'))
+    expect(unmount).toThrow(USE_EVENT_IN_EFFECT_CLEANUP_ERROR)
   })
 })
 
@@ -222,9 +249,7 @@ describe("dom-ref-callback", () => {
       />
     )
 
-    expect(() => render(<App />)).toThrow(
-      new Error('Cannot call "useEvent" inside a DOM "ref" callback.'),
-    )
+    expect(() => render(<App />)).toThrow(USE_EVENT_IN_DOM_REF_ERROR)
   })
 })
 
@@ -236,9 +261,7 @@ describe("event-handler", () => {
       <button
         type="button"
         onClick={() => {
-          expect(() => useEvent(vi.fn())).toThrow(
-            new Error('Cannot call "useEvent" inside a JSX event handler.'),
-          )
+          expect(() => useEvent(vi.fn())).toThrow(USE_EVENT_IN_EVENT_HANDLER_ERROR)
           checked()
         }}
       >
@@ -255,9 +278,7 @@ describe("event-handler", () => {
 
 describe("standalone-call", () => {
   it("requires a rendering component", () => {
-    expect(() => useEvent(vi.fn())).toThrow(
-      new Error('Call "useEvent" only while a component renders.'),
-    )
+    expect(() => useEvent(vi.fn())).toThrow(USE_EVENT_OUTSIDE_RENDER_ERROR)
   })
 })
 
@@ -324,9 +345,7 @@ describe("error-fallback-callback", () => {
 
 describe("without-compiler", () => {
   it("reports the compiler requirement during render", () => {
-    expect(() => render(<UncompiledEvent />)).toThrow(
-      new Error('The "useEvent" hook requires the signal-dom hooks compiler.'),
-    )
+    expect(() => render(<UncompiledEvent />)).toThrow(UNCOMPILED_USE_EVENT_ERROR)
   })
 })
 
@@ -342,9 +361,7 @@ describe("memo-comparator", () => {
 
     const { rerender } = render(<App value="A" />)
 
-    expect(() => rerender(<App value="B" />)).toThrow(
-      new Error('Cannot call "useEvent" inside a "memo" comparator.'),
-    )
+    expect(() => rerender(<App value="B" />)).toThrow(USE_EVENT_IN_MEMO_COMPARATOR_ERROR)
   })
 })
 
@@ -494,7 +511,7 @@ describe("unkeyed-loop", () => {
       return null
     }
 
-    expect(() => render(<App />)).toThrow(DUPLICATE_IDENTITY)
+    expect(() => render(<App />)).toThrow(DUPLICATE_HOOK_IDENTITY_ERROR)
   })
 })
 
@@ -633,7 +650,7 @@ describe("cancellation", () => {
     const [first] = events
     assert.isDefined(first)
     expect(screen.getByText("loading")).toBeInTheDocument()
-    expect(first).toThrow(beforeCommit)
+    expect(first).toThrow(USE_EVENT_BEFORE_COMMIT_ERROR)
 
     await act(() => {
       pending.resolve("ready")
@@ -642,7 +659,7 @@ describe("cancellation", () => {
 
     expect(screen.getByText("ready")).toBeInTheDocument()
     expect(events.at(-1)).not.toBe(first)
-    expect(first).toThrow(beforeCommit)
+    expect(first).toThrow(USE_EVENT_BEFORE_COMMIT_ERROR)
     expect(read).not.toHaveBeenCalled()
     expect(events.at(-1)?.()).toBe("ready")
   })

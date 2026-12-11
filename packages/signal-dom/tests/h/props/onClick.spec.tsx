@@ -5,6 +5,10 @@ import userEvent from "@testing-library/user-event"
 
 import { render } from "../../helpers"
 
+const INVALID_ON_CLICK_PROP_ERROR = new TypeError(
+  'The "onClick" prop must be a function, null, or undefined.',
+)
+
 describe("replacement", () => {
   it("invokes the latest callback while retaining the native listener", async () => {
     const log: Array<string> = []
@@ -235,6 +239,6 @@ describe("errors", () => {
           action
         </button>,
       ),
-    ).toThrow(new TypeError('The "onClick" prop must be a function, null, or undefined.'))
+    ).toThrow(INVALID_ON_CLICK_PROP_ERROR)
   })
 })

@@ -2,6 +2,7 @@ import { mount, rerender } from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 
 import { render, text } from "./helpers"
+import { RERENDER_UNMOUNTED_ROOT_ERROR } from "./fixtures/errors"
 
 describe("update", () => {
   it("updates output in place", () => {
@@ -55,8 +56,6 @@ describe("unmounted-root", () => {
     const root = mount(null)
     root.unmount()
 
-    expect(() => rerender(root, null)).toThrow(
-      new Error('Cannot call "rerender" on an unmounted root.'),
-    )
+    expect(() => rerender(root, null)).toThrow(RERENDER_UNMOUNTED_ROOT_ERROR)
   })
 })

@@ -15,8 +15,27 @@ import {
 import { screen } from "@testing-library/dom"
 import userEvent from "@testing-library/user-event"
 
+import {
+  USE_REF_IN_DOM_REF_ERROR,
+  USE_REF_IN_EFFECT_CLEANUP_ERROR,
+  USE_REF_IN_EFFECT_LISTENER_ERROR,
+  USE_REF_IN_EVENT_CALLBACK_ERROR,
+  USE_REF_IN_EVENT_HANDLER_ERROR,
+  USE_REF_IN_MEMO_COMPARATOR_ERROR,
+  USE_REF_IN_MEMO_FACTORY_ERROR,
+  USE_REF_IN_READER_ERROR,
+  USE_REF_IN_REF_INITIALIZER_ERROR,
+  USE_REF_OUTSIDE_RENDER_ERROR,
+} from "../fixtures/errors"
 import { Ref } from "../fixtures/uncompiled"
 import { render, text } from "../helpers"
+
+const UNCOMPILED_USE_REF_ERROR = new Error(
+  'The "useRef" hook requires the signal-dom hooks compiler.',
+)
+const DUPLICATE_HOOK_IDENTITY_ERROR = new Error(
+  'Duplicate hook identity ["tests/use-ref/direct-value.spec.tsx:249:9","ref"]. Wrap repeated calls in "keyed" with a distinct key for each call.',
+)
 
 describe("effect-callback", () => {
   it("rejects calls outside component rendering", () => {
@@ -28,9 +47,7 @@ describe("effect-callback", () => {
       return <div />
     }
 
-    expect(() => mount(<App />)).toThrow(
-      new Error('Cannot call "useRef" inside a "useEffect" listener.'),
-    )
+    expect(() => mount(<App />)).toThrow(USE_REF_IN_EFFECT_LISTENER_ERROR)
   })
 })
 
@@ -42,9 +59,7 @@ describe("effect-cleanup", () => {
       useEffect(
         () => () => {
           log.push("cleanup")
-          expect(() => useRef(1)).toThrow(
-            new Error('Cannot call "useRef" inside a "useEffect" cleanup.'),
-          )
+          expect(() => useRef(1)).toThrow(USE_REF_IN_EFFECT_CLEANUP_ERROR)
         },
         [],
       )
@@ -70,9 +85,7 @@ describe("dom-ref-callback", () => {
       <p
         ref={() => {
           log.push("ref")
-          expect(() => useRef(1)).toThrow(
-            new Error('Cannot call "useRef" inside a DOM "ref" callback.'),
-          )
+          expect(() => useRef(1)).toThrow(USE_REF_IN_DOM_REF_ERROR)
         }}
       />
     )
@@ -113,7 +126,7 @@ describe("event-handler", () => {
 
     await user.click(screen.getByRole("button", { name: "click me" }))
 
-    expect(log).toStrictEqual([new Error('Cannot call "useRef" inside a JSX event handler.')])
+    expect(log).toStrictEqual([USE_REF_IN_EVENT_HANDLER_ERROR])
 
     unmount()
   })
@@ -128,7 +141,7 @@ describe("timer-callback", () => {
     const Content = () => {
       setTimeout(() => {
         log.push("timer")
-        expect(() => useRef(1)).toThrow(new Error('Call "useRef" only while a component renders.'))
+        expect(() => useRef(1)).toThrow(USE_REF_OUTSIDE_RENDER_ERROR)
       }, 0)
 
       return null
@@ -155,7 +168,7 @@ describe("promise-continuation", () => {
     const Content = () => {
       continuation = Promise.resolve().then(() => {
         log.push("continuation")
-        expect(() => useRef(1)).toThrow(new Error('Call "useRef" only while a component renders.'))
+        expect(() => useRef(1)).toThrow(USE_REF_OUTSIDE_RENDER_ERROR)
       })
 
       return null
@@ -173,7 +186,7 @@ describe("promise-continuation", () => {
 
 describe("standalone-call", () => {
   it("rejects calls outside component rendering", () => {
-    expect(() => useRef(1)).toThrow(new Error('Call "useRef" only while a component renders.'))
+    expect(() => useRef(1)).toThrow(USE_REF_OUTSIDE_RENDER_ERROR)
   })
 })
 
@@ -225,9 +238,7 @@ describe("render-callback-prop", () => {
 
 describe("without-compiler", () => {
   it("reports the compiler requirement", () => {
-    expect(() => mount(<Ref />)).toThrow(
-      new Error('The "useRef" hook requires the signal-dom hooks compiler.'),
-    )
+    expect(() => mount(<Ref />)).toThrow(UNCOMPILED_USE_REF_ERROR)
   })
 })
 
@@ -241,11 +252,7 @@ describe("unkeyed-loop", () => {
       return <div />
     }
 
-    expect(() => mount(<App />)).toThrow(
-      new Error(
-        'Duplicate hook identity ["tests/use-ref/direct-value.spec.tsx:238:9","ref"]. Wrap repeated calls in "keyed" with a distinct key for each call.',
-      ),
-    )
+    expect(() => mount(<App />)).toThrow(DUPLICATE_HOOK_IDENTITY_ERROR)
   })
 })
 
@@ -475,9 +482,7 @@ describe("use-reader-callback (use(reader))", () => {
   it("rejects registration inside the reader", () => {
     const App = () => use(() => useRef("blocked"))
 
-    expect(() => render(<App />)).toThrow(
-      new Error('Cannot call "useRef" inside a "use" reader callback.'),
-    )
+    expect(() => render(<App />)).toThrow(USE_REF_IN_READER_ERROR)
   })
 })
 
@@ -496,7 +501,7 @@ describe("readable-read", () => {
           preview
         </button>,
       ),
-    ).toThrow(new Error('Call "useRef" only while a component renders.'))
+    ).toThrow(USE_REF_OUTSIDE_RENDER_ERROR)
   })
 
   it("rejects registration inside a signal read during component rendering", () => {
@@ -515,9 +520,7 @@ describe("readable-read", () => {
       </p>
     )
 
-    expect(() => render(<App />)).toThrow(
-      new Error('Call "useRef" only while a component renders.'),
-    )
+    expect(() => render(<App />)).toThrow(USE_REF_OUTSIDE_RENDER_ERROR)
     expect(log).toStrictEqual(["read"])
   })
 })
@@ -532,9 +535,7 @@ describe("use-ref-initializer (useRef(init))", () => {
       return null
     }
 
-    expect(() => render(<App />)).toThrow(
-      new Error('Cannot call "useRef" inside a "useRef" initializer.'),
-    )
+    expect(() => render(<App />)).toThrow(USE_REF_IN_REF_INITIALIZER_ERROR)
   })
 })
 
@@ -545,9 +546,7 @@ describe("lazy-loader", () => {
       return Promise.resolve({ default: () => null })
     })
 
-    expect(() => render(<Content />)).toThrow(
-      new Error('Call "useRef" only while a component renders.'),
-    )
+    expect(() => render(<Content />)).toThrow(USE_REF_OUTSIDE_RENDER_ERROR)
   })
 })
 
@@ -597,9 +596,7 @@ describe("use-memo-factory", () => {
       return null
     }
 
-    expect(() => render(<App />)).toThrow(
-      new Error('Cannot call "useRef" inside a "useMemo" factory.'),
-    )
+    expect(() => render(<App />)).toThrow(USE_REF_IN_MEMO_FACTORY_ERROR)
   })
 })
 
@@ -612,9 +609,7 @@ describe("memo-comparator", () => {
 
     const { rerender } = render(<Child />)
 
-    expect(() => rerender(<Child />)).toThrow(
-      new Error('Cannot call "useRef" inside a "memo" comparator.'),
-    )
+    expect(() => rerender(<Child />)).toThrow(USE_REF_IN_MEMO_COMPARATOR_ERROR)
   })
 })
 
@@ -628,8 +623,6 @@ describe("use-event-callback", () => {
       return null
     }
 
-    expect(() => render(<App />)).toThrow(
-      new Error('Cannot call "useRef" inside a "useEvent" callback.'),
-    )
+    expect(() => render(<App />)).toThrow(USE_REF_IN_EVENT_CALLBACK_ERROR)
   })
 })

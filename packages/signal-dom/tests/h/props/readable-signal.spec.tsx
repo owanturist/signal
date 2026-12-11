@@ -2,6 +2,7 @@ import { type Monitor, type ReadableSignal, Signal, untracked } from "@owanturis
 import { use } from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 
+import { USE_IN_DOM_BINDING_ERROR } from "../../fixtures/errors"
 import { render } from "../../helpers"
 
 describe("update", () => {
@@ -127,9 +128,7 @@ describe("errors-and-owner", () => {
         return {
           toString() {
             log.push("coerce")
-            expect(() => use(unrelated)).toThrow(
-              new Error('Call "use" in the component body instead of a DOM property binding.'),
-            )
+            expect(() => use(unrelated)).toThrow(USE_IN_DOM_BINDING_ERROR)
             return untracked(unrelated)
           },
         }

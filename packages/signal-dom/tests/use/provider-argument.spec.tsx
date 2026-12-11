@@ -4,6 +4,16 @@ import { screen } from "@testing-library/dom"
 
 import { render } from "../helpers"
 
+const MISSING_REFERENCED_CONTEXT_PROVIDER_ERROR = new Error(
+  'Required context "Provider" has no matching provider.',
+)
+const MISSING_BOUNDARY_PROVIDER_ERROR = new Error(
+  'Required context "Boundary" has no matching provider.',
+)
+const MISSING_BOUNDARY_STATE_PROVIDER_ERROR = new Error(
+  'Required context "BoundaryState" has no matching provider.',
+)
+
 describe("component-render", () => {
   it("reads the associated context from a plain object", () => {
     const Provider = createContext("fallback")
@@ -149,23 +159,21 @@ describe("component-render", () => {
 
     const Content = () => <p>{use(reference)}</p>
 
-    expect(() => render(<Content />)).toThrow(
-      new Error('Required context "Provider" has no matching provider.'),
-    )
+    expect(() => render(<Content />)).toThrow(MISSING_REFERENCED_CONTEXT_PROVIDER_ERROR)
   })
 
   it.each([
     {
       name: "the wrapper's display name when both names are set",
       displayName: "Boundary",
-      message: 'Required context "Boundary" has no matching provider.',
+      error: MISSING_BOUNDARY_PROVIDER_ERROR,
     },
     {
       name: "the context's display name when the wrapper is unnamed",
       displayName: undefined,
-      message: 'Required context "BoundaryState" has no matching provider.',
+      error: MISSING_BOUNDARY_STATE_PROVIDER_ERROR,
     },
-  ])("uses $name for a missing provider", ({ displayName, message }) => {
+  ])("uses $name for a missing provider", ({ displayName, error }) => {
     const Provider = createContext<string>()
     Provider.displayName = "BoundaryState"
 
@@ -173,7 +181,7 @@ describe("component-render", () => {
 
     const Content = () => <p>{use(Boundary)}</p>
 
-    expect(() => render(<Content />)).toThrow(new Error(message))
+    expect(() => render(<Content />)).toThrow(error)
   })
 
   it("uses the wrapper's function name when its display name is unset", () => {
@@ -183,9 +191,7 @@ describe("component-render", () => {
 
     const Content = () => <p>{use(Boundary)}</p>
 
-    expect(() => render(<Content />)).toThrow(
-      new Error('Required context "Boundary" has no matching provider.'),
-    )
+    expect(() => render(<Content />)).toThrow(MISSING_BOUNDARY_PROVIDER_ERROR)
   })
 })
 

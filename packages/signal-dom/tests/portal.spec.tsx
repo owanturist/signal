@@ -15,6 +15,11 @@ import { screen, within } from "@testing-library/dom"
 import userEvent from "@testing-library/user-event"
 
 import { deferred, render, text } from "./helpers"
+import { RERENDER_UNMOUNTED_ROOT_ERROR } from "./fixtures/errors"
+
+const CLEARED_PORTAL_TARGET_ERROR = new Error(
+  'Cannot update "Portal" because its target was cleared.',
+)
 
 describe("public-types", () => {
   it("requires a nullable container and accepts node children", () => {
@@ -212,9 +217,7 @@ describe("unmount", () => {
     expect(view.container.childNodes).toHaveLength(0)
     expect(target.childNodes).toHaveLength(0)
     expect(next.childNodes).toHaveLength(0)
-    expect(() => view.rerender("again")).toThrow(
-      new Error('Cannot call "rerender" on an unmounted root.'),
-    )
+    expect(() => view.rerender("again")).toThrow(RERENDER_UNMOUNTED_ROOT_ERROR)
   })
 
   it("restores the outgoing ranges and refs when a later DOM update fails", () => {
@@ -519,7 +522,7 @@ describe("errors", () => {
     render(<p>host</p>, { container: target })
 
     expect(() => rerender(<Portal target={target}>after</Portal>)).toThrow(
-      new Error('Cannot update "Portal" because its target was cleared.'),
+      CLEARED_PORTAL_TARGET_ERROR,
     )
     expect(target).toHaveTextContent("host")
   })

@@ -9,6 +9,10 @@ import { type Rolldown, build, createServer, defaultClientConditions } from "vit
 
 import { signalDomHooks } from "../../compiler/vite"
 
+const OPTIONAL_CUSTOM_HOOK_CALL_ERROR = new Error(
+  "project/app.ts:1:1: Optional calls to custom hooks are not supported.",
+)
+
 const COMPACT_ID = /"[\w-]{12}:[\da-z]+"/u
 
 async function buildFixture(name: string): Promise<Rolldown.OutputChunk> {
@@ -234,7 +238,7 @@ describe("errors", () => {
 
     expect(transform.call({}, source, "project/ignored.ts")).toBeNull()
     expect(() => transform.call({}, source, "project/app.ts")).toThrow(
-      new Error("project/app.ts:1:1: Optional calls to custom hooks are not supported."),
+      OPTIONAL_CUSTOM_HOOK_CALL_ERROR,
     )
   })
 })

@@ -4,7 +4,9 @@ import userEvent from "@testing-library/user-event"
 
 import { render } from "../helpers"
 
-const whileRendering = new Error('Cannot call "useEvent callback" while rendering.')
+const USE_EVENT_INVOKED_DURING_RENDER_ERROR = new Error(
+  'Cannot call "useEvent callback" while rendering.',
+)
 
 describe("component-render", () => {
   it("rejects direct invocation of a committed callback during another root's render", () => {
@@ -21,7 +23,7 @@ describe("component-render", () => {
     const call = () => invoke()
     const App = () => <p>{call()}</p>
 
-    expect(() => render(<App />)).toThrow(whileRendering)
+    expect(() => render(<App />)).toThrow(USE_EVENT_INVOKED_DURING_RENDER_ERROR)
     expect(body).not.toHaveBeenCalled()
     expect(call()).toBe("result")
   })
@@ -38,7 +40,7 @@ describe("component-render", () => {
     render(<Owner />)
     const title = { read: () => invoke() }
 
-    expect(() => render(<p title={title} />)).toThrow(whileRendering)
+    expect(() => render(<p title={title} />)).toThrow(USE_EVENT_INVOKED_DURING_RENDER_ERROR)
     expect(body).not.toHaveBeenCalled()
   })
 })
@@ -267,7 +269,7 @@ describe("event-handler", () => {
 
     render(<App />)
 
-    expect(caught).toHaveBeenCalledExactlyOnceWith(whileRendering)
+    expect(caught).toHaveBeenCalledExactlyOnceWith(USE_EVENT_INVOKED_DURING_RENDER_ERROR)
     expect(body).not.toHaveBeenCalled()
     button.click()
     expect(body).toHaveBeenCalledOnce()
@@ -407,7 +409,7 @@ describe("memo-comparator", () => {
         <button
           type="button"
           onClick={() => {
-            expect(run).toThrow(whileRendering)
+            expect(run).toThrow(USE_EVENT_INVOKED_DURING_RENDER_ERROR)
             checked()
           }}
         >
@@ -422,7 +424,7 @@ describe("memo-comparator", () => {
     const App = memo(
       ({ value }: { value: string }) => <p>{value}</p>,
       () => {
-        expect(invoke).toThrow(whileRendering)
+        expect(invoke).toThrow(USE_EVENT_INVOKED_DURING_RENDER_ERROR)
         button.click()
         return false
       },

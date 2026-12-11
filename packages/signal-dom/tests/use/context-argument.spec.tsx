@@ -19,8 +19,21 @@ import {
 import { screen, within } from "@testing-library/dom"
 import userEvent from "@testing-library/user-event"
 
+import {
+  MISSING_USE_MONITOR_ERROR,
+  USE_IN_LAZY_LOADER_ERROR,
+  USE_IN_MEMO_COMPARATOR_ERROR,
+  USE_IN_SIGNAL_READ_ERROR,
+} from "../fixtures/errors"
 import { readContext } from "../fixtures/uncompiled"
 import { deferred, render, text } from "../helpers"
+
+const MISSING_CONTEXT_PROVIDER_ERROR = new Error("A required context has no matching provider.")
+const MISSING_THEME_PROVIDER_ERROR = new Error('Required context "Theme" has no matching provider.')
+const MISSING_VALUE_PROVIDER_ERROR = new Error('Required context "Value" has no matching provider.')
+const MISSING_NAMED_CONTEXT_PROVIDER_ERROR = new Error(
+  'Required context "Missing" has no matching provider.',
+)
 
 describe("portal-content", () => {
   it("uses the fallback when only the destination root provides the context", () => {
@@ -147,9 +160,7 @@ describe("component-render", () => {
 
     const Content = () => use(Required)
 
-    expect(() => mount(<Content />)).toThrow(
-      new Error("A required context has no matching provider."),
-    )
+    expect(() => mount(<Content />)).toThrow(MISSING_CONTEXT_PROVIDER_ERROR)
   })
 
   it("uses the explicit display name for the missing required context", () => {
@@ -158,9 +169,7 @@ describe("component-render", () => {
 
     const Content = () => use(Value)
 
-    expect(() => mount(<Content />)).toThrow(
-      new Error('Required context "Theme" has no matching provider.'),
-    )
+    expect(() => mount(<Content />)).toThrow(MISSING_THEME_PROVIDER_ERROR)
   })
 })
 
@@ -179,9 +188,7 @@ describe("use-reader-callback (use(reader))", () => {
       </Value>
     )
 
-    expect(() => render(<App />)).toThrow(
-      new Error('Required context "Value" has no matching provider.'),
-    )
+    expect(() => render(<App />)).toThrow(MISSING_VALUE_PROVIDER_ERROR)
     expect(log).toStrictEqual(["reader"])
   })
 
@@ -193,9 +200,7 @@ describe("use-reader-callback (use(reader))", () => {
 
     const Content = () => {
       log.push(use(() => use(Value)))
-      expect(() => use(() => use(Missing))).toThrow(
-        new Error('Required context "Missing" has no matching provider.'),
-      )
+      expect(() => use(() => use(Missing))).toThrow(MISSING_NAMED_CONTEXT_PROVIDER_ERROR)
 
       return <p>{use(Value)}</p>
     }
@@ -582,11 +587,7 @@ describe("timer-callback", () => {
     const App = () => {
       const schedule = useEvent(() => {
         setTimeout(() => {
-          expect(() => use(Label)).toThrow(
-            new Error(
-              'Call "use" synchronously during component rendering, a hook or ref callback, or a JSX event handler.',
-            ),
-          )
+          expect(() => use(Label)).toThrow(MISSING_USE_MONITOR_ERROR)
           checked()
         }, 0)
       })
@@ -613,11 +614,7 @@ describe("timer-callback", () => {
 
     const Content = () => {
       setTimeout(() => {
-        expect(() => use(Value)).toThrow(
-          new Error(
-            'Call "use" synchronously during component rendering, a hook or ref callback, or a JSX event handler.',
-          ),
-        )
+        expect(() => use(Value)).toThrow(MISSING_USE_MONITOR_ERROR)
         log.push("rejected")
       }, 0)
       return null
@@ -659,11 +656,7 @@ describe("promise-continuation", () => {
       </Label>,
     )
 
-    await expect(continuation).rejects.toThrow(
-      new Error(
-        'Call "use" synchronously during component rendering, a hook or ref callback, or a JSX event handler.',
-      ),
-    )
+    await expect(continuation).rejects.toThrow(MISSING_USE_MONITOR_ERROR)
   })
 
   it("rejects reads after an event handler awaits", async () => {
@@ -680,11 +673,7 @@ describe("promise-continuation", () => {
           onClick={async () => {
             log.push(use(Value))
             await Promise.resolve()
-            expect(() => use(Value)).toThrow(
-              new Error(
-                'Call "use" synchronously during component rendering, a hook or ref callback, or a JSX event handler.',
-              ),
-            )
+            expect(() => use(Value)).toThrow(MISSING_USE_MONITOR_ERROR)
             log.push("rejected")
             finished.resolve()
           }}
@@ -708,12 +697,8 @@ describe("standalone-call", () => {
     const Required = createContext<string>()
     const Optional = createContext("fallback")
 
-    const failure = new Error(
-      'Call "use" synchronously during component rendering, a hook or ref callback, or a JSX event handler.',
-    )
-
-    expect(() => use(Required)).toThrow(failure)
-    expect(() => use(Optional)).toThrow(failure)
+    expect(() => use(Required)).toThrow(MISSING_USE_MONITOR_ERROR)
+    expect(() => use(Optional)).toThrow(MISSING_USE_MONITOR_ERROR)
   })
 })
 
@@ -746,11 +731,7 @@ describe("readable-read", () => {
           <Content />
         </Value>,
       ),
-    ).toThrow(
-      new Error(
-        'Do not call "use" inside the "read" method of a signal. Use the supplied monitor for signal reads.',
-      ),
-    )
+    ).toThrow(USE_IN_SIGNAL_READ_ERROR)
   })
 })
 
@@ -768,7 +749,7 @@ describe("lazy-loader", () => {
           <Content />
         </Value>,
       ),
-    ).toThrow(new Error('Call "use" in the component body instead of a "lazy" loader.'))
+    ).toThrow(USE_IN_LAZY_LOADER_ERROR)
   })
 })
 
@@ -1499,7 +1480,7 @@ describe("memo-comparator", () => {
 
     const { rerender } = render(app)
 
-    expect(() => rerender(app)).toThrow(new Error('Cannot call "use" inside a "memo" comparator.'))
+    expect(() => rerender(app)).toThrow(USE_IN_MEMO_COMPARATOR_ERROR)
   })
 })
 

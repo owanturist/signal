@@ -5,6 +5,8 @@ import userEvent from "@testing-library/user-event"
 
 import { render, text } from "../../helpers"
 
+const UNMOUNT_DURING_RENDER_ERROR = new Error('Cannot call "unmount" while rendering.')
+
 describe("standalone-call", () => {
   it("disposes a headless root once and ignores later writes and queued work", async () => {
     const log: Array<string> = []
@@ -129,7 +131,7 @@ describe("component-render", () => {
       return null
     }
 
-    expect(() => render(<App />)).toThrow(new Error('Cannot call "unmount" while rendering.'))
+    expect(() => render(<App />)).toThrow(UNMOUNT_DURING_RENDER_ERROR)
     expect(text(target)).toBe("target")
     target.unmount()
   })
@@ -147,7 +149,7 @@ describe("use-reader-callback (use(reader))", () => {
       return null
     }
 
-    expect(() => render(<App />)).toThrow(new Error('Cannot call "unmount" while rendering.'))
+    expect(() => render(<App />)).toThrow(UNMOUNT_DURING_RENDER_ERROR)
     expect(text(target)).toBe("target")
     target.unmount()
   })
@@ -165,7 +167,7 @@ describe("use-ref-initializer (useRef(init))", () => {
       return null
     }
 
-    expect(() => render(<App />)).toThrow(new Error('Cannot call "unmount" while rendering.'))
+    expect(() => render(<App />)).toThrow(UNMOUNT_DURING_RENDER_ERROR)
     expect(text(target)).toBe("target")
     target.unmount()
   })
@@ -183,7 +185,7 @@ describe("keyed-callback", () => {
       return null
     }
 
-    expect(() => render(<App />)).toThrow(new Error('Cannot call "unmount" while rendering.'))
+    expect(() => render(<App />)).toThrow(UNMOUNT_DURING_RENDER_ERROR)
     expect(text(target)).toBe("target")
     target.unmount()
   })
@@ -203,7 +205,7 @@ describe("readable-read", () => {
       return null
     }
 
-    expect(() => render(<App />)).toThrow(new Error('Cannot call "unmount" while rendering.'))
+    expect(() => render(<App />)).toThrow(UNMOUNT_DURING_RENDER_ERROR)
     expect(text(target)).toBe("target")
     target.unmount()
   })
@@ -218,7 +220,7 @@ describe("lazy-loader", () => {
       return Promise.resolve({ default: () => null })
     })
 
-    expect(() => render(<App />)).toThrow(new Error('Cannot call "unmount" while rendering.'))
+    expect(() => render(<App />)).toThrow(UNMOUNT_DURING_RENDER_ERROR)
     expect(text(target)).toBe("target")
     target.unmount()
   })
@@ -241,7 +243,7 @@ describe("render-callback-prop", () => {
       />
     )
 
-    expect(() => render(<App />)).toThrow(new Error('Cannot call "unmount" while rendering.'))
+    expect(() => render(<App />)).toThrow(UNMOUNT_DURING_RENDER_ERROR)
     expect(text(target)).toBe("target")
     target.unmount()
   })

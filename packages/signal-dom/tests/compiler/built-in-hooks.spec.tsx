@@ -7,6 +7,35 @@ import { parseSync } from "vite"
 import { transformHooks } from "../../compiler/transform"
 import { render, text } from "../helpers"
 
+const MISSING_USE_MEMO_DEPENDENCIES_ERROR = new Error(
+  'src/app.ts:1:51: The "useMemo" hook requires a dependency array.',
+)
+const UNEXPECTED_TOKEN_ERROR = new SyntaxError("src/app.ts:1:15: Unexpected token")
+const MISSING_USE_EVENT_CALLBACK_ERROR = new Error(
+  'src/app.ts:2:1: The "useEvent" hook requires a callback.',
+)
+const USE_EVENT_CALLBACK_COUNT_ERROR = new Error(
+  'src/app.ts:2:1: The "useEvent" hook requires exactly one callback.',
+)
+const PRODUCTION_USE_REF_MISSING_INITIAL_VALUE_ERROR = new Error(
+  'src/app.ts:1:50: The "useRef" hook requires an initial value.',
+)
+const PRODUCTION_USE_REF_EXPLICIT_IDENTITY_ERROR = new Error(
+  'src/app.ts:1:50: The "useRef" hook does not accept an explicit identity.',
+)
+const USE_REF_EXPLICIT_IDENTITY_ERROR = new Error(
+  'src/app.ts:1:61: The "useRef" hook does not accept an explicit identity.',
+)
+const USE_EFFECT_EXPLICIT_IDENTITY_ERROR = new Error(
+  'src/app.ts:1:61: The "useEffect" hook does not accept an explicit identity.',
+)
+const USE_REF_MISSING_INITIAL_VALUE_ERROR = new Error(
+  'src/app.ts:1:61: The "useRef" hook requires an initial value.',
+)
+const MISSING_USE_EFFECT_LISTENER_ERROR = new Error(
+  'src/app.ts:1:61: The "useEffect" hook requires a listener.',
+)
+
 const options = { filename: "/project/src/app.ts", root: "/project" }
 
 const COMPACT_ID = /^[\w-]{12}:[\da-z]+$/u
@@ -212,75 +241,63 @@ describe("runtime-integration", () => {
 
 describe("errors", () => {
   it.each([
-    { production: false, call: "useEvent()", diagnostic: "requires a callback" },
-    { production: true, call: "useEvent()", diagnostic: "requires a callback" },
+    { production: false, call: "useEvent()", error: MISSING_USE_EVENT_CALLBACK_ERROR },
+    { production: true, call: "useEvent()", error: MISSING_USE_EVENT_CALLBACK_ERROR },
     {
       production: false,
       call: "useEvent(() => {}, [])",
-      diagnostic: "requires exactly one callback",
+      error: USE_EVENT_CALLBACK_COUNT_ERROR,
     },
     {
       production: true,
       call: "useEvent(() => {}, [])",
-      diagnostic: "requires exactly one callback",
+      error: USE_EVENT_CALLBACK_COUNT_ERROR,
     },
-  ])("rejects $call with production mode $production", ({ production, call, diagnostic }) => {
+  ])("rejects $call with production mode $production", ({ production, call, error }) => {
     const source = `import { useEvent } from "@owanturist/signal-dom"\n${call}`
 
-    expect(() => transformHooks(source, { ...options, production })).toThrow(
-      new Error(`src/app.ts:2:1: The "useEvent" hook ${diagnostic}.`),
-    )
+    expect(() => transformHooks(source, { ...options, production })).toThrow(error)
   })
 
   it("requires an explicit dependency array for a memo factory", () => {
     const source = 'import { useMemo } from "@owanturist/signal-dom"; useMemo(() => 1)'
 
-    expect(() => transformHooks(source, options)).toThrow(
-      new Error('src/app.ts:1:51: The "useMemo" hook requires a dependency array.'),
-    )
+    expect(() => transformHooks(source, options)).toThrow(MISSING_USE_MEMO_DEPENDENCIES_ERROR)
   })
 
   it.each([
-    ["const broken =", new SyntaxError("src/app.ts:1:15: Unexpected token")],
+    ["const broken =", UNEXPECTED_TOKEN_ERROR],
     [
       'import { useRef } from "@owanturist/signal-dom"; useRef()',
-      new Error('src/app.ts:1:50: The "useRef" hook requires an initial value.'),
+      PRODUCTION_USE_REF_MISSING_INITIAL_VALUE_ERROR,
     ],
     [
       'import { useRef } from "@owanturist/signal-dom"; useRef(0, "ref")',
-      new Error('src/app.ts:1:50: The "useRef" hook does not accept an explicit identity.'),
+      PRODUCTION_USE_REF_EXPLICIT_IDENTITY_ERROR,
     ],
   ])("retains source locations in production compiler errors: %s", (source, error) => {
     expect(() => transformHooks(source, { ...options, production: true })).toThrow(error)
   })
 
   it.each([
-    [
-      'useRef(0, "ref")',
-      'src/app.ts:1:61: The "useRef" hook does not accept an explicit identity.',
-    ],
-    [
-      'useEffect(() => {}, [], "effect")',
-      'src/app.ts:1:61: The "useEffect" hook does not accept an explicit identity.',
-    ],
-  ])("rejects explicit identities: %s", (call, message) => {
+    ['useRef(0, "ref")', USE_REF_EXPLICIT_IDENTITY_ERROR],
+    ['useEffect(() => {}, [], "effect")', USE_EFFECT_EXPLICIT_IDENTITY_ERROR],
+  ])("rejects explicit identities: %s", (call, error) => {
     const source = `import { useRef, useEffect } from "@owanturist/signal-dom"; ${call}`
 
-    expect(() => transformHooks(source, options)).toThrow(new Error(message))
+    expect(() => transformHooks(source, options)).toThrow(error)
   })
 
   it.each([
-    ["useRef()", 'src/app.ts:1:61: The "useRef" hook requires an initial value.'],
-    ["useEffect()", 'src/app.ts:1:61: The "useEffect" hook requires a listener.'],
-  ])("reports missing required hook arguments: %s", (call, message) => {
+    ["useRef()", USE_REF_MISSING_INITIAL_VALUE_ERROR],
+    ["useEffect()", MISSING_USE_EFFECT_LISTENER_ERROR],
+  ])("reports missing required hook arguments: %s", (call, error) => {
     const source = `import { useRef, useEffect } from "@owanturist/signal-dom"; ${call}`
 
-    expect(() => transformHooks(source, options)).toThrow(new Error(message))
+    expect(() => transformHooks(source, options)).toThrow(error)
   })
 
   it("reports parser errors with the original filename", () => {
-    expect(() => transformHooks("const broken =", options)).toThrow(
-      new SyntaxError("src/app.ts:1:15: Unexpected token"),
-    )
+    expect(() => transformHooks("const broken =", options)).toThrow(UNEXPECTED_TOKEN_ERROR)
   })
 })

@@ -3,7 +3,12 @@
 import { Signal, untracked } from "@owanturist/signal"
 import { act, keyed, mount, use, useEffect, useRef } from "@owanturist/signal-dom"
 
+import { MISSING_USE_MONITOR_ERROR } from "../fixtures/errors"
 import { text } from "../helpers"
+
+const DUPLICATE_HOOK_IDENTITY_ERROR = new Error(
+  'Duplicate hook identity ["tests/use-effect/listener.spec.tsx:598:9","effect"]. Wrap repeated calls in "keyed" with a distinct key for each call.',
+)
 
 describe("initial", () => {
   it("passes no arguments on initial and signal-driven runs", () => {
@@ -162,11 +167,7 @@ describe("errors", () => {
     ).toThrow(new Error("effect failed"))
     expect(log).toStrictEqual([0])
     expect(source.read(monitor)).toBe(1)
-    expect(() => use(source)).toThrow(
-      new Error(
-        'Call "use" synchronously during component rendering, a hook or ref callback, or a JSX event handler.',
-      ),
-    )
+    expect(() => use(source)).toThrow(MISSING_USE_MONITOR_ERROR)
 
     root.unmount()
   })
@@ -602,11 +603,7 @@ describe("unkeyed-loop", () => {
       return null
     }
 
-    expect(() => mount(<Content />)).toThrow(
-      new Error(
-        'Duplicate hook identity ["tests/use-effect/listener.spec.tsx:597:9","effect"]. Wrap repeated calls in "keyed" with a distinct key for each call.',
-      ),
-    )
+    expect(() => mount(<Content />)).toThrow(DUPLICATE_HOOK_IDENTITY_ERROR)
     expect(log).toStrictEqual([])
   })
 
