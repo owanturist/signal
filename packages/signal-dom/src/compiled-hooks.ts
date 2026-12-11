@@ -1,7 +1,8 @@
 import type { Destructor } from "@owanturist/signal"
 
 import { EffectSlot } from "./effect-slot"
-import { type EventCallback, createEvent } from "./event-slot"
+import type { EventCallback } from "./event-callback"
+import { createEvent } from "./event-slot"
 import { runWithMonitor, untrackedMonitor } from "./monitor"
 import { getHookOwner, identify, runAsOwner } from "./owner"
 

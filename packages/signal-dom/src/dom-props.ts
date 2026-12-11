@@ -1,6 +1,6 @@
 // biome-ignore lint/style/noExcessiveLinesPerFile: Keep native property application and its lifecycle cleanup together.
 import type { Commit } from "./commit"
-import { EMPTY_PROVIDERS, type ProviderEnvironment, runWithProviders } from "./context-environment"
+import { EMPTY_PROVIDERS, type ProviderEnvironment } from "./context-environment"
 import { isContainer } from "./dom"
 import { CONTROLLED_PROPERTIES, disposeBindings, patchBinding } from "./dom-bindings"
 import { writeRef } from "./dom-refs"
@@ -12,10 +12,10 @@ import {
   setSelectValue,
 } from "./dom-select"
 import { captureError } from "./error-handler"
+import { invokeEventCallback } from "./event-callback"
 import type { Instance } from "./instance"
-import { runWithMonitor, untrackedMonitor } from "./monitor"
+import { runWithMonitor } from "./monitor"
 import type { Props } from "./node"
-import { runAsOwner } from "./owner"
 import type { Preparation } from "./preparation"
 import { isReadableSignal } from "./readable-signal"
 import type { Scheduler } from "./scheduler"
@@ -198,10 +198,12 @@ function patchEvent(element: Element, name: string, value: unknown, commit?: Com
   const handler: Handler = {
     callback: value,
     listener: (event) =>
-      runAsOwner("event-handler", () =>
-        runWithProviders(providers.get(element) ?? EMPTY_PROVIDERS, () =>
-          runWithMonitor(untrackedMonitor, () => Reflect.apply(handler.callback, element, [event])),
-        ),
+      invokeEventCallback(
+        "event-handler",
+        providers.get(element) ?? EMPTY_PROVIDERS,
+        handler.callback,
+        element,
+        [event],
       ),
   }
   const next = handlers ?? new Map<string, Handler>()

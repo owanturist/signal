@@ -1,6 +1,6 @@
 import type { Destructor } from "@owanturist/signal"
 
-import type { EventCallback } from "./event-slot"
+import type { EventCallback } from "./event-callback"
 import { getOwner } from "./owner"
 
 function requireCompiler(hook: string, ..._args: ReadonlyArray<unknown>): never {

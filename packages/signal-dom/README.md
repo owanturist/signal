@@ -489,7 +489,13 @@ The [tests](./tests) cover these contracts. DOM tests use Testing Library querie
 
 **Research: static context requirements.** Explore compiler analysis of context requirements across components, custom hooks, and callbacks, with diagnostics for missing required providers. Combine consumption across reachable branches and intersect provider guarantees across paths where a child slot renders. Resolve requirements within their actual provider scope: returned providers cannot satisfy the component's own reads or sibling consumers. Preserve callback execution ownership and transitive requirements across modules. Assess TypeScript or lint integration, distinguishing verified coverage, missing providers, and unknown dynamic composition.
 
-**Shared event callback invocation.** Reuse the same invocation helper for `useEvent` callbacks and native JSX event handlers. Install the caller-supplied providers and untracked monitor for the synchronous call, reject `use(promise)`, and forward the receiver, arguments, and return value. Native handlers take their providers from the element at dispatch time and support synchronous dispatch during render. `useEvent` takes its providers from the registering component's committed state and rejects calls during render or before its first commit.
+### Biome lint rules
+
+- **Hook registration in callbacks.** Flag hooks registered inside inline effect listeners or cleanups, `useEvent` callbacks, `use` readers, and native JSX event handlers. Point to the inner hook and suggest moving its registration into render.
+- **`useEvent` invocation during render.** Detect direct calls during render to a local function returned by `useEvent`. Resolve the local binding to account for shadowing. Allow passing the function as a JSX handler or calling it from an effect.
+- **`use()` without a monitor.** Flag direct `use()` calls in inline callbacks passed to timers such as `setTimeout` or promise methods such as `.then()`. Explore checking reads after `await` when the analysis can follow branches.
+- **Per-item `keyed()`.** Check for a `keyed()` scope on each iteration that registers a hook or produces a JSX list item. Cover `for`, `for...of`, `for...in`, `while`, `do...while`, and recognized iterator callbacks such as `.map()` and `.forEach()`. Check hook registrations in loops that return nothing, and JSX that an iteration returns or adds to a rendered list with a call such as `rows.push(<Row />)`. Allow plain `use(signal)` reads without a key and treat JSX `key` as an ordinary prop.
+- **Fresh promises passed to `use()`.** Flag obvious promise creation such as `use(fetch(url))`. Suggest reusing the same promise across suspended render retries.
 
 ## Test coverage roadmap
 

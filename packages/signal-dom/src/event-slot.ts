@@ -1,9 +1,6 @@
-import { type ProviderEnvironment, runWithProviders } from "./context-environment"
+import type { ProviderEnvironment } from "./context-environment"
+import { type EventCallback, invokeEventCallback } from "./event-callback"
 import { assertOutsideRender } from "./execution"
-import { runWithMonitor, untrackedMonitor } from "./monitor"
-import { runAsOwner } from "./owner"
-
-type EventCallback = (this: never, ...args: never) => unknown
 
 function createEvent() {
   let committed: { callback: EventCallback; providers: ProviderEnvironment } | undefined
@@ -18,11 +15,7 @@ function createEvent() {
 
       const { callback, providers } = committed
 
-      return runWithProviders(providers, () =>
-        runAsOwner("use-event-callback", () =>
-          runWithMonitor(untrackedMonitor, () => Reflect.apply(callback, this, args)),
-        ),
-      )
+      return invokeEventCallback("use-event-callback", providers, callback, this, args)
     },
     publish(callback: EventCallback, providers: ProviderEnvironment): void {
       committed = { callback, providers }
@@ -36,5 +29,5 @@ interface EventSlot {
   readonly callback: EventCallback
 }
 
-export type { EventCallback, EventSlot }
+export type { EventSlot }
 export { createEvent }
