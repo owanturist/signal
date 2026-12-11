@@ -12,6 +12,7 @@ import {
   mount,
   use,
   useEffect,
+  useEvent,
   useMemo,
   useRef,
 } from "@owanturist/signal-dom"
@@ -419,7 +420,8 @@ describe("dom-ref-callback", () => {
     const log: Array<string> = []
 
     const Value = createContext<string>()
-    let dispose: VoidFunction = () => undefined
+    let dispose: VoidFunction
+    const unmount = () => dispose()
 
     const App = () => {
       useEffect(() => {
@@ -449,7 +451,7 @@ describe("dom-ref-callback", () => {
 
     expect(log).toStrictEqual(["nested", "outer"])
 
-    dispose()
+    unmount()
 
     expect(log).toStrictEqual(["nested", "outer", "nested"])
   })
@@ -573,6 +575,37 @@ describe("timer-callback", () => {
     vi.useRealTimers()
   })
 
+  it("rejects a plain timer read scheduled inside an event", () => {
+    const checked = vi.fn()
+    const Label = createContext<string>()
+
+    const App = () => {
+      const schedule = useEvent(() => {
+        setTimeout(() => {
+          expect(() => use(Label)).toThrow(
+            new Error(
+              'Call "use" synchronously during component rendering, a hook or ref callback, or a JSX event handler.',
+            ),
+          )
+          checked()
+        }, 0)
+      })
+      useEffect(() => {
+        schedule()
+      }, [])
+      return null
+    }
+
+    render(
+      <Label value="present">
+        <App />
+      </Label>,
+    )
+    vi.runAllTimers()
+
+    expect(checked).toHaveBeenCalledOnce()
+  })
+
   it("does not capture provider access in a timer created during render", () => {
     const log: Array<string> = []
 
@@ -605,6 +638,34 @@ describe("timer-callback", () => {
 })
 
 describe("promise-continuation", () => {
+  it("rejects a direct read after awaiting inside an event", async () => {
+    const Label = createContext<string>()
+    let continuation: Promise<unknown> = Promise.resolve()
+
+    const App = () => {
+      const read = useEvent(async () => {
+        await Promise.resolve()
+        return use(Label)
+      })
+      useEffect(() => {
+        continuation = read()
+      }, [])
+      return null
+    }
+
+    render(
+      <Label value="present">
+        <App />
+      </Label>,
+    )
+
+    await expect(continuation).rejects.toThrow(
+      new Error(
+        'Call "use" synchronously during component rendering, a hook or ref callback, or a JSX event handler.',
+      ),
+    )
+  })
+
   it("rejects reads after an event handler awaits", async () => {
     const log: Array<string> = []
 
@@ -1439,5 +1500,57 @@ describe("memo-comparator", () => {
     const { rerender } = render(app)
 
     expect(() => rerender(app)).toThrow(new Error('Cannot call "use" inside a "memo" comparator.'))
+  })
+})
+
+describe("use-event-callback", () => {
+  it("reads the nearest provider without subscribing the component or calling effect", () => {
+    const log: Array<string> = []
+
+    const Label = createContext<string>()
+    // biome-ignore lint/style/useNamingConvention: Provider is the public context alias property.
+    const providerAlias = { Provider: Label }
+    const eventValue = Signal("first")
+    let read: () => string
+
+    const Child = () => {
+      log.push("render")
+      read = useEvent(() => use(providerAlias))
+      return null
+    }
+
+    const App = () => {
+      useEffect(() => {
+        log.push(`event:${read()}`, `effect:${use(Label)}`)
+      }, [])
+      return (
+        <Label value={use(eventValue)}>
+          <Child />
+        </Label>
+      )
+    }
+
+    const { act, rerender } = render(
+      <Label value="caller">
+        <App />
+      </Label>,
+    )
+    expect(log).toStrictEqual(["render", "event:first", "effect:caller"])
+
+    act(() => eventValue.write("second"))
+    expect(log).toStrictEqual(["render", "event:first", "effect:caller"])
+
+    rerender(
+      <Label value="updated caller">
+        <App />
+      </Label>,
+    )
+    expect(log).toStrictEqual([
+      "render",
+      "event:first",
+      "effect:caller",
+      "event:second",
+      "effect:updated caller",
+    ])
   })
 })

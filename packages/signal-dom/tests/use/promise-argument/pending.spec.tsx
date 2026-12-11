@@ -6,6 +6,7 @@ import {
   mount,
   use,
   useEffect,
+  useEvent,
   useMemo,
   useRef,
 } from "@owanturist/signal-dom"
@@ -476,5 +477,28 @@ describe("use-memo-factory", () => {
 
     expect(screen.getByRole("paragraph")).toHaveTextContent("ready:1")
     expect(log).toStrictEqual(["factory", "factory"])
+  })
+})
+
+describe("use-event-callback", () => {
+  it("rejects before consulting settlement metadata or subscribing to the promise", () => {
+    const pending = deferred<string>()
+    const status = vi.fn(() => "pending")
+    Object.defineProperty(pending.promise, "status", { get: status })
+    const then = vi.spyOn(pending.promise, "then")
+
+    const App = () => {
+      const read = useEvent(() => use(pending.promise))
+      useEffect(() => {
+        read()
+      }, [])
+      return null
+    }
+
+    expect(() => render(<App />)).toThrow(
+      new Error('Call "use(promise)" only while a component renders.'),
+    )
+    expect(status).not.toHaveBeenCalled()
+    expect(then).not.toHaveBeenCalled()
   })
 })

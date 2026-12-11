@@ -149,7 +149,8 @@ function isPromiseLike<TValue>(source: object): source is PromiseLike<TValue> {
  *
  * Signals and reader callbacks track a component render, memo factory, or effect listener,
  * and read untracked during a ref initializer, DOM ref callback,
- * effect cleanup, or JSX event handler.
+ * effect cleanup, JSX event handler, or `useEvent` callback. In a `useEvent`
+ * callback, contexts resolve from the registering component’s providers.
  * The runtime supplies the appropriate monitor to `use`; a reader callback also
  * receives it for custom types or multiple reads. Nested readers share that monitor.
  * Hook registration is forbidden in readers and in synchronous helpers they call.

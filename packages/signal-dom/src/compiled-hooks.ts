@@ -1,6 +1,7 @@
 import type { Destructor } from "@owanturist/signal"
 
 import { EffectSlot } from "./effect-slot"
+import { type EventCallback, createEvent } from "./event-slot"
 import { runWithMonitor, untrackedMonitor } from "./monitor"
 import { getHookOwner, identify, runAsOwner } from "./owner"
 
@@ -11,7 +12,7 @@ function isInitializer<TValue>(initial: TValue | (() => TValue)): initial is () 
 function useRef<TValue>(id: string, initial: TValue | (() => TValue)): TValue {
   const owner = getHookOwner("useRef")
   const identity = identify(owner, "ref", id)
-  const slot = owner.instance.claim(identity)
+  const slot = owner.instance.claim(identity, "ref")
 
   if (slot?.kind === "ref") {
     // biome-ignore lint/nursery/noUnsafeTypeAssertion: this identity stores the TValue supplied as the initial value or returned by its initializer
@@ -41,7 +42,7 @@ function useMemo<TValue>(
   }
 
   const identity = identify(owner, "memo", id)
-  const slot = owner.instance.claim(identity)
+  const slot = owner.instance.claim(identity, "memo")
 
   if (
     slot?.kind === "memo" &&
@@ -59,6 +60,27 @@ function useMemo<TValue>(
   )
 }
 
+function useEvent<TCallback extends EventCallback>(
+  id: string,
+  ...args: [callback: TCallback]
+): TCallback {
+  const owner = getHookOwner("useEvent")
+  const [callback] = args
+
+  if (args.length !== 1 || typeof callback !== "function") {
+    throw new Error('The "useEvent" hook requires exactly one callback.')
+  }
+
+  const identity = identify(owner, "event", id)
+  const slot = owner.instance.claim(identity, "event")
+  const event = slot?.kind === "event" ? slot.event : createEvent()
+
+  owner.instance.store(identity, { kind: "event", event, callback })
+
+  // biome-ignore lint/nursery/noUnsafeTypeAssertion: the slot forwards the callback registered at this call site
+  return event.invoke as TCallback
+}
+
 function useEffect(
   id: string,
   listener: () => Destructor,
@@ -66,7 +88,7 @@ function useEffect(
 ): void {
   const owner = getHookOwner("useEffect")
   const identity = identify(owner, "effect", id)
-  const slot = owner.instance.claim(identity)
+  const slot = owner.instance.claim(identity, "effect")
 
   if (slot?.kind === "effect") {
     owner.instance.updateEffect(slot, listener, dependencies)
@@ -84,4 +106,4 @@ function useEffect(
   }
 }
 
-export { useEffect, useMemo, useRef }
+export { useEffect, useEvent, useMemo, useRef }

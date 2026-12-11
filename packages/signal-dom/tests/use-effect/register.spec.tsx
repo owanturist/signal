@@ -8,6 +8,7 @@ import {
   mount,
   use,
   useEffect,
+  useEvent,
   useMemo,
   useRef,
 } from "@owanturist/signal-dom"
@@ -360,7 +361,7 @@ describe("unkeyed-loop", () => {
 
     expect(() => mount(<App />)).toThrow(
       new Error(
-        'Duplicate hook identity ["tests/use-effect/register.spec.tsx:355:9","effect"]. Wrap repeated calls in "keyed" with a distinct key for each call.',
+        'Duplicate hook identity ["tests/use-effect/register.spec.tsx:356:9","effect"]. Wrap repeated calls in "keyed" with a distinct key for each call.',
       ),
     )
   })
@@ -636,5 +637,24 @@ describe("memo-comparator", () => {
       new Error('Cannot call "useEffect" inside a "memo" comparator.'),
     )
     expect(listener).not.toHaveBeenCalled()
+  })
+})
+
+describe("use-event-callback", () => {
+  it("rejects registration in a committed event", () => {
+    const work = vi.fn(() => undefined)
+
+    const App = () => {
+      const invoke = useEvent(() => useEffect(work, []))
+      useEffect(() => {
+        invoke()
+      }, [])
+      return null
+    }
+
+    expect(() => render(<App />)).toThrow(
+      new Error('Cannot call "useEffect" inside a "useEvent" callback.'),
+    )
+    expect(work).not.toHaveBeenCalled()
   })
 })

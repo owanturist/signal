@@ -15,6 +15,19 @@ import { render, text } from "../helpers"
 const options = { filename: "/project/src/app.ts", root: "/project" }
 
 describe("source-preservation", () => {
+  it("compiles aliased and namespace useEvent imports from the package", () => {
+    const source = [
+      'import { useEvent as event } from "@owanturist/signal-dom"',
+      'import * as dom from "@owanturist/signal-dom"',
+      "event(callback)",
+      'dom["useEvent"](callback)',
+    ].join("\n")
+    const result = transformHooks(source, options)
+
+    expect(result?.code).toContain('_useEvent("src/app.ts:3:1", callback)')
+    expect(result?.code).toContain('_useEvent("src/app.ts:4:1", callback)')
+  })
+
   it("recognizes namespace imports, including computed string properties", () => {
     const source = [
       'import * as dom from "@owanturist/signal-dom"',

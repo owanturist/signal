@@ -11,8 +11,13 @@ import { collectBindings, imported } from "./bindings.ts"
 const CUSTOM_HOOK_NAME = /^use[A-Z0-9]/u
 const SIGNAL_DOM_MODULE = "@owanturist/signal-dom"
 const RUNTIME_MODULE = `${SIGNAL_DOM_MODULE}/compiler-runtime`
-const HOOK_ARITY = { useRef: 1, useEffect: 2, useMemo: 2 } as const
-const HOOK_ARGUMENT = { useRef: "an initial value", useEffect: "a listener", useMemo: "a factory" }
+const HOOK_ARITY = { useRef: 1, useEffect: 2, useEvent: 1, useMemo: 2 } as const
+const HOOK_ARGUMENT = {
+  useRef: "an initial value",
+  useEffect: "a listener",
+  useEvent: "a callback",
+  useMemo: "a factory",
+}
 const MODULE_HASH_LENGTH = 12
 const ID_RADIX = 36
 
@@ -92,7 +97,7 @@ function memberTarget(callee: MemberExpression, scopes: ScopeTracker) {
       return { kind: "builtin" as const, name }
     }
 
-    if (name !== "useMemo") {
+    if (name !== "useMemo" && name !== "useEvent") {
       return null
     }
   }
@@ -112,7 +117,7 @@ function target(call: CallExpression, scopes: ScopeTracker) {
         return { kind: "builtin" as const, name }
       }
 
-      if (name !== "useMemo") {
+      if (name !== "useMemo" && name !== "useEvent") {
         return null
       }
     }
@@ -267,9 +272,9 @@ function commentsIn(start: number, end: number, edits: HookEdits): string {
 
 function compileBuiltin(call: CallExpression, name: HookName, edits: HookEdits): void {
   if (call.arguments.length > HOOK_ARITY[name]) {
-    throw new Error(
-      `${edits.locate(call.start)}: The "${name}" hook does not accept an explicit identity.`,
-    )
+    const diagnostic =
+      name === "useEvent" ? "requires exactly one callback" : "does not accept an explicit identity"
+    throw new Error(`${edits.locate(call.start)}: The "${name}" hook ${diagnostic}.`)
   }
 
   const [first] = call.arguments

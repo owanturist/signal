@@ -15,6 +15,7 @@ import {
 import { type DomScope, rangeScope, remove } from "./dom"
 import type { EffectSlot } from "./effect-slot"
 import { captureError } from "./error-handler"
+import type { EventSlot } from "./event-slot"
 import { duringRender } from "./execution"
 import { runWithMonitor } from "./monitor"
 import type { ComponentElement, Node, Props } from "./node"
@@ -35,7 +36,7 @@ interface MemoSlot {
   readonly retain: (invalidate: VoidFunction) => VoidFunction
 }
 
-type Slot = EffectSlot | MemoSlot | { readonly kind: "ref"; readonly value: unknown }
+type Slot = EffectSlot | EventSlot | MemoSlot | { readonly kind: "ref"; readonly value: unknown }
 
 interface RenderContext {
   readonly boundary: Instance | null
@@ -99,6 +100,7 @@ class Instance {
   private readonly pendingCommits = new Set<VoidFunction>()
   private committedRender: Attempt | undefined
   private slots = new Map<string, Slot>()
+  private publishedEventSlots: ReadonlyMap<string, Slot> | undefined
   private attempt: Attempt | null = null
   private dom: DomScope | null = null
 
@@ -317,6 +319,13 @@ class Instance {
     this.scheduler.scheduleSubscription(() => {
       if (this.isMounted) {
         subscribeContexts(attempt.contextReads)
+        // A ref can rerender the root before this commit's effects run.
+        this.publishedEventSlots = attempt.slots
+        for (const slot of attempt.slots.values()) {
+          if (slot.kind === "event") {
+            slot.event.publish(slot.callback, attempt.context.providers)
+          }
+        }
         attempt.committed = true
       }
     })
@@ -355,7 +364,7 @@ class Instance {
     })
   }
 
-  public claim(identity: string): Slot | undefined {
+  public claim(identity: string, kind: Slot["kind"]): Slot | undefined {
     const { attempt } = this
 
     if (attempt === null) {
@@ -368,7 +377,7 @@ class Instance {
       )
     }
 
-    const slot = this.slots.get(identity)
+    const slot = (kind === "event" ? this.publishedEventSlots : this.slots)?.get(identity)
 
     // Reserve even a new identity before evaluating a hook callback.
     attempt.slots.set(identity, slot ?? { kind: "ref", value: undefined })
@@ -561,6 +570,7 @@ class Instance {
     }
 
     this.slots.clear()
+    this.publishedEventSlots = undefined
     remove(this.anchor)
   }
 }

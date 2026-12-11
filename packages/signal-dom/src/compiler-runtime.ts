@@ -32,7 +32,7 @@ function setContextDisplayName<TContext extends { displayName?: string }>(
   return context
 }
 
-export { useEffect, useMemo, useRef } from "./compiled-hooks"
+export { useEffect, useEvent, useMemo, useRef } from "./compiled-hooks"
 export { createLazy as lazy } from "./lazy"
 export { createMemo as memo } from "./memo"
 export { scopeHook, scopeMethod, setContextDisplayName }

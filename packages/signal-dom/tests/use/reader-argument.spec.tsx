@@ -8,6 +8,7 @@ import {
   mount,
   use,
   useEffect,
+  useEvent,
   useMemo,
   useRef,
 } from "@owanturist/signal-dom"
@@ -581,6 +582,35 @@ describe("event-handler", () => {
 })
 
 describe("timer-callback", () => {
+  it("rejects a plain timer read scheduled inside an event", () => {
+    const checked = vi.fn()
+    const reader = vi.fn(() => 1)
+    vi.useFakeTimers()
+
+    const App = () => {
+      const schedule = useEvent(() => {
+        setTimeout(() => {
+          expect(() => use(reader)).toThrow(
+            new Error(
+              'Call "use" synchronously during component rendering, a hook or ref callback, or a JSX event handler.',
+            ),
+          )
+          checked()
+        }, 0)
+      })
+      useEffect(() => {
+        schedule()
+      }, [])
+      return null
+    }
+
+    render(<App />)
+    vi.runAllTimers()
+
+    expect(checked).toHaveBeenCalledOnce()
+    expect(reader).not.toHaveBeenCalled()
+  })
+
   it.each([
     { origin: "render", schedule: (work: VoidFunction) => work() },
     { origin: "initializer", schedule: (work: VoidFunction) => useRef(work) },
@@ -625,6 +655,31 @@ describe("timer-callback", () => {
 })
 
 describe("promise-continuation", () => {
+  it("rejects a direct read after awaiting inside an event", async () => {
+    const reader = vi.fn(() => 1)
+    let continuation: Promise<unknown> = Promise.resolve()
+
+    const App = () => {
+      const read = useEvent(async () => {
+        await Promise.resolve()
+        return use(reader)
+      })
+      useEffect(() => {
+        continuation = read()
+      }, [])
+      return null
+    }
+
+    render(<App />)
+
+    await expect(continuation).rejects.toThrow(
+      new Error(
+        'Call "use" synchronously during component rendering, a hook or ref callback, or a JSX event handler.',
+      ),
+    )
+    expect(reader).not.toHaveBeenCalled()
+  })
+
   it.each([
     { origin: "render", schedule: (work: VoidFunction) => work() },
     { origin: "initializer", schedule: (work: VoidFunction) => useRef(work) },
@@ -1228,5 +1283,32 @@ describe("memo-comparator", () => {
       new Error('Cannot call "use" inside a "memo" comparator.'),
     )
     expect(reader).not.toHaveBeenCalled()
+  })
+})
+
+describe("use-event-callback", () => {
+  it("reads current values without subscribing the component or the calling effect", () => {
+    const log: Array<string> = []
+
+    const source = Signal(1)
+    const effectSource = Signal(10)
+
+    const App = () => {
+      log.push("render")
+      const read = useEvent(() => use((monitor) => source.read(monitor)))
+      useEffect(() => {
+        log.push(`${read()}/${use(effectSource)}`)
+      }, [])
+      return null
+    }
+
+    const { act } = render(<App />)
+    expect(log).toStrictEqual(["render", "1/10"])
+
+    act(() => source.write(2))
+    expect(log).toStrictEqual(["render", "1/10"])
+
+    act(() => effectSource.write(11))
+    expect(log).toStrictEqual(["render", "1/10", "2/11"])
   })
 })

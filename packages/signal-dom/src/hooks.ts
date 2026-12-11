@@ -1,5 +1,6 @@
 import type { Destructor } from "@owanturist/signal"
 
+import type { EventCallback } from "./event-slot"
 import { getOwner } from "./owner"
 
 function requireCompiler(hook: string, ..._args: ReadonlyArray<unknown>): never {
@@ -44,6 +45,17 @@ function useMemo<TValue>(factory: () => TValue, dependencies: ReadonlyArray<unkn
 }
 
 /**
+ * Returns a stable function that calls the latest committed callback.
+ * Requires the hooks compiler. A committed skip starts a new lifetime on re-entry.
+ *
+ * Call the returned function outside render. Its synchronous `use` reads are
+ * untracked and resolve context from the registering component's providers.
+ */
+function useEvent<TCallback extends EventCallback>(callback: TCallback): TCallback {
+  return requireCompiler("useEvent", callback)
+}
+
+/**
  * Runs `listener()` after the first commit. Requires the signal-dom hooks compiler.
  * Enclosing keys and custom hook scopes define its identity.
  *
@@ -67,4 +79,4 @@ function useEffect(listener: () => Destructor, dependencies?: ReadonlyArray<unkn
   requireCompiler("useEffect", listener, dependencies)
 }
 
-export { useEffect, useMemo, useRef }
+export { useEffect, useEvent, useMemo, useRef }

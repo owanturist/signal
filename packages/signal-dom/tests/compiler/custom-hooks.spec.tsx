@@ -98,21 +98,27 @@ describe("development", () => {
     expect(result?.code).toContain('_scopeMethod("src/app.ts:4:12", hooks, "useCounter")()')
   })
 
-  it("scopes custom hooks named useMemo independently of the built-in", () => {
-    const source = [
-      'import { useMemo as builtin } from "@owanturist/signal-dom"',
-      'import { useMemo as custom } from "./hooks"',
-      'import * as hooks from "./hooks"',
-      "const useMemo = () => 1",
-      "useMemo(); custom(); hooks.useMemo(); builtin(() => 2, [])",
-    ].join("\n")
-    const result = transformHooks(source, options)
+  it.each([
+    { name: "useMemo", args: "() => 2, []", sites: [12, 22, 39] },
+    { name: "useEvent", args: "() => 2", sites: [13, 23, 41] },
+  ])(
+    "scopes custom hooks named $name independently of the built-in",
+    ({ name, args, sites: [alias, method, builtin] }) => {
+      const source = [
+        `import { ${name} as builtin } from "@owanturist/signal-dom"`,
+        `import { ${name} as custom } from "./hooks"`,
+        'import * as hooks from "./hooks"',
+        `const ${name} = () => 1`,
+        `${name}(); custom(); hooks.${name}(); builtin(${args})`,
+      ].join("\n")
+      const result = transformHooks(source, options)
 
-    expect(result?.code).toContain('_scopeHook("src/app.ts:5:1", useMemo)()')
-    expect(result?.code).toContain('_scopeHook("src/app.ts:5:12", custom)()')
-    expect(result?.code).toContain('_scopeMethod("src/app.ts:5:22", hooks, "useMemo")()')
-    expect(result?.code).toContain('_useMemo("src/app.ts:5:39", () => 2, [])')
-  })
+      expect(result?.code).toContain(`_scopeHook("src/app.ts:5:1", ${name})()`)
+      expect(result?.code).toContain(`_scopeHook("src/app.ts:5:${alias}", custom)()`)
+      expect(result?.code).toContain(`_scopeMethod("src/app.ts:5:${method}", hooks, "${name}")()`)
+      expect(result?.code).toContain(`_${name}("src/app.ts:5:${builtin}", ${args})`)
+    },
+  )
 })
 
 describe("source-preservation", () => {

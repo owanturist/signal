@@ -25,7 +25,7 @@ export type { Root } from "./root"
 
 // Hooks and keyed scopes
 
-export { useEffect, useMemo, useRef } from "./hooks"
+export { useEffect, useEvent, useMemo, useRef } from "./hooks"
 export { keyed } from "./owner"
 export { use } from "./use"
 

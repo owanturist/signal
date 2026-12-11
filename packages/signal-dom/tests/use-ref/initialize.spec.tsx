@@ -8,6 +8,7 @@ import {
   mount,
   use,
   useEffect,
+  useEvent,
   useMemo,
   useRef,
 } from "@owanturist/signal-dom"
@@ -854,5 +855,24 @@ describe("memo-comparator", () => {
       new Error('Cannot call "useRef" inside a "memo" comparator.'),
     )
     expect(initialize).not.toHaveBeenCalled()
+  })
+})
+
+describe("use-event-callback", () => {
+  it("rejects registration in a committed event", () => {
+    const work = vi.fn(() => undefined)
+
+    const App = () => {
+      const invoke = useEvent(() => useRef(work))
+      useEffect(() => {
+        invoke()
+      }, [])
+      return null
+    }
+
+    expect(() => render(<App />)).toThrow(
+      new Error('Cannot call "useRef" inside a "useEvent" callback.'),
+    )
+    expect(work).not.toHaveBeenCalled()
   })
 })

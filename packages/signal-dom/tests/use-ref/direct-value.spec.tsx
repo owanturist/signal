@@ -8,6 +8,7 @@ import {
   mount,
   use,
   useEffect,
+  useEvent,
   useMemo,
   useRef,
 } from "@owanturist/signal-dom"
@@ -242,7 +243,7 @@ describe("unkeyed-loop", () => {
 
     expect(() => mount(<App />)).toThrow(
       new Error(
-        'Duplicate hook identity ["tests/use-ref/direct-value.spec.tsx:237:9","ref"]. Wrap repeated calls in "keyed" with a distinct key for each call.',
+        'Duplicate hook identity ["tests/use-ref/direct-value.spec.tsx:238:9","ref"]. Wrap repeated calls in "keyed" with a distinct key for each call.',
       ),
     )
   })
@@ -613,6 +614,22 @@ describe("memo-comparator", () => {
 
     expect(() => rerender(<Child />)).toThrow(
       new Error('Cannot call "useRef" inside a "memo" comparator.'),
+    )
+  })
+})
+
+describe("use-event-callback", () => {
+  it("rejects registration in a committed event", () => {
+    const App = () => {
+      const invoke = useEvent(() => useRef(0))
+      useEffect(() => {
+        invoke()
+      }, [])
+      return null
+    }
+
+    expect(() => render(<App />)).toThrow(
+      new Error('Cannot call "useRef" inside a "useEvent" callback.'),
     )
   })
 })

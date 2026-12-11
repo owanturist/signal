@@ -7,6 +7,7 @@ import {
   mount,
   use,
   useEffect,
+  useEvent,
   useMemo,
   useRef,
 } from "@owanturist/signal-dom"
@@ -239,7 +240,7 @@ describe("use-ref-initializer (useRef(init))", () => {
     const log: Array<string | number> = []
 
     const source = Signal(1)
-    let read: (() => number) | undefined
+    let read: () => number
 
     const Content = ({ read }: { read: () => number }) => {
       const value = read()
@@ -257,7 +258,7 @@ describe("use-ref-initializer (useRef(init))", () => {
 
     expect(screen.getByText("1")).toBeInTheDocument()
     expect(log).toStrictEqual(["parent", 1])
-    expect(() => read!()).toThrow(
+    expect(() => read()).toThrow(
       new Error(
         'Call "use" synchronously during component rendering, a hook or ref callback, or a JSX event handler.',
       ),
@@ -267,7 +268,7 @@ describe("use-ref-initializer (useRef(init))", () => {
 
     expect(screen.getByText("2")).toBeInTheDocument()
     expect(log).toStrictEqual(["parent", 1, 2])
-    expect(() => read!()).toThrow(
+    expect(() => read()).toThrow(
       new Error(
         'Call "use" synchronously during component rendering, a hook or ref callback, or a JSX event handler.',
       ),
@@ -465,6 +466,34 @@ describe("event-handler", () => {
 })
 
 describe("timer-callback", () => {
+  it("rejects a plain timer read scheduled inside an event", () => {
+    const checked = vi.fn()
+    const source = Signal(1)
+    vi.useFakeTimers()
+
+    const App = () => {
+      const schedule = useEvent(() => {
+        setTimeout(() => {
+          expect(() => use(source)).toThrow(
+            new Error(
+              'Call "use" synchronously during component rendering, a hook or ref callback, or a JSX event handler.',
+            ),
+          )
+          checked()
+        }, 0)
+      })
+      useEffect(() => {
+        schedule()
+      }, [])
+      return null
+    }
+
+    render(<App />)
+    vi.runAllTimers()
+
+    expect(checked).toHaveBeenCalledOnce()
+  })
+
   it("does not retain a JSX handler's monitor in a timer", async () => {
     const log: Array<number | string> = []
 
@@ -546,6 +575,30 @@ describe("timer-callback", () => {
 })
 
 describe("promise-continuation", () => {
+  it("rejects a direct read after awaiting inside an event", async () => {
+    const source = Signal(1)
+    let continuation: Promise<unknown> = Promise.resolve()
+
+    const App = () => {
+      const read = useEvent(async () => {
+        await Promise.resolve()
+        return use(source)
+      })
+      useEffect(() => {
+        continuation = read()
+      }, [])
+      return null
+    }
+
+    render(<App />)
+
+    await expect(continuation).rejects.toThrow(
+      new Error(
+        'Call "use" synchronously during component rendering, a hook or ref callback, or a JSX event handler.',
+      ),
+    )
+  })
+
   it("does not retain a JSX handler's monitor after await", async () => {
     const log: Array<number | string> = []
 
@@ -600,7 +653,7 @@ describe("promise-continuation", () => {
 
     const source = Signal(1)
     const completion = deferred<void>()
-    let continuation: Promise<void> | undefined
+    let continuation = Promise.resolve()
 
     const Content = () => {
       schedule(() => {
@@ -1151,5 +1204,32 @@ describe("memo-comparator", () => {
     const { rerender } = render(<Child />)
 
     rerender(<Child />)
+  })
+})
+
+describe("use-event-callback", () => {
+  it("reads current values without subscribing the component or the calling effect", () => {
+    const log: Array<string> = []
+
+    const source = Signal(1)
+    const effectSource = Signal(10)
+
+    const App = () => {
+      log.push("render")
+      const read = useEvent(() => use(source))
+      useEffect(() => {
+        log.push(`${read()}/${use(effectSource)}`)
+      }, [])
+      return null
+    }
+
+    const { act } = render(<App />)
+    expect(log).toStrictEqual(["render", "1/10"])
+
+    act(() => source.write(2))
+    expect(log).toStrictEqual(["render", "1/10"])
+
+    act(() => effectSource.write(11))
+    expect(log).toStrictEqual(["render", "1/10", "2/11"])
   })
 })

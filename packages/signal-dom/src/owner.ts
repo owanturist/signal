@@ -24,6 +24,7 @@ type OwnerContext =
   | "lazy-loader"
   | "memo-comparator"
   | "readable-read"
+  | "use-event-callback"
 
 let current: OwnerContext = null
 
@@ -96,6 +97,10 @@ function getHookOwner(caller: string): Owner {
 
   if (current === "event-handler") {
     throw new Error(`Cannot call "${caller}" inside a JSX event handler.`)
+  }
+
+  if (current === "use-event-callback") {
+    throw new Error(`Cannot call "${caller}" inside a "useEvent" callback.`)
   }
 
   const owner = getOwner(caller)

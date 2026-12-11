@@ -31,7 +31,7 @@ Vite reads this configuration when compiling `.tsx` files.
 
 Import built-in hooks directly from `@owanturist/signal-dom`; named aliases and namespace imports work. The compiler supplies identities and scopes calls to custom hooks named `use*`, including imported hooks. Compile both hook definitions and their callers. Custom hook scopes don't key returned nodes; loops still need `keyed(itemId, fn)`.
 
-`useRef`, `useMemo`, and `useEffect` require the compiler; explicit identities are not supported. Development ids include the project-relative file and source location; production ids use a short module hash and call-site number. Compiler errors retain source locations in both modes. Vite selects the format automatically and accepts `include` and `exclude` filters; other tools can use `transformHooks` from `@owanturist/signal-dom/compiler` with `production: true` for compact ids. Optional custom hook calls and custom hook calls through `super` currently produce compiler errors.
+`useRef`, `useMemo`, `useEvent`, and `useEffect` require the compiler and receive their identities from it. Development ids include the project-relative file and source location; production ids use a short module hash and call-site number. Compiler errors retain source locations in both modes. Vite selects the format automatically and accepts `include` and `exclude` filters; other tools can use `transformHooks` from `@owanturist/signal-dom/compiler` with `production: true` for compact ids. Optional custom hook calls and custom hook calls through `super` currently produce compiler errors.
 
 For Biome, use an override for files using signal-dom. Adjust `includes` to match your project's paths:
 
@@ -52,7 +52,8 @@ For Biome, use an override for files using signal-dom. Adjust `includes` to matc
                 "hooks": [
                   { "name": "useEffect", "closureIndex": 0, "dependenciesIndex": 1 },
                   { "name": "useMemo", "closureIndex": 0, "dependenciesIndex": 1 },
-                  { "name": "useRef", "stableResult": true }
+                  { "name": "useRef", "stableResult": true },
+                  { "name": "useEvent", "stableResult": true }
                 ]
               }
             }
@@ -218,7 +219,7 @@ const App = () => (
 
 `use(Context)` returns the nearest provider's value. An absent required provider throws to the nearest error boundary; an optional context returns its fallback. `createContext<string>(undefined)` creates an optional `string | undefined` context. Provider values remain required props, and supplying `undefined` is distinct from omitting a provider.
 
-Values are passed unchanged. Here `use(Count)` returns the signal itself; rendering it as a child subscribes to its value. Functions and promises are also returned unchanged. Changes to a provider's value use `Object.is` and notify consumers through an internal signal: render reads subscribe the component, effect reads subscribe the effect, and initializer, cleanup, DOM ref, and JSX handler reads are untracked. Timers and promise continuations cannot read context through `use`.
+Values are passed unchanged. Here `use(Count)` returns the signal itself; rendering it as a child subscribes to its value. Functions and promises are also returned unchanged. Changes to a provider's value use `Object.is` and notify consumers through an internal signal: render reads subscribe the component, effect reads subscribe the effect, and initializer, cleanup, DOM ref, JSX handler, and `useEvent` callback reads are untracked. A `useEvent` callback reads the registering component’s providers. Timers and promise continuations can enter that context by invoking a `useEvent` function.
 
 **A context read uses the provider scope where the code runs.** JSX evaluates `{use(Theme)}` and `{use(() => use(Theme))}` immediately while building the element. Inside the JSX returned by `App`, those calls see the providers above `App`. The `<Theme>` that `App` returns becomes available when the renderer processes its descendants. At module scope, both calls throw because there is no active render or callback.
 
@@ -361,13 +362,32 @@ const Filter = ({ label }: { label: string }) => {
 }
 ```
 
+### Stable event callbacks
+
+`useEvent(callback)` returns a function with a stable identity that calls the latest committed callback. Pass it through props, attach it to JSX events, or schedule it with a timer. A suspended or failed render leaves the last committed callback in place. If a commit skips the call or unmounts the component, a saved function keeps its last committed callback and providers. A later registration starts a fresh lifetime.
+
+```tsx
+const SaveButton = memo(({ onSave }: { onSave: () => void }) => (
+  <button type="button" onClick={onSave}>Save</button>
+))
+
+const Editor = ({ documentId, save }: { documentId: string; save: (id: string) => void }) => {
+  const onSave = useEvent(() => save(documentId))
+  return <SaveButton onSave={onSave} />
+}
+```
+
+`SaveButton` can skip re-rendering when `documentId` changes. Its click handler uses the new ID after the commit.
+
+Call the returned function outside render. It forwards the receiver, arguments, and return value. During the synchronous call, `use(signal)` and `use(reader)` read untracked and `use(Context)` resolves the registering component’s providers. Use `await` and `try/catch` for promises. After `await`, call a `useEvent` function to read context or use `untracked` to read signals.
+
 ### Signals and effects
 
-`use(signal)` returns the signal's value and tracks the rendering component, the `useMemo` factory, or the `useEffect` listener. Signal and reader calls are untracked inside the `useRef` initializer, the cleanup function returned by a `useEffect` listener, and callbacks passed to DOM props such as `ref` and `onClick`. Synchronous helpers, `keyed` callbacks, and nested reader callbacks share their caller's monitor. Register hooks outside `use(reader)` callbacks and any synchronous helpers they call. Calls in timers, promise continuations, manually registered event listeners, and ordinary outside code throw rather than silently reading untracked. Reading a signal that holds a promise returns that promise; use it separately during render to suspend.
+`use(signal)` returns the signal's value and tracks the rendering component, the `useMemo` factory, or the `useEffect` listener. Signal and reader calls are untracked inside the `useRef` initializer, the cleanup function returned by a `useEffect` listener, `useEvent` callbacks, and callbacks passed to DOM props such as `ref` and `onClick`. Synchronous helpers, `keyed` callbacks, and nested reader callbacks share their caller's monitor. Register hooks outside `use(reader)` callbacks and any synchronous helpers they call. Calls in timers, promise continuations, manually registered event listeners, and ordinary outside code throw rather than silently reading untracked. Reading a signal that holds a promise returns that promise; use it separately during render to suspend.
 
 `use((monitor) => result)` supplies the active monitor for custom readers or multiple reads. For reads outside signal-dom's synchronous callbacks, use `untracked(signal)` or `untracked((monitor) => result)` from `@owanturist/signal`. It can also bypass tracking during render or an effect.
 
-JSX event handlers supply an untracked monitor only for their synchronous execution. After `await`, use `untracked` for signal reads. Handlers registered directly with `addEventListener` do not receive a monitor from signal-dom. Promise reads and hook registration still require rendering.
+JSX event handlers and `useEvent` callbacks supply an untracked monitor for their synchronous execution. After `await`, use `untracked` for signal reads. Handlers registered directly with `addEventListener` do not receive a monitor from signal-dom. Promise reads and hook registration still require rendering.
 
 Custom signals' `read(monitor)` methods use their supplied monitor to read dependencies. They cannot call `use` or register hooks, even when consumed during a component render or effect. This keeps custom data abstractions independent of signal-dom.
 
@@ -462,13 +482,17 @@ The [tests](./tests) cover these contracts. DOM tests use Testing Library querie
 
 ## Roadmap
 
-**`useEvent` hook.** Register a callback during render and return a stable function that can be passed through props, attached to a JSX event, or scheduled with a timer. Each call runs the latest committed callback without a dependency array. Invoking it during render throws before the callback runs. During synchronous callback execution, `use(signal)` and `use(reader)` receive an untracked monitor and `use(Context)` reads from the registering component’s provider environment without subscribing. Handle promises with `await` and `try/catch`. `use(promise)` remains render-only, and the supplied monitor and provider environment expire when the synchronous call returns. Add the callback as an execution context in the contracts.
-
 **Raw HTML rendering.** Introduce an explicit API for inserting caller-supplied HTML, with contents managed separately from ordinary JSX children. Define updates, removal, transitions to and from managed children, and lifecycle cleanup. Make the caller's responsibility for supplying trusted or sanitized HTML clear.
 
 **Research: static context requirements.** Explore compiler analysis of context requirements across components, custom hooks, and callbacks, with diagnostics for missing required providers. Combine consumption across reachable branches and intersect provider guarantees across paths where a child slot renders. Resolve requirements within their actual provider scope: returned providers cannot satisfy the component's own reads or sibling consumers. Preserve callback execution ownership and transitive requirements across modules. Assess TypeScript or lint integration, distinguishing verified coverage, missing providers, and unknown dynamic composition.
 
+**Hook naming lint rule.** Add a Biome plugin in GritQL that requires the `use` prefix on Signal DOM helpers that call hooks. When `register` calls `useEvent`, flag the helper name and suggest `useRegister`. Allow conditional hook calls in components and custom hooks.
+
+**Shared event callback invocation.** Reuse the same invocation helper for `useEvent` callbacks and native JSX event handlers. Install the caller-supplied providers and untracked monitor for the synchronous call, reject `use(promise)`, and forward the receiver, arguments, and return value. Native handlers take their providers from the element at dispatch time and support synchronous dispatch during render. `useEvent` takes its providers from the registering component's committed state and rejects calls during render or before its first commit.
+
 ## Test coverage roadmap
+
+**Named error expectations.** Across the Signal DOM test suite, define expected `Error` objects with their full messages in `UPPER_SNAKE_CASE` constants. Use those constants in assertions such as `expect(run).toThrow(EXPECTED_ERROR)` and reuse them when multiple assertions expect the same error.
 
 **HTML attributes and properties with special behavior.** Extend the contracts and focused tests for:
 

@@ -1,5 +1,5 @@
 import { Signal } from "@owanturist/signal"
-import { use, useEffect, useMemo, useRef } from "@owanturist/signal-dom"
+import { use, useEffect, useEvent, useMemo, useRef } from "@owanturist/signal-dom"
 import { screen } from "@testing-library/dom"
 import userEvent from "@testing-library/user-event"
 import { parseSync } from "vite"
@@ -11,21 +11,23 @@ const options = { filename: "/project/src/app.ts", root: "/project" }
 
 const COMPACT_ID = /^[\w-]{12}:[\da-z]+$/u
 
-const HOOK_IDS = /_(?:useRef|useEffect|useMemo|scopeHook|scopeMethod)\("(?<id>[^"]+)"/gu
+const HOOK_IDS = /_(?:useRef|useEffect|useEvent|useMemo|scopeHook|scopeMethod)\("(?<id>[^"]+)"/gu
 
 describe("development", () => {
   it("generates readable identities with project-relative source locations", () => {
     const source = [
-      'import { useRef as ref, useEffect as effect, useMemo as memo } from "@owanturist/signal-dom"',
+      'import { useRef as ref, useEffect as effect, useMemo as memo, useEvent as event } from "@owanturist/signal-dom"',
       "const value = ref(0)",
       "effect(() => {}, [])",
       "memo(() => value, [value])",
+      "event(() => value)",
     ].join("\n")
     const result = transformHooks(source, options)
 
     expect(result?.code).toContain('_useRef("src/app.ts:2:15", 0)')
     expect(result?.code).toContain('_useEffect("src/app.ts:3:1", () => {}, [])')
     expect(result?.code).toContain('_useMemo("src/app.ts:4:1", () => value, [value])')
+    expect(result?.code).toContain('_useEvent("src/app.ts:5:1", () => value)')
     expect(transformHooks(source, options)?.code).toBe(result?.code)
   })
 })
@@ -33,10 +35,11 @@ describe("development", () => {
 describe("production", () => {
   it("generates compact identities for built-in and custom hooks", () => {
     const source = [
-      'import { useRef, useEffect, useMemo } from "@owanturist/signal-dom"',
+      'import { useRef, useEffect, useEvent, useMemo } from "@owanturist/signal-dom"',
       "useRef(0)",
       "useEffect(() => {}, [])",
       "useMemo(() => 1, [])",
+      "useEvent(() => 2)",
       "useValue()",
       "useHelpers().useValue()",
     ].join("\n")
@@ -44,12 +47,19 @@ describe("production", () => {
     const result = transformHooks(source, production)
     const ids = Array.from(result?.code.matchAll(HOOK_IDS) ?? [], (match) => match.groups?.id)
 
-    expect(ids).toHaveLength(6)
-    expect(new Set(ids).size).toBe(6)
+    expect(ids).toHaveLength(7)
+    expect(new Set(ids).size).toBe(7)
     expect(ids).toStrictEqual(ids.map(() => expect.stringMatching(COMPACT_ID)))
     expect(result?.code).not.toContain("src/app.ts")
     expect(transformHooks(source, production)?.code).toBe(result?.code)
     expect(parseSync("app.ts", result?.code ?? "").errors).toStrictEqual([])
+    expect(
+      transformHooks(source, {
+        filename: "/another-project/src/app.ts",
+        root: "/another-project",
+        production: true,
+      })?.code,
+    ).toBe(result?.code)
   })
 
   it("distinguishes identical call sites in different files", () => {
@@ -117,6 +127,26 @@ describe("source-preservation", () => {
 })
 
 describe("runtime-integration", () => {
+  it("passes the spread callback tuple to the generated runtime call", async () => {
+    const saved = vi.fn()
+    const user = userEvent.setup()
+
+    const App = () => {
+      const args = [() => saved("ready")] as const
+      const save = useEvent(...args)
+      return (
+        <button type="button" onClick={save}>
+          Save
+        </button>
+      )
+    }
+
+    render(<App />)
+    await user.click(screen.getByRole("button", { name: "Save" }))
+
+    expect(saved).toHaveBeenCalledExactlyOnceWith("ready")
+  })
+
   it("preserves refs and effect dependencies supplied through spread arguments", async () => {
     const log: Array<number> = []
 
@@ -181,6 +211,27 @@ describe("runtime-integration", () => {
 })
 
 describe("errors", () => {
+  it.each([
+    { production: false, call: "useEvent()", diagnostic: "requires a callback" },
+    { production: true, call: "useEvent()", diagnostic: "requires a callback" },
+    {
+      production: false,
+      call: "useEvent(() => {}, [])",
+      diagnostic: "requires exactly one callback",
+    },
+    {
+      production: true,
+      call: "useEvent(() => {}, [])",
+      diagnostic: "requires exactly one callback",
+    },
+  ])("rejects $call with production mode $production", ({ production, call, diagnostic }) => {
+    const source = `import { useEvent } from "@owanturist/signal-dom"\n${call}`
+
+    expect(() => transformHooks(source, { ...options, production })).toThrow(
+      new Error(`src/app.ts:2:1: The "useEvent" hook ${diagnostic}.`),
+    )
+  })
+
   it("requires an explicit dependency array for a memo factory", () => {
     const source = 'import { useMemo } from "@owanturist/signal-dom"; useMemo(() => 1)'
 
