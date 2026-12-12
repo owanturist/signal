@@ -48,4 +48,14 @@
 
 Run `pnpm check:contracts` after changing contracts or tests. It checks matrix completeness, spec ownership, and column suite names. Review the assertions separately to confirm each declared behavior.
 
-The Biome hook naming rule has a [separate suite](./scripts/use-hook-name.spec.mjs) that runs the Biome CLI against a temporary consumer project. Run it with `pnpm test:run packages/signal-dom/scripts/use-hook-name.spec.mjs`.
+## Biome rules
+
+The [lint contract matrix](./CONTRACTS.md#biome-lint-rules) links to the Biome specs by rule and execution context. The specs run the Biome CLI against TypeScript fixtures in temporary consumer projects. Each covered context has a matching `describe` block. The specs verify the line and severity of each expected diagnostic and check representative messages and source spans for every rule.
+
+Put a rule-specific `biome-ignore` directly above each line that should produce a diagnostic. Leave the accepted examples unannotated. The suite runs the preset on the annotated sources and then checks each rule with the directives removed. It matches the diagnostic severity and line so a missing report, an unexpected report, or an ineffective suppression fails the suite.
+
+```sh
+pnpm test:run packages/signal-dom/tests/biome
+```
+
+`pnpm lint:signal-dom` runs the recommended preset on this package with Biome 2.6. It also runs through the workspace `pnpm lint` and `pnpm check` commands. For a runtime spec that deliberately triggers a rule, put a rule-specific `biome-ignore` immediately above the call or JSX item and explain what the test exercises.

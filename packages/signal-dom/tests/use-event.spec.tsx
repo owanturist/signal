@@ -57,7 +57,7 @@ const USE_EVENT_BEFORE_COMMIT_ERROR = new Error(
   'Cannot call a "useEvent" callback before it commits.',
 )
 const DUPLICATE_HOOK_IDENTITY_ERROR = new Error(
-  'Duplicate hook identity ["tests/use-event.spec.tsx:510:30","event"]. Wrap repeated calls in "keyed" with a distinct key for each call.',
+  'Duplicate hook identity ["tests/use-event.spec.tsx:530:16","event"]. Wrap repeated calls in "keyed" with a distinct key for each call.',
 )
 
 describe("component-render", () => {
@@ -161,7 +161,11 @@ describe("use-reader-callback (use(reader))", () => {
       return useEvent(vi.fn())
     }
 
-    const App = () => use(() => useRegister())()
+    const App = () =>
+      use(() => {
+        // biome-ignore lint/plugin/@owanturist/signal-dom/no-hook-in-callback: Verify runtime rejection when a reader calls a custom hook.
+        return useRegister()
+      })()
 
     expect(() => render(<App />)).toThrow(USE_EVENT_IN_READER_ERROR)
   })
@@ -169,7 +173,11 @@ describe("use-reader-callback (use(reader))", () => {
 
 describe("use-ref-initializer (useRef(init))", () => {
   it("rejects registration", () => {
-    const App = () => useRef(() => useEvent(vi.fn()))()
+    const App = () =>
+      useRef(() => {
+        // biome-ignore lint/plugin/@owanturist/signal-dom/no-hook-in-callback: Verify runtime rejection in a ref initializer.
+        return useEvent(vi.fn())
+      })()
 
     expect(() => render(<App />)).toThrow(USE_EVENT_IN_REF_INITIALIZER_ERROR)
   })
@@ -177,7 +185,11 @@ describe("use-ref-initializer (useRef(init))", () => {
 
 describe("use-memo-factory", () => {
   it("rejects registration", () => {
-    const App = () => useMemo(() => useEvent(vi.fn()), [])()
+    const App = () =>
+      useMemo(() => {
+        // biome-ignore lint/plugin/@owanturist/signal-dom/no-hook-in-callback: Verify runtime rejection in a memo factory.
+        return useEvent(vi.fn())
+      }, [])()
 
     expect(() => render(<App />)).toThrow(USE_EVENT_IN_MEMO_FACTORY_ERROR)
   })
@@ -193,6 +205,7 @@ describe("use-event-callback", () => {
 
     const App = () => {
       const invoke = useEvent(() => {
+        // biome-ignore lint/plugin/@owanturist/signal-dom/no-hook-in-callback: Verify runtime rejection of hook registration in this callback.
         expect(useRegister).toThrow(USE_EVENT_IN_EVENT_CALLBACK_ERROR)
         log.push("checked")
       })
@@ -212,6 +225,7 @@ describe("effect-callback", () => {
   it("rejects registration", () => {
     const App = () => {
       useEffect(() => {
+        // biome-ignore lint/plugin/@owanturist/signal-dom/no-hook-in-callback: Verify that this callback rejects hook registration.
         useEvent(vi.fn())
       }, [])
       return null
@@ -226,6 +240,7 @@ describe("effect-cleanup", () => {
     const App = () => {
       useEffect(
         () => () => {
+          // biome-ignore lint/plugin/@owanturist/signal-dom/no-hook-in-callback: Verify that this callback rejects hook registration.
           useEvent(vi.fn())
         },
         [],
@@ -244,6 +259,7 @@ describe("dom-ref-callback", () => {
     const App = () => (
       <p
         ref={() => {
+          // biome-ignore lint/plugin/@owanturist/signal-dom/no-hook-in-callback: Verify runtime rejection of hook registration in this callback.
           useEvent(vi.fn())
         }}
       />
@@ -261,6 +277,7 @@ describe("event-handler", () => {
       <button
         type="button"
         onClick={() => {
+          // biome-ignore lint/plugin/@owanturist/signal-dom/no-hook-in-callback: Verify runtime rejection of hook registration in this callback.
           expect(() => useEvent(vi.fn())).toThrow(USE_EVENT_IN_EVENT_HANDLER_ERROR)
           checked()
         }}
@@ -354,6 +371,7 @@ describe("memo-comparator", () => {
     const App = memo(
       ({ value }: { value: string }) => <p>{value}</p>,
       () => {
+        // biome-ignore lint/plugin/@owanturist/signal-dom/no-hook-in-callback: Verify runtime rejection of hook registration in this callback.
         useEvent(vi.fn())
         return false
       },
@@ -507,7 +525,10 @@ describe("early-return", () => {
 describe("unkeyed-loop", () => {
   it("rejects repeated active calls at the same site", () => {
     const App = () => {
-      ;[1, 2].map((value) => useEvent(() => value))
+      ;[1, 2].map((value) => {
+        // biome-ignore lint/plugin/@owanturist/signal-dom/use-keyed-in-iteration: Trigger a duplicate hook registration in an unkeyed loop.
+        return useEvent(() => value)
+      })
       return null
     }
 

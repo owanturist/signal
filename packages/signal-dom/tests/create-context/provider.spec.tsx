@@ -383,6 +383,7 @@ describe("unkeyed-loop", () => {
 
     const App = () =>
       use(values).map((value) => (
+        // biome-ignore lint/plugin/@owanturist/signal-dom/use-keyed-in-iteration: Exercise provider identity at unkeyed positions.
         <Value value={value}>
           <Content />
         </Value>

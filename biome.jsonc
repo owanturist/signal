@@ -429,7 +429,6 @@
     // signal-dom supports conditional hooks, stable refs, optional keys, and native HTML attributes
     {
       "includes": ["packages/signal-dom/**/*"],
-      "plugins": ["./packages/signal-dom/use-hook-name.grit"],
       "linter": {
         "rules": {
           "correctness": {

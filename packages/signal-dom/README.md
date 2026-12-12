@@ -33,14 +33,14 @@ Import built-in hooks directly from `@owanturist/signal-dom`; named aliases and 
 
 `useRef`, `useMemo`, `useEvent`, and `useEffect` require the compiler and receive their identities from it. Development ids include the project-relative file and source location; production ids use a short module hash and call-site number. Compiler errors retain source locations in both modes. Vite selects the format automatically and accepts `include` and `exclude` filters; other tools can use `transformHooks` from `@owanturist/signal-dom/compiler` with `production: true` for compact ids. Optional custom hook calls and custom hook calls through `super` currently produce compiler errors.
 
-For Biome 2.6 or later, enable the rule shipped with `@owanturist/signal-dom` in an override. Adjust `includes` to match your Signal DOM files.
+For Biome 2.6.9 or later, enable the `@owanturist/signal-dom` lint preset in an override. Adjust `includes` to match your Signal DOM files.
 
 ```json
 {
   "overrides": [
     {
       "includes": ["src/**/*.{ts,tsx}"],
-      "plugins": ["@owanturist/signal-dom/use-hook-name"],
+      "plugins": ["@owanturist/signal-dom/presets/recommended"],
       "linter": {
         "rules": {
           "correctness": {
@@ -68,7 +68,20 @@ For Biome 2.6 or later, enable the rule shipped with `@owanturist/signal-dom` in
 
 `useRef` returns a stable value for its active lifetime, so effects can capture it without listing it as a dependency. Changing props and values read during render still need dependencies. Signals read through `use` inside the effect are tracked independently. The top-level and iterable-key rules are disabled because hooks can be conditional and loops use `keyed`.
 
-`use-hook-name` flags helpers that call hooks and suggests a name such as `useRegister` when `register` calls `useEvent`. Components and custom hooks can call hooks conditionally. With Biome 2.5 and a `node_modules` installation, use `"./node_modules/@owanturist/signal-dom/use-hook-name.grit"` as the plugin entry.
+### Biome lint rules
+
+The preset enables the following rules. To enable one individually, use `@owanturist/signal-dom/<rule-name>` in `plugins`.
+
+| Rule | Severity | What it checks |
+| --- | --- | --- |
+| `use-hook-name` | Error | Helpers that register hooks use a `use*` name. For example, rename `register` to `useRegister` when it calls `useEvent`. Conditional registration is allowed. |
+| `no-hook-in-callback` | Error | Move built-in and custom hook registration out of effect listeners and cleanups, `useEvent` callbacks, `use` readers, ref initializers, memo factories and comparators, lazy loaders, and native JSX event and ref callbacks. Plain `use(signal)` reads are allowed where those callbacks provide a monitor. |
+| `no-event-call-during-render` | Error | Call a `useEvent` result from an effect or event handler. A component can pass the result directly to `onClick`. The check follows local event bindings in renders, memo comparators, and native JSX property readers. |
+| `no-use-in-deferred-callback` | Error | Flags Signal DOM's `use()` in timer, microtask, animation frame, and promise callbacks, and after a preceding `await` in the same callback. This code runs without the monitor `use()` requires. Read before deferring, call a committed `useEvent` function for signal or context reads, or use `untracked(signal)` inside the deferred callback. |
+| `use-keyed-in-iteration` | Error | Give built-in and custom hook registrations and JSX list items a stable per-item `keyed()` scope. A literal key inside a loop repeats across iterations. Covers loop statements and inline iterator callbacks such as `.map()` and `.forEach()`. JSX returned from `.map()` or `.flatMap()`, or appended with `.push()` or `.unshift()` in a loop, is checked. `key` is an ordinary JSX prop. |
+| `no-fresh-promise-in-use` | Warning | Pass a reusable promise to `use()` so a suspended render can retry with it. The rule checks direct `fetch()`, `new Promise()`, and known `Promise` factory calls. |
+
+The checks use local syntax and bindings. Runtime guards cover cases such as invoking an event through synchronous DOM dispatch or reaching a read after an `await` on a separate control-flow path. With Biome 2.5 and a `node_modules` installation, a syntax-based version of the hook naming rule is available at `./node_modules/@owanturist/signal-dom/use-hook-name.grit`. The packaged preset also resolves aliases and shadowed names through lexical bindings.
 
 ## Current API
 
@@ -489,13 +502,9 @@ The [tests](./tests) cover these contracts. DOM tests use Testing Library querie
 
 **Research: static context requirements.** Explore compiler analysis of context requirements across components, custom hooks, and callbacks, with diagnostics for missing required providers. Combine consumption across reachable branches and intersect provider guarantees across paths where a child slot renders. Resolve requirements within their actual provider scope: returned providers cannot satisfy the component's own reads or sibling consumers. Preserve callback execution ownership and transitive requirements across modules. Assess TypeScript or lint integration, distinguishing verified coverage, missing providers, and unknown dynamic composition.
 
-### Biome lint rules
+**`use()` reads after branching suspension.** Extend the deferred-callback rule beyond preceding `await` statements and initializers to follow suspension across branches.
 
-- **Hook registration in callbacks.** Flag hooks registered inside inline effect listeners or cleanups, `useEvent` callbacks, `use` readers, and native JSX event handlers. Point to the inner hook and suggest moving its registration into render.
-- **`useEvent` invocation during render.** Detect direct calls during render to a local function returned by `useEvent`. Resolve the local binding to account for shadowing. Allow passing the function as a JSX handler or calling it from an effect.
-- **`use()` without a monitor.** Flag direct `use()` calls in inline callbacks passed to timers such as `setTimeout` or promise methods such as `.then()`. Explore checking reads after `await` when the analysis can follow branches.
-- **Per-item `keyed()`.** Check for a `keyed()` scope on each iteration that registers a hook or produces a JSX list item. Cover `for`, `for...of`, `for...in`, `while`, `do...while`, and recognized iterator callbacks such as `.map()` and `.forEach()`. Check hook registrations in loops that return nothing, and JSX that an iteration returns or adds to a rendered list with a call such as `rows.push(<Row />)`. Allow plain `use(signal)` reads without a key and treat JSX `key` as an ordinary prop.
-- **Fresh promises passed to `use()`.** Flag obvious promise creation such as `use(fetch(url))`. Suggest reusing the same promise across suspended render retries.
+**Consolidate Biome linting.** Once the workspace and Signal DOM use the same Biome version, enable the Signal DOM preset in the workspace config. Remove `lint:signal-dom`, `lint:rules`, and `--skip=plugin` so the standard lint and check commands run the Signal DOM rules directly.
 
 ## Test coverage roadmap
 

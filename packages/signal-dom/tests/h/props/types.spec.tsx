@@ -190,7 +190,7 @@ describe("public-types", () => {
     expectTypeOf<Extract<keyof ElementProps<"track">, "srclang">>().toEqualTypeOf<never>()
 
     const frame = (
-      // biome-ignore lint/nursery/useIframeSandbox: This unmounted element checks the srcDoc prop spelling.
+      // biome-ignore lint/nursery: This unmounted element checks the srcDoc prop spelling.
       <iframe
         title="Frame"
         // @ts-expect-error JSX uses the canonical srcDoc spelling

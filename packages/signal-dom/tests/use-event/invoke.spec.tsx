@@ -20,6 +20,7 @@ describe("component-render", () => {
 
     render(<Owner />)
 
+    // biome-ignore lint/plugin/@owanturist/signal-dom/no-event-call-during-render: Exercise an event called through a helper during another root’s render.
     const call = () => invoke()
     const App = () => <p>{call()}</p>
 
@@ -38,6 +39,7 @@ describe("component-render", () => {
     }
 
     render(<Owner />)
+    // biome-ignore lint/plugin/@owanturist/signal-dom/no-event-call-during-render: Exercise runtime rejection when a DOM binding reader calls an event.
     const title = { read: () => invoke() }
 
     expect(() => render(<p title={title} />)).toThrow(USE_EVENT_INVOKED_DURING_RENDER_ERROR)
@@ -424,6 +426,7 @@ describe("memo-comparator", () => {
     const App = memo(
       ({ value }: { value: string }) => <p>{value}</p>,
       () => {
+        // biome-ignore lint/plugin/@owanturist/signal-dom/no-event-call-during-render: Exercise runtime rejection when a memo comparator calls an event.
         expect(invoke).toThrow(USE_EVENT_INVOKED_DURING_RENDER_ERROR)
         button.click()
         return false

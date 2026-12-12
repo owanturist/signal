@@ -553,6 +553,7 @@ describe("event-handler", () => {
     await user.click(screen.getByRole("button", { name: "Read" }))
 
     expect(log).toStrictEqual(["render", 1])
+    // biome-ignore lint/plugin/@owanturist/signal-dom/no-use-in-deferred-callback: Verify that the deferred read fails without a monitor.
     expect(() => use(() => 1)).toThrow(MISSING_USE_MONITOR_ERROR)
 
     act(() => source.write(2))
@@ -574,6 +575,7 @@ describe("timer-callback", () => {
     const App = () => {
       const schedule = useEvent(() => {
         setTimeout(() => {
+          // biome-ignore lint/plugin/@owanturist/signal-dom/no-use-in-deferred-callback: Verify that the deferred read fails without a monitor.
           expect(() => use(reader)).toThrow(MISSING_USE_MONITOR_ERROR)
           checked()
         }, 0)
@@ -607,6 +609,7 @@ describe("timer-callback", () => {
         setTimeout(() => {
           log.push("timer")
           expect(() =>
+            // biome-ignore lint/plugin/@owanturist/signal-dom/no-use-in-deferred-callback: Verify that the deferred read fails without a monitor.
             use(() => {
               log.push("reader")
               return 1
@@ -638,6 +641,7 @@ describe("promise-continuation", () => {
     const App = () => {
       const read = useEvent(async () => {
         await Promise.resolve()
+        // biome-ignore lint/plugin/@owanturist/signal-dom/no-use-in-deferred-callback: Verify that the deferred read fails without a monitor.
         return use(reader)
       })
       useEffect(() => {
@@ -668,6 +672,7 @@ describe("promise-continuation", () => {
         continuation = Promise.resolve().then(() => {
           log.push("continuation")
           expect(() =>
+            // biome-ignore lint/plugin/@owanturist/signal-dom/no-use-in-deferred-callback: Verify that the deferred read fails without a monitor.
             use(() => {
               log.push("reader")
               return 1
@@ -1211,7 +1216,15 @@ describe("use-memo-factory", () => {
   })
 
   it("preserves the factory's registration restriction inside a reader", () => {
-    const App = () => useMemo(() => use(() => useMemo(() => 1, [])), [])
+    const App = () =>
+      useMemo(
+        () =>
+          use(() => {
+            // biome-ignore lint/plugin/@owanturist/signal-dom/no-hook-in-callback: Verify that a reader inherits its memo factory's restriction.
+            return useMemo(() => 1, [])
+          }),
+        [],
+      )
 
     expect(() => render(<App />)).toThrow(USE_MEMO_IN_MEMO_FACTORY_ERROR)
   })

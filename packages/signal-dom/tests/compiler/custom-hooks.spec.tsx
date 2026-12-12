@@ -7,7 +7,7 @@ import { transformHooks } from "../../compiler/transform"
 import { deferred, render, text } from "../helpers"
 
 const DUPLICATE_HOOK_IDENTITY_ERROR = new Error(
-  'Duplicate hook identity ["tests/compiler/custom-hooks.spec.tsx:80:9","tests/compiler/custom-hooks.spec.tsx:20:17","ref"]. Wrap repeated calls in "keyed" with a distinct key for each call.',
+  'Duplicate hook identity ["tests/compiler/custom-hooks.spec.tsx:81:9","tests/compiler/custom-hooks.spec.tsx:20:17","ref"]. Wrap repeated calls in "keyed" with a distinct key for each call.',
 )
 const OPTIONAL_CUSTOM_HOOK_CALL_ERROR = new Error(
   "src/app.ts:1:1: Optional calls to custom hooks are not supported.",
@@ -77,6 +77,7 @@ describe("unkeyed-loop", () => {
   it("rejects repeated call identities without item keys", () => {
     const App = () => {
       for (const _value of [1, 2]) {
+        // biome-ignore lint/plugin/@owanturist/signal-dom/use-keyed-in-iteration: Trigger a duplicate hook registration in an unkeyed loop.
         useCounter()
       }
 

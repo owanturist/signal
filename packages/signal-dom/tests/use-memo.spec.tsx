@@ -21,7 +21,7 @@ import { USE_MEMO_IN_MEMO_FACTORY_ERROR } from "./fixtures/errors"
 import { Memo } from "./fixtures/uncompiled"
 
 const DUPLICATE_HOOK_IDENTITY_ERROR = new Error(
-  'Duplicate hook identity ["tests/use-memo.spec.tsx:291:9","memo"]. Wrap repeated calls in "keyed" with a distinct key for each call.',
+  'Duplicate hook identity ["tests/use-memo.spec.tsx:292:9","memo"]. Wrap repeated calls in "keyed" with a distinct key for each call.',
 )
 const USE_MEMO_IN_READER_ERROR = new Error('Cannot call "useMemo" inside a "use" reader callback.')
 const USE_MEMO_IN_REF_INITIALIZER_ERROR = new Error(
@@ -288,6 +288,7 @@ describe("unkeyed-loop", () => {
   it("rejects repeated calls at one unkeyed call site", () => {
     const App = () => {
       for (const value of [1, 2]) {
+        // biome-ignore lint/plugin/@owanturist/signal-dom/use-keyed-in-iteration: Trigger a duplicate hook registration in an unkeyed loop.
         useMemo(() => value, [])
       }
 
@@ -438,7 +439,11 @@ describe("use-reader-callback (use(reader))", () => {
   it("rejects registration before running the factory", () => {
     const factory = vi.fn(() => 1)
 
-    const App = () => use(() => useMemo(factory, []))
+    const App = () =>
+      use(() => {
+        // biome-ignore lint/plugin/@owanturist/signal-dom/no-hook-in-callback: Verify runtime rejection in a reader.
+        return useMemo(factory, [])
+      })
 
     expect(() => render(<App />)).toThrow(USE_MEMO_IN_READER_ERROR)
     expect(factory).not.toHaveBeenCalled()
@@ -449,7 +454,11 @@ describe("use-ref-initializer (useRef(init))", () => {
   it("rejects registration before running the factory", () => {
     const factory = vi.fn(() => 1)
 
-    const App = () => useRef(() => useMemo(factory, []))
+    const App = () =>
+      useRef(() => {
+        // biome-ignore lint/plugin/@owanturist/signal-dom/no-hook-in-callback: Verify runtime rejection in a ref initializer.
+        return useMemo(factory, [])
+      })
 
     expect(() => render(<App />)).toThrow(USE_MEMO_IN_REF_INITIALIZER_ERROR)
     expect(factory).not.toHaveBeenCalled()
@@ -460,7 +469,14 @@ describe("use-memo-factory", () => {
   it("rejects direct nested registration before running the inner factory", () => {
     const inner = vi.fn(() => 1)
 
-    const App = () => <p>{useMemo(() => useMemo(inner, []), [])}</p>
+    const App = () => (
+      <p>
+        {useMemo(() => {
+          // biome-ignore lint/plugin/@owanturist/signal-dom/no-hook-in-callback: Verify runtime rejection in a memo factory.
+          return useMemo(inner, [])
+        }, [])}
+      </p>
+    )
 
     expect(() => render(<App />)).toThrow(USE_MEMO_IN_MEMO_FACTORY_ERROR)
     expect(inner).not.toHaveBeenCalled()
@@ -482,6 +498,7 @@ describe("effect-callback", () => {
 
     const App = () => {
       useEffect(() => {
+        // biome-ignore lint/plugin/@owanturist/signal-dom/no-hook-in-callback: Verify that this callback rejects hook registration.
         useMemo(factory, [])
       }, [])
       return null
@@ -499,6 +516,7 @@ describe("effect-cleanup", () => {
     const App = () => {
       useEffect(
         () => () => {
+          // biome-ignore lint/plugin/@owanturist/signal-dom/no-hook-in-callback: Verify that this callback rejects hook registration.
           useMemo(factory, [])
         },
         [],
@@ -521,6 +539,7 @@ describe("dom-ref-callback", () => {
       render(
         <p
           ref={() => {
+            // biome-ignore lint/plugin/@owanturist/signal-dom/no-hook-in-callback: Verify runtime rejection of hook registration in this callback.
             useMemo(factory, [])
           }}
         />,
@@ -540,6 +559,7 @@ describe("event-handler", () => {
       <button
         type="button"
         onClick={() => {
+          // biome-ignore lint/plugin/@owanturist/signal-dom/no-hook-in-callback: Verify runtime rejection of hook registration in this callback.
           expect(() => useMemo(() => log.push("compute"), [])).toThrow(
             USE_MEMO_IN_EVENT_HANDLER_ERROR,
           )
@@ -888,6 +908,7 @@ describe("memo-comparator", () => {
     const factory = vi.fn(() => true)
     const Child = memo(
       () => null,
+      // biome-ignore lint/plugin/@owanturist/signal-dom/no-hook-in-callback: Verify runtime rejection of hook registration in this callback.
       () => useMemo(factory, []),
     )
 
@@ -903,7 +924,10 @@ describe("use-event-callback", () => {
     const work = vi.fn(() => undefined)
 
     const App = () => {
-      const invoke = useEvent(() => useMemo(work, []))
+      const invoke = useEvent(() => {
+        // biome-ignore lint/plugin/@owanturist/signal-dom/no-hook-in-callback: Verify runtime rejection in a committed event.
+        return useMemo(work, [])
+      })
       useEffect(() => {
         invoke()
       }, [])

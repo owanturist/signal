@@ -1,0 +1,7 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "files": {
+    "includes": ["**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}", "!!dist"]
+  },
+  "plugins": ["@owanturist/signal-dom/presets/recommended"]
+}

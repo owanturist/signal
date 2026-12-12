@@ -4,7 +4,7 @@ import { Signal } from "@owanturist/signal"
 import { act, keyed, mount, use, useEffect } from "@owanturist/signal-dom"
 
 const DUPLICATE_HOOK_IDENTITY_ERROR = new Error(
-  'Duplicate hook identity ["tests/use-effect/cleanup.spec.tsx:202:9","effect"]. Wrap repeated calls in "keyed" with a distinct key for each call.',
+  'Duplicate hook identity ["tests/use-effect/cleanup.spec.tsx:203:9","effect"]. Wrap repeated calls in "keyed" with a distinct key for each call.',
 )
 
 describe("update", () => {
@@ -199,6 +199,7 @@ describe("unkeyed-loop", () => {
 
     const Content = () => {
       for (const _value of [1, 2]) {
+        // biome-ignore lint/plugin/@owanturist/signal-dom/use-keyed-in-iteration: Trigger a duplicate hook registration in an unkeyed loop.
         useEffect(
           () => () => {
             log.push("stop")

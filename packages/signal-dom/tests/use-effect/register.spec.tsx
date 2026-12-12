@@ -37,7 +37,7 @@ const UNCOMPILED_USE_EFFECT_ERROR = new Error(
   'The "useEffect" hook requires the signal-dom hooks compiler.',
 )
 const DUPLICATE_HOOK_IDENTITY_ERROR = new Error(
-  'Duplicate hook identity ["tests/use-effect/register.spec.tsx:377:9","effect"]. Wrap repeated calls in "keyed" with a distinct key for each call.',
+  'Duplicate hook identity ["tests/use-effect/register.spec.tsx:382:9","effect"]. Wrap repeated calls in "keyed" with a distinct key for each call.',
 )
 const USE_EFFECT_IN_READER_ERROR = new Error(
   'Cannot call "useEffect" inside a "use" reader callback.',
@@ -62,6 +62,7 @@ describe("effect-callback", () => {
     const Content = () => {
       useEffect(() => {
         log.push("effect")
+        // biome-ignore lint/plugin/@owanturist/signal-dom/no-hook-in-callback: Verify runtime rejection of hook registration in this callback.
         expect(() => useEffect(() => undefined, [])).toThrow(USE_EFFECT_IN_EFFECT_LISTENER_ERROR)
       }, [])
 
@@ -82,6 +83,7 @@ describe("effect-cleanup", () => {
       useEffect(
         () => () => {
           log.push("cleanup")
+          // biome-ignore lint/plugin/@owanturist/signal-dom/no-hook-in-callback: Verify runtime rejection of hook registration in this callback.
           expect(() => useEffect(() => undefined, [])).toThrow(USE_EFFECT_IN_EFFECT_CLEANUP_ERROR)
         },
         [],
@@ -108,6 +110,7 @@ describe("dom-ref-callback", () => {
       <p
         ref={() => {
           log.push("ref")
+          // biome-ignore lint/plugin/@owanturist/signal-dom/no-hook-in-callback: Verify runtime rejection of hook registration in this callback.
           expect(() => useEffect(() => undefined, [])).toThrow(USE_EFFECT_IN_DOM_REF_ERROR)
         }}
       />
@@ -134,6 +137,7 @@ describe("event-handler", () => {
         type="button"
         onClick={() => {
           log.push("event")
+          // biome-ignore lint/plugin/@owanturist/signal-dom/no-hook-in-callback: Verify runtime rejection of hook registration in this callback.
           expect(() => useEffect(() => undefined, [])).toThrow(USE_EFFECT_IN_EVENT_HANDLER_ERROR)
         }}
       >
@@ -374,6 +378,7 @@ describe("unkeyed-loop", () => {
   it("rejects duplicate call identities", () => {
     const App = () => {
       for (const _value of [1, 2]) {
+        // biome-ignore lint/plugin/@owanturist/signal-dom/use-keyed-in-iteration: Trigger a duplicate hook registration in an unkeyed loop.
         useEffect(() => undefined, [])
       }
 
@@ -470,7 +475,10 @@ describe("use-reader-callback (use(reader))", () => {
     const listener = vi.fn()
 
     const App = () => {
-      use(() => useEffect(listener, []))
+      use(() => {
+        // biome-ignore lint/plugin/@owanturist/signal-dom/no-hook-in-callback: Verify runtime rejection in a reader.
+        useEffect(listener, [])
+      })
       return null
     }
 
@@ -484,7 +492,7 @@ describe("readable-read", () => {
     const log: Array<unknown> = []
 
     const title = {
-      // biome-ignore lint/plugin/use-hook-name: exercise a forbidden hook call in the read protocol.
+      // biome-ignore lint/plugin/@owanturist/signal-dom/use-hook-name: Exercise a forbidden hook call in the readable protocol.
       read() {
         useEffect(() => {
           log.push("start")
@@ -512,7 +520,7 @@ describe("readable-read", () => {
     const App = () => (
       <p>
         {use({
-          // biome-ignore lint/plugin/use-hook-name: exercise a forbidden hook call in the read protocol.
+          // biome-ignore lint/plugin/@owanturist/signal-dom/use-hook-name: Exercise a forbidden hook call in the readable protocol.
           read() {
             log.push("read")
             useEffect(() => {
@@ -538,6 +546,7 @@ describe("use-ref-initializer (useRef(init))", () => {
 
     const App = () => {
       useRef(() => {
+        // biome-ignore lint/plugin/@owanturist/signal-dom/no-hook-in-callback: Verify that this callback rejects hook registration.
         useEffect(() => {
           log.push("start")
           return () => {
@@ -559,6 +568,7 @@ describe("lazy-loader", () => {
     const log: Array<unknown> = []
 
     const Content = lazy(() => {
+      // biome-ignore lint/plugin/@owanturist/signal-dom/no-hook-in-callback: Verify runtime rejection of hook registration in this callback.
       useEffect(() => {
         log.push("start")
         return () => {
@@ -620,7 +630,10 @@ describe("use-memo-factory", () => {
     const listener = vi.fn(() => undefined)
 
     const App = () => {
-      useMemo(() => useEffect(listener, []), [])
+      useMemo(() => {
+        // biome-ignore lint/plugin/@owanturist/signal-dom/no-hook-in-callback: Verify runtime rejection in a memo factory.
+        useEffect(listener, [])
+      }, [])
       return null
     }
 
@@ -635,6 +648,7 @@ describe("memo-comparator", () => {
     const Child = memo(
       () => null,
       () => {
+        // biome-ignore lint/plugin/@owanturist/signal-dom/no-hook-in-callback: Verify runtime rejection of hook registration in this callback.
         useEffect(listener, [])
         return true
       },
@@ -652,7 +666,10 @@ describe("use-event-callback", () => {
     const work = vi.fn(() => undefined)
 
     const App = () => {
-      const invoke = useEvent(() => useEffect(work, []))
+      const invoke = useEvent(() => {
+        // biome-ignore lint/plugin/@owanturist/signal-dom/no-hook-in-callback: Verify runtime rejection in a committed event.
+        useEffect(work, [])
+      })
       useEffect(() => {
         invoke()
       }, [])

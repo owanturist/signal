@@ -27,18 +27,36 @@ pattern expressionWrapper() {
   }
 }
 
-pattern functionValue($body) {
+pattern functionValue($parameters, $body) {
   contains or {
-    JsFunctionExpression(body=$body),
-    JsArrowFunctionExpression(body=$body)
+    JsFunctionExpression(parameters=$parameters, body=$body),
+    JsArrowFunctionExpression(parameters=$parameters, body=$body)
   } until not expressionWrapper()
 }
 
 pattern aliasedHook() {
   JsIdentifierExpression(name=$local) where {
     $local <: within JsModule() as $module,
+    or {
+      $module <: contains `import { $specifiers } from "@owanturist/signal-dom"` where {
+        $specifiers <: contains JsNamedImportSpecifier(name=r"use(?:Effect|Event|Memo|Ref)", local_name=$binding) where {
+          $binding == $local
+        }
+      },
+      $module <: contains JsNamedImportSpecifier(name=$imported, local_name=$customBinding) where {
+        $imported <: r"use[A-Z0-9].*",
+        $imported <: not r"use(?:Effect|Ref)",
+        $customBinding == $local
+      }
+    }
+  }
+}
+
+pattern aliasedUseRead() {
+  JsIdentifierExpression(name=$local) where {
+    $local <: within JsModule() as $module,
     $module <: contains `import { $specifiers } from "@owanturist/signal-dom"` where {
-      $specifiers <: contains JsNamedImportSpecifier(name=r"use(?:Effect|Event|Memo|Ref)", local_name=$binding) where {
+      $specifiers <: contains JsNamedImportSpecifier(name="use", local_name=$binding) where {
         $binding == $local
       }
     }
@@ -48,7 +66,9 @@ pattern aliasedHook() {
 // use() also reads signals and context outside rendering.
 pattern hookCall() {
   JsCallExpression(callee=contains or {
-    JsIdentifierExpression(name=r"use[A-Z0-9].*"),
+    JsIdentifierExpression(name=r"use[A-Z0-9].*") as $callee where {
+      $callee <: not aliasedUseRead()
+    },
     JsStaticMemberExpression(member=r"use[A-Z0-9].*"),
     JsComputedMemberExpression(member=r"['\"]use[A-Z0-9].*['\"]"),
     aliasedHook()
@@ -56,16 +76,19 @@ pattern hookCall() {
 }
 
 or {
-  JsFunctionDeclaration(id=$name, body=$body),
-  JsVariableDeclarator(id=$name, initializer=JsInitializerClause(expression=functionValue($body))),
-  JsMethodObjectMember(name=$name, body=$body),
-  JsMethodClassMember(name=$name, body=$body),
-  JsPropertyObjectMember(name=$name, value=functionValue($body)),
-  JsPropertyClassMember(name=$name, value=JsInitializerClause(expression=functionValue($body)))
+  JsFunctionDeclaration(id=$name, parameters=$parameters, body=$body),
+  JsVariableDeclarator(id=$name, initializer=JsInitializerClause(expression=functionValue($parameters, $body))),
+  JsMethodObjectMember(name=$name, parameters=$parameters, body=$body),
+  JsMethodClassMember(name=$name, parameters=$parameters, body=$body),
+  JsPropertyObjectMember(name=$name, value=functionValue($parameters, $body)),
+  JsPropertyClassMember(name=$name, value=JsInitializerClause(expression=functionValue($parameters, $body)))
 } where {
   $name <: r"['\"]?([a-z_$][\w$]*)['\"]?"($identifier),
   $identifier <: not r"use[A-Z0-9].*",
-  $body <: contains hookCall() until functionBoundary(),
+  or {
+    $body <: contains hookCall() until functionBoundary(),
+    $parameters <: contains hookCall() until functionBoundary()
+  },
   $capitalized = capitalize(string=$identifier),
   if ($identifier <: r"[a-z].*") { $suggestion = `use$capitalized` } else {
     $suggestion = `useHook$identifier`

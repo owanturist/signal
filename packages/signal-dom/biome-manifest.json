@@ -1,6 +1,23 @@
 {
   "version": 1,
   "plugins": {
-    "rules": [{ "use-hook-name": "./use-hook-name.grit" }]
+    "rules": [
+      { "use-hook-name": "./biome/use-hook-name.mjs" },
+      { "no-hook-in-callback": "./biome/no-hook-in-callback.mjs" },
+      { "no-event-call-during-render": "./biome/no-event-call-during-render.mjs" },
+      { "no-use-in-deferred-callback": "./biome/no-use-in-deferred-callback.mjs" },
+      { "use-keyed-in-iteration": "./biome/use-keyed-in-iteration.mjs" },
+      { "no-fresh-promise-in-use": "./biome/no-fresh-promise-in-use.mjs" }
+    ],
+    "presets": {
+      "recommended": [
+        "use-hook-name",
+        "no-hook-in-callback",
+        "no-event-call-during-render",
+        "no-use-in-deferred-callback",
+        "use-keyed-in-iteration",
+        "no-fresh-promise-in-use"
+      ]
+    }
   }
 }

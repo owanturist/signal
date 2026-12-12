@@ -18,6 +18,7 @@
   },
   "scripts": {
     "check:contracts": "vitest run scripts/check-contracts.mjs --reporter=dot && node scripts/check-contracts.mjs",
+    "lint:rules": "biome lint --config-path=./biome.rules.json --only=plugin",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
@@ -25,6 +26,8 @@
     "csstype": "^3.2.3"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.9",
+    "@biomejs/runtime": "2.6.9",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/user-event": "^14.6.12",

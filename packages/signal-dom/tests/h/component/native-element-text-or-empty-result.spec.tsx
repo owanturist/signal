@@ -25,6 +25,7 @@ describe("same-identity", () => {
     const App = () => (
       <div>
         {use(items).map((item) => (
+          // biome-ignore lint/plugin/@owanturist/signal-dom/use-keyed-in-iteration: Exercise component state at unkeyed positions.
           <Row label={item} />
         ))}
       </div>

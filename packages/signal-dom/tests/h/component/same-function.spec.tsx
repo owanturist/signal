@@ -203,6 +203,7 @@ describe("reorder", () => {
     const App = () => (
       <div>
         {use(labels).map((label) => (
+          // biome-ignore lint/plugin/@owanturist/signal-dom/use-keyed-in-iteration: Exercise component state at unkeyed positions.
           <Counter label={label} />
         ))}
       </div>
@@ -369,6 +370,7 @@ describe("removal", () => {
     const App = () => (
       <div>
         {use(labels).map((label) => (
+          // biome-ignore lint/plugin/@owanturist/signal-dom/use-keyed-in-iteration: Exercise component state at unkeyed positions.
           <Counter label={label} />
         ))}
       </div>

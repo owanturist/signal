@@ -6,7 +6,7 @@ import userEvent from "@testing-library/user-event"
 import { render, text } from "../helpers"
 
 const DUPLICATE_HOOK_IDENTITY_ERROR = new Error(
-  'Duplicate hook identity ["counter","tests/keyed/hook-scope.spec.tsx:191:32","tests/keyed/hook-scope.spec.tsx:13:17","ref"]. Wrap repeated calls in "keyed" with a distinct key for each call.',
+  'Duplicate hook identity ["counter","tests/keyed/hook-scope.spec.tsx:192:32","tests/keyed/hook-scope.spec.tsx:13:17","ref"]. Wrap repeated calls in "keyed" with a distinct key for each call.',
 )
 
 function useCounter() {
@@ -188,6 +188,7 @@ describe("errors", () => {
   it("rejects the same custom hook identity twice in one scope", () => {
     const App = () => {
       for (const _value of [1, 2]) {
+        // biome-ignore lint/plugin/@owanturist/signal-dom/use-keyed-in-iteration: Exercise a duplicate hook identity from a repeated literal key.
         keyed("counter", () => useCounter())
       }
 

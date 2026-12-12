@@ -469,6 +469,7 @@ describe("timer-callback", () => {
     const App = () => {
       const schedule = useEvent(() => {
         setTimeout(() => {
+          // biome-ignore lint/plugin/@owanturist/signal-dom/no-use-in-deferred-callback: Verify that the deferred read fails without a monitor.
           expect(() => use(source)).toThrow(MISSING_USE_MONITOR_ERROR)
           checked()
         }, 0)
@@ -498,6 +499,7 @@ describe("timer-callback", () => {
         onClick={() => {
           log.push(use(source))
           setTimeout(() => {
+            // biome-ignore lint/plugin/@owanturist/signal-dom/no-use-in-deferred-callback: Verify that the deferred read fails without a monitor.
             expect(() => use(source)).toThrow(MISSING_USE_MONITOR_ERROR)
             log.push("timer")
           }, 100)
@@ -538,6 +540,7 @@ describe("timer-callback", () => {
     const Content = () => {
       useSchedule(() => {
         setTimeout(() => {
+          // biome-ignore lint/plugin/@owanturist/signal-dom/no-use-in-deferred-callback: Verify that the deferred read fails without a monitor.
           expect(() => use(source)).toThrow(MISSING_USE_MONITOR_ERROR)
           log.push("timer")
         }, 0)
@@ -565,6 +568,7 @@ describe("promise-continuation", () => {
     const App = () => {
       const read = useEvent(async () => {
         await Promise.resolve()
+        // biome-ignore lint/plugin/@owanturist/signal-dom/no-use-in-deferred-callback: Verify that the deferred read fails without a monitor.
         return use(source)
       })
       useEffect(() => {
@@ -591,6 +595,7 @@ describe("promise-continuation", () => {
         onClick={async () => {
           log.push(use(source))
           await completion.promise
+          // biome-ignore lint/plugin/@owanturist/signal-dom/no-use-in-deferred-callback: Verify that the deferred read fails without a monitor.
           expect(() => use(source)).toThrow(MISSING_USE_MONITOR_ERROR)
           log.push("continuation")
         }}
@@ -633,6 +638,7 @@ describe("promise-continuation", () => {
     const Content = () => {
       useSchedule(() => {
         continuation = completion.promise.then(() => {
+          // biome-ignore lint/plugin/@owanturist/signal-dom/no-use-in-deferred-callback: Verify that the deferred read fails without a monitor.
           expect(() => use(source)).toThrow(MISSING_USE_MONITOR_ERROR)
           log.push("continuation")
         })

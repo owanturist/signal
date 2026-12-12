@@ -257,6 +257,7 @@ describe("timer-callback", () => {
     const Content = () => {
       setTimeout(() => {
         log.push("timer")
+        // biome-ignore lint/plugin/@owanturist/signal-dom/no-use-in-deferred-callback: Verify that the deferred read fails without a monitor.
         expect(() => use(promise)).toThrow(MISSING_USE_MONITOR_ERROR)
       }, 0)
 
@@ -290,6 +291,7 @@ describe("promise-continuation", () => {
     const Content = () => {
       continuation = Promise.resolve().then(() => {
         log.push("continuation")
+        // biome-ignore lint/plugin/@owanturist/signal-dom/no-use-in-deferred-callback: Verify that the deferred read fails without a monitor.
         expect(() => use(promise)).toThrow(MISSING_USE_MONITOR_ERROR)
       })
 

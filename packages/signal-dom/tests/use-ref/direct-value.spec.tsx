@@ -34,13 +34,14 @@ const UNCOMPILED_USE_REF_ERROR = new Error(
   'The "useRef" hook requires the signal-dom hooks compiler.',
 )
 const DUPLICATE_HOOK_IDENTITY_ERROR = new Error(
-  'Duplicate hook identity ["tests/use-ref/direct-value.spec.tsx:249:9","ref"]. Wrap repeated calls in "keyed" with a distinct key for each call.',
+  'Duplicate hook identity ["tests/use-ref/direct-value.spec.tsx:254:9","ref"]. Wrap repeated calls in "keyed" with a distinct key for each call.',
 )
 
 describe("effect-callback", () => {
   it("rejects calls outside component rendering", () => {
     const App = () => {
       useEffect(() => {
+        // biome-ignore lint/plugin/@owanturist/signal-dom/no-hook-in-callback: Verify that this callback rejects hook registration.
         useRef(1)
       }, [])
 
@@ -59,6 +60,7 @@ describe("effect-cleanup", () => {
       useEffect(
         () => () => {
           log.push("cleanup")
+          // biome-ignore lint/plugin/@owanturist/signal-dom/no-hook-in-callback: Verify runtime rejection of hook registration in this callback.
           expect(() => useRef(1)).toThrow(USE_REF_IN_EFFECT_CLEANUP_ERROR)
         },
         [],
@@ -85,6 +87,7 @@ describe("dom-ref-callback", () => {
       <p
         ref={() => {
           log.push("ref")
+          // biome-ignore lint/plugin/@owanturist/signal-dom/no-hook-in-callback: Verify runtime rejection of hook registration in this callback.
           expect(() => useRef(1)).toThrow(USE_REF_IN_DOM_REF_ERROR)
         }}
       />
@@ -110,6 +113,7 @@ describe("event-handler", () => {
         type="button"
         onClick={() => {
           try {
+            // biome-ignore lint/plugin/@owanturist/signal-dom/no-hook-in-callback: Verify that this callback rejects hook registration.
             useRef(1)
           } catch (error) {
             log.push(error)
@@ -246,6 +250,7 @@ describe("unkeyed-loop", () => {
   it("rejects duplicate call identities", () => {
     const App = () => {
       for (const value of [1, 2]) {
+        // biome-ignore lint/plugin/@owanturist/signal-dom/use-keyed-in-iteration: Trigger a duplicate hook registration in an unkeyed loop.
         useRef(value)
       }
 
@@ -480,7 +485,11 @@ describe("keyed-loop", () => {
 
 describe("use-reader-callback (use(reader))", () => {
   it("rejects registration inside the reader", () => {
-    const App = () => use(() => useRef("blocked"))
+    const App = () =>
+      use(() => {
+        // biome-ignore lint/plugin/@owanturist/signal-dom/no-hook-in-callback: Verify runtime rejection in a reader.
+        return useRef("blocked")
+      })
 
     expect(() => render(<App />)).toThrow(USE_REF_IN_READER_ERROR)
   })
@@ -489,7 +498,7 @@ describe("use-reader-callback (use(reader))", () => {
 describe("readable-read", () => {
   it("rejects registration without a rendering component owner", () => {
     const title = {
-      // biome-ignore lint/plugin/use-hook-name: exercise a forbidden hook call in the read protocol.
+      // biome-ignore lint/plugin/@owanturist/signal-dom/use-hook-name: Exercise a forbidden hook call in the readable protocol.
       read() {
         useRef({ value: "retained" })
         return "ready"
@@ -511,7 +520,7 @@ describe("readable-read", () => {
     const App = () => (
       <p>
         {use({
-          // biome-ignore lint/plugin/use-hook-name: exercise a forbidden hook call in the read protocol.
+          // biome-ignore lint/plugin/@owanturist/signal-dom/use-hook-name: Exercise a forbidden hook call in the readable protocol.
           read() {
             log.push("read")
             const saved = useRef({ value: "retained" })
@@ -531,6 +540,7 @@ describe("use-ref-initializer (useRef(init))", () => {
   it("rejects registration inside a retained initializer", () => {
     const App = () => {
       useRef(() => {
+        // biome-ignore lint/plugin/@owanturist/signal-dom/no-hook-in-callback: Verify that this callback rejects hook registration.
         useRef({ value: "retained" })
         return null
       })
@@ -544,6 +554,7 @@ describe("use-ref-initializer (useRef(init))", () => {
 describe("lazy-loader", () => {
   it("rejects registration without a rendering component owner", () => {
     const Content = lazy(() => {
+      // biome-ignore lint/plugin/@owanturist/signal-dom/no-hook-in-callback: Verify runtime rejection of hook registration in this callback.
       useRef({ value: "retained" })
       return Promise.resolve({ default: () => null })
     })
@@ -594,7 +605,10 @@ describe("error-fallback-callback", () => {
 describe("use-memo-factory", () => {
   it("rejects nested registration", () => {
     const App = () => {
-      useMemo(() => useRef("value"), [])
+      useMemo(() => {
+        // biome-ignore lint/plugin/@owanturist/signal-dom/no-hook-in-callback: Verify runtime rejection in a memo factory.
+        return useRef("value")
+      }, [])
       return null
     }
 
@@ -606,6 +620,7 @@ describe("memo-comparator", () => {
   it("rejects registration", () => {
     const Child = memo(
       () => null,
+      // biome-ignore lint/plugin/@owanturist/signal-dom/no-hook-in-callback: Verify runtime rejection of hook registration in this callback.
       () => useRef(true),
     )
 
@@ -618,7 +633,10 @@ describe("memo-comparator", () => {
 describe("use-event-callback", () => {
   it("rejects registration in a committed event", () => {
     const App = () => {
-      const invoke = useEvent(() => useRef(0))
+      const invoke = useEvent(() => {
+        // biome-ignore lint/plugin/@owanturist/signal-dom/no-hook-in-callback: Verify runtime rejection in a committed event.
+        return useRef(0)
+      })
       useEffect(() => {
         invoke()
       }, [])
