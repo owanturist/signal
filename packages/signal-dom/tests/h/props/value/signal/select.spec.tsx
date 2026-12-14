@@ -6,7 +6,7 @@ import userEvent from "@testing-library/user-event"
 import { render } from "../../../../helpers"
 
 describe("commit-order", () => {
-  it("uses the committed control when a portaled option's bound value changes", () => {
+  it("uses the committed control when a portaled option's bound value changes", async () => {
     const value = Signal("local")
     const option = Signal("unavailable")
     const host = render(
@@ -22,18 +22,18 @@ describe("commit-order", () => {
     )
 
     expect(select).toHaveValue("local")
-    host.act(() => value.write("remote"))
+    await host.act(() => value.write("remote"))
 
     expect(select).toHaveProperty("selectedIndex", -1)
-    source.act(() => option.write("remote"))
+    await source.act(() => option.write("remote"))
 
     expect(select).toHaveValue("remote")
-    source.act(() => option.write("unavailable"))
+    await source.act(() => option.write("unavailable"))
 
     expect(select).toHaveProperty("selectedIndex", -1)
   })
 
-  it("applies the value after pending option updates", () => {
+  it("applies the value after pending option updates", async () => {
     const value = Signal("a")
     const option = Signal("a")
 
@@ -47,7 +47,7 @@ describe("commit-order", () => {
     expect(screen.getByRole<HTMLSelectElement>("combobox", { name: "Choice" }).value).toBe("a")
     expect(screen.getByRole<HTMLOptionElement>("option", { name: "choice" }).value).toBe("a")
 
-    act(() => {
+    await act(() => {
       value.write("b")
       option.write("b")
     })
@@ -105,7 +105,7 @@ describe("component-render", () => {
 
     expect(screen.getByRole("combobox", { name: "Choice" })).toHaveValue("b")
 
-    act(() => tick.write(1))
+    await act(() => tick.write(1))
 
     expect(screen.getByRole("combobox", { name: "Choice" })).toHaveValue("a")
   })

@@ -5,7 +5,7 @@ import { screen } from "@testing-library/dom"
 import { render } from "../../helpers"
 
 describe("branch-change", () => {
-  it("starts a fresh lifetime when rendering creates a new component definition", () => {
+  it("starts a fresh lifetime when rendering creates a new component definition", async () => {
     const log: Array<string> = []
 
     const label = Signal("first")
@@ -42,7 +42,7 @@ describe("branch-change", () => {
 
     const first = screen.getByRole("button", { name: "first" })
 
-    act(() => {
+    await act(() => {
       label.write("second")
     })
 

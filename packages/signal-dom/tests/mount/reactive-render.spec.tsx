@@ -4,7 +4,7 @@ import { act, mount, snapshot, use } from "@owanturist/signal-dom"
 import { render, text } from "../helpers"
 
 describe("synchronous-writes", () => {
-  it("coalesces several writes into one render with the final values", () => {
+  it("coalesces several writes into one render with the final values", async () => {
     const first = Signal(0)
     const second = Signal(0)
     const onRender = vi.fn()
@@ -25,7 +25,7 @@ describe("synchronous-writes", () => {
     expect(text(root)).toBe("00")
     expect(onRender).toHaveBeenCalledOnce()
 
-    act(root, () => {
+    await act(root, () => {
       first.write(1)
       second.write(2)
       first.write(3)
@@ -54,7 +54,7 @@ describe("microtask", () => {
 })
 
 describe("dependency-change", () => {
-  it("ignores untracked writes and reads their current value on the next tracked update", () => {
+  it("ignores untracked writes and reads their current value on the next tracked update", async () => {
     const log: Array<string> = []
 
     const tracked = Signal(0)
@@ -76,14 +76,14 @@ describe("dependency-change", () => {
     expect(text(root)).toBe("00")
     expect(log).toStrictEqual(["render"])
 
-    act(root, () => {
+    await act(root, () => {
       unrelated.write(1)
     })
 
     expect(text(root)).toBe("00")
     expect(log).toStrictEqual(["render"])
 
-    act(root, () => {
+    await act(root, () => {
       tracked.write(1)
     })
 
@@ -95,7 +95,7 @@ describe("dependency-change", () => {
 })
 
 describe("unmount", () => {
-  it("discards queued renders and ignores later writes", () => {
+  it("discards queued renders and ignores later writes", async () => {
     const count = Signal(0)
     const onRender = vi.fn()
 
@@ -110,7 +110,7 @@ describe("unmount", () => {
     expect(text(root)).toBe("0")
     expect(onRender).toHaveBeenCalledOnce()
 
-    act(root, () => {
+    await act(root, () => {
       root.unmount()
       count.write(1)
     })
@@ -121,7 +121,7 @@ describe("unmount", () => {
 })
 
 describe("independent-roots", () => {
-  it("settles only the selected root's DOM updates", () => {
+  it("settles only the selected root's DOM updates", async () => {
     const count = Signal(0)
 
     const App = () => <div>{use(count)}</div>
@@ -134,14 +134,14 @@ describe("independent-roots", () => {
 
     expect(second.container).toHaveTextContent("0")
 
-    first.act(() => {
+    const firstUpdate = first.act(() => {
       count.write(1)
     })
 
     expect(first.container).toHaveTextContent("1")
     expect(second.container).toHaveTextContent("0")
 
-    second.act(() => undefined)
+    await Promise.all([firstUpdate, second.act()])
 
     expect(second.container).toHaveTextContent("1")
 

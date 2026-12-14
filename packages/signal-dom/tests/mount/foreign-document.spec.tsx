@@ -32,7 +32,7 @@ describe("unmount", () => {
 })
 
 describe("update", () => {
-  it("creates reactive SVG nodes and delivers native refs and events in the target", () => {
+  it("creates reactive SVG nodes and delivers native refs and events in the target", async () => {
     const log: Array<unknown> = []
 
     const owner = document.implementation.createHTMLDocument()
@@ -72,7 +72,7 @@ describe("update", () => {
 
     expect(log).toStrictEqual(["click"])
 
-    act(root, () => active.write(true))
+    await act(root, () => active.write(true))
 
     const element = queries.getByLabelText("Shape")
 

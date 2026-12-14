@@ -40,7 +40,7 @@ describe("update", () => {
 })
 
 describe("replacement", () => {
-  it("switches dependencies inside the same readable and disconnects the previous source", () => {
+  it("switches dependencies inside the same readable and disconnects the previous source", async () => {
     const log: Array<string> = []
 
     const selected = Signal(false)
@@ -62,16 +62,16 @@ describe("replacement", () => {
     expect(screen.getByRole("button", { name: "action" })).toHaveAttribute("title", "first")
     expect(log).toStrictEqual(["read"])
 
-    act(() => selected.write(true))
+    await act(() => selected.write(true))
 
     expect(screen.getByRole("button", { name: "action" })).toHaveAttribute("title", "second")
     expect(log).toStrictEqual(["read", "read"])
 
-    act(() => first.write("ignored"))
+    await act(() => first.write("ignored"))
 
     expect(log).toStrictEqual(["read", "read"])
 
-    act(() => second.write("updated"))
+    await act(() => second.write("updated"))
 
     expect(screen.getByRole("button", { name: "action" })).toHaveAttribute("title", "updated")
     expect(log).toStrictEqual(["read", "read", "read"])
@@ -79,7 +79,7 @@ describe("replacement", () => {
 })
 
 describe("commit-order-and-roots", () => {
-  it("keeps the remaining consumer subscribed after one binding is removed", () => {
+  it("keeps the remaining consumer subscribed after one binding is removed", async () => {
     const log: Array<string> = []
 
     const visible = Signal(true)
@@ -103,12 +103,12 @@ describe("commit-order-and-roots", () => {
     expect(screen.getByRole("button", { name: "action" })).toHaveClass("first")
     expect(log).toStrictEqual(["read", "read"])
 
-    act(() => visible.write(false))
+    await act(() => visible.write(false))
 
     expect(screen.getByRole("button", { name: "action" })).not.toHaveAttribute("title")
     expect(log).toStrictEqual(["read", "read", "read"])
 
-    act(() => value.write("second"))
+    await act(() => value.write("second"))
 
     expect(screen.getByRole("button", { name: "action" })).toHaveClass("second")
     expect(log).toStrictEqual(["read", "read", "read", "read"])
@@ -116,7 +116,7 @@ describe("commit-order-and-roots", () => {
 })
 
 describe("errors-and-owner", () => {
-  it("rejects ambient reads during native value coercion", () => {
+  it("rejects ambient reads during native value coercion", async () => {
     const log: Array<string> = []
 
     const tracked = Signal(0)
@@ -148,12 +148,12 @@ describe("errors-and-owner", () => {
     expect(screen.getByRole("button", { name: "preview" })).toHaveAttribute("title", "first")
     expect(log).toStrictEqual(["read", "coerce"])
 
-    act(() => unrelated.write("second"))
+    await act(() => unrelated.write("second"))
 
     expect(screen.getByRole("button", { name: "preview" })).toHaveAttribute("title", "first")
     expect(log).toStrictEqual(["read", "coerce"])
 
-    act(() => tracked.write(1))
+    await act(() => tracked.write(1))
 
     expect(screen.getByRole("button", { name: "preview" })).toHaveAttribute("title", "second")
     expect(log).toStrictEqual(["read", "coerce", "read", "coerce"])

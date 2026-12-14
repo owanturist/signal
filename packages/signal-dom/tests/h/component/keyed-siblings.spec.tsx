@@ -16,7 +16,7 @@ const Counter = ({ label }: { label: string }) => {
 }
 
 describe("reorder", () => {
-  it("moves prop-free children into keyed order without rendering them again", () => {
+  it("moves prop-free children into keyed order without rendering them again", async () => {
     const log: Array<string> = []
 
     const order = Signal<Array<"a" | "b">>(["a", "b"])
@@ -49,7 +49,7 @@ describe("reorder", () => {
     expect(screen.getByRole("status")).toHaveTextContent("ab")
     expect(log).toStrictEqual(["render:a", "render:b"])
 
-    act(() => order.write(["b", "a"]))
+    await act(() => order.write(["b", "a"]))
 
     expect(screen.getByRole("status")).toHaveTextContent("ba")
     expect(screen.getByText("a")).toBe(first)
@@ -73,7 +73,7 @@ describe("reorder", () => {
 
     expect(text(root)).toBe("a:0b:1")
 
-    act(() => {
+    await act(() => {
       labels.write(["b", "a"])
     })
     expect(text(root)).toBe("b:1a:0")
@@ -105,7 +105,7 @@ describe("reorder", () => {
 
     expect(text(root)).toBe("a:0b:1")
 
-    act(() => {
+    await act(() => {
       labels.write(["b", "a"])
     })
     expect(text(root)).toBe("b:1a:0")
@@ -115,7 +115,7 @@ describe("reorder", () => {
 })
 
 describe("removal", () => {
-  it("cancels a removed item's queued render and effect rerun", () => {
+  it("cancels a removed item's queued render and effect rerun", async () => {
     const log: Array<string> = []
 
     const labels = Signal(["a", "b"])
@@ -150,7 +150,7 @@ describe("removal", () => {
 
     const survivor = screen.getByRole("button", { name: "b" })
 
-    act(() => {
+    await act(() => {
       value.write(1)
       labels.write(["b"])
     })

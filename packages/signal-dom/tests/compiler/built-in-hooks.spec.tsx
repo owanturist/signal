@@ -211,7 +211,7 @@ describe("runtime-integration", () => {
     expect(text(root)).toBe("2")
     expect(log).toStrictEqual([0])
 
-    act(() => {
+    await act(() => {
       tick.write(1)
     })
 
@@ -221,7 +221,7 @@ describe("runtime-integration", () => {
     unmount()
   })
 
-  it("preserves memo dependencies supplied through spread arguments", () => {
+  it("preserves memo dependencies supplied through spread arguments", async () => {
     const source = Signal(1)
 
     const App = () => {
@@ -234,7 +234,7 @@ describe("runtime-integration", () => {
 
     expect(screen.getByText("2")).toBeInTheDocument()
 
-    act(() => source.write(2))
+    await act(() => source.write(2))
     expect(screen.getByText("4")).toBeInTheDocument()
   })
 })

@@ -5,7 +5,7 @@ import { screen } from "@testing-library/dom"
 import { render } from "../../../helpers"
 
 describe("replacement", () => {
-  it("keeps subscriptions for repeated occurrences independent", () => {
+  it("keeps subscriptions for repeated occurrences independent", async () => {
     const source = Signal("first")
     const visible = Signal(true)
 
@@ -19,19 +19,19 @@ describe("replacement", () => {
 
     expect(screen.getByRole("status", { name: "Value" })).toHaveTextContent("first|first")
 
-    act(() => {
+    await act(() => {
       source.write("second")
     })
 
     expect(screen.getByRole("status", { name: "Value" })).toHaveTextContent("second|second")
 
-    act(() => {
+    await act(() => {
       visible.write(false)
     })
 
     expect(screen.getByRole("status", { name: "Value" })).toHaveTextContent("|second")
 
-    act(() => {
+    await act(() => {
       source.write("third")
     })
 

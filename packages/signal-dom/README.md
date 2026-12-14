@@ -147,9 +147,9 @@ Children are passed through `props.children`. Fragments (`<>...</>`) and nested 
 
 `mount(node, container)` unmounts the previous root and replaces ordinary content in the container. Portals from other roots stay in place. Elements, shadow roots, and document fragments are supported. Omitting the container renders snapshots without accessing the DOM. `root.unmount()` removes its rendered nodes, listeners, and refs.
 
-For tests, `act(root, () => count.write(1))` runs an action and settles that root's pending renders, bindings, and effects before returning. Call it from test code outside the component render and lifecycle cycle, including outside component event handlers, timers, and promise continuations. Await `act(root, async () => { ... })` for asynchronous test actions; only work awaited by the callback is included. Awaited `user-event` interactions do not need an extra `act` wrapper.
+For tests, `await act(root, () => count.write(1))` runs an action and settles that root's pending renders, bindings, and effects. Use `await act(root)` to flush pending work without a callback. For asynchronous actions, `act` waits for the promise returned by the callback. Call it from test code outside the component render and lifecycle cycle, including outside component event handlers, timers, and promise continuations. Awaited `user-event` interactions do not need an extra `act` wrapper.
 
-Use `act(root, () => rerender(root, <App label="updated" />))` to update a mounted root while preserving matching DOM and component state. Import `snapshot(root)` to copy the current output. These utilities are tree-shaken when unused. Production updates flush automatically in a microtask.
+Use `await act(root, () => rerender(root, <App label="updated" />))` to update a mounted root while preserving matching DOM and component state. Import `snapshot(root)` to copy the current output. These utilities are tree-shaken when unused. Production updates flush automatically in a microtask.
 
 HTML props use camelCase spellings such as `className` (written to the `class` attribute), `autoComplete`, and `srcDoc`. Their original DOM spellings are excluded from the types. Both `for`/`htmlFor` remain available, and `data-*`/`aria-*` keep their hyphens. `onClick`, `onInput`, and other `on*` handlers receive native events; a `Capture` suffix enables capture. Updating a handler keeps its DOM listener attached and replaces only the callback. Controlled `value`, `checked`, and `selected` are restored on each render.
 
@@ -527,8 +527,6 @@ Group coverage by distinct behavior rather than repeating it for every element. 
 **Hook registration inside hook callbacks.** Cover direct registration for every outer/inner hook pair, distinguishing initializers, memo factories, listeners, and cleanup. Reuse existing cases. Add each future hook on both axes and introduce columns for its distinct callback stages.
 
 **Conditional render callback tracking.** Cover callbacks passed through props or children that are skipped and reactivated, switch signal dependencies, or are supplied as children. Reuse the existing model-level/parent-ref source, shared-callback, and forwarding tests. Verify that the same `use`-reading callback tracks an effect when called by its listener, reads untracked during initialization, cleanup, or DOM ref callbacks, and rejects ordinary outside calls.
-
-**Always await `act`.** Make the test utility and its scoped render helper always return `Promise<void>`, and update callers to await every action. Report synchronous failures as promise rejections while preserving callback-error precedence and root-scoped settling. Settle the callback's awaited work and resulting root updates; do not wait for unrelated timers or requests. Update the contracts, documentation, and focused tests.
 
 ## Optimization roadmap
 

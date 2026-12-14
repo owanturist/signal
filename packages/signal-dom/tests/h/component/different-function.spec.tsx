@@ -10,7 +10,7 @@ describe("branch-change", () => {
     { name: "different keys", firstKey: "first", secondKey: "second" },
   ])(
     "initializes the new instance before cleaning up the previous one, then starts effects: $name",
-    ({ firstKey, secondKey }) => {
+    async ({ firstKey, secondKey }) => {
       const log: Array<string> = []
 
       const active = Signal(true)
@@ -64,7 +64,7 @@ describe("branch-change", () => {
       expect(text(root)).toBe("first")
       expect(log).toStrictEqual(["init:first", "start:first"])
 
-      act(root, () => {
+      await act(root, () => {
         active.write(false)
       })
 
@@ -77,7 +77,7 @@ describe("branch-change", () => {
         "start:second",
       ])
 
-      act(root, () => {
+      await act(root, () => {
         active.write(true)
       })
 

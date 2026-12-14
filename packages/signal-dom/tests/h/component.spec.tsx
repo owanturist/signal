@@ -4,7 +4,7 @@ import { use, useEffect, useRef } from "@owanturist/signal-dom"
 import { render } from "../helpers"
 
 describe("early-return", () => {
-  it("retains preceding siblings while disposing and recreating omitted children", () => {
+  it("retains preceding siblings while disposing and recreating omitted children", async () => {
     const log: Array<string> = []
 
     const active = Signal(true)
@@ -45,7 +45,7 @@ describe("early-return", () => {
 
     expect(log).toStrictEqual(["init:before", "init:after", "start:before", "start:after"])
 
-    act(() => active.write(false))
+    await act(() => active.write(false))
 
     expect(log).toStrictEqual([
       "init:before",
@@ -55,7 +55,7 @@ describe("early-return", () => {
       "stop:after",
     ])
 
-    act(() => active.write(true))
+    await act(() => active.write(true))
 
     expect(log).toStrictEqual([
       "init:before",

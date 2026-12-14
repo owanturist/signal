@@ -195,7 +195,7 @@ describe("standalone-call", () => {
 })
 
 describe("render-callback-prop", () => {
-  it("retains values in the executing child and resets them after removal", () => {
+  it("retains values in the executing child and resets them after removal", async () => {
     const log: Array<unknown> = []
 
     const source = Signal(1)
@@ -217,21 +217,21 @@ describe("render-callback-prop", () => {
     expect(screen.getByText("1")).toBeInTheDocument()
     expect(log).toStrictEqual(["parent", 1])
 
-    act(() => {
+    await act(() => {
       source.write(2)
     })
 
     expect(screen.getByText("1")).toBeInTheDocument()
     expect(log).toStrictEqual(["parent", 1, 2])
 
-    act(() => {
+    await act(() => {
       visible.write(false)
     })
 
     expect(screen.queryByText("1")).not.toBeInTheDocument()
     expect(log).toStrictEqual(["parent", 1, 2, "parent"])
 
-    act(() => {
+    await act(() => {
       visible.write(true)
     })
 
@@ -262,7 +262,7 @@ describe("unkeyed-loop", () => {
 })
 
 describe("update", () => {
-  it("retains object identity and mutations across renders", () => {
+  it("retains object identity and mutations across renders", async () => {
     const tick = Signal(0)
     const refs: Array<{ current: number }> = []
 
@@ -283,7 +283,7 @@ describe("update", () => {
     expect(text(root)).toBe("1")
     expect(refs).toStrictEqual([{ current: 1 }])
 
-    act(root, () => {
+    await act(root, () => {
       tick.write(1)
     })
 
@@ -296,7 +296,7 @@ describe("update", () => {
 
   it.each([0, false, "", null, undefined, 42])(
     "retains %s when later arguments change",
-    (initial) => {
+    async (initial) => {
       const input = Signal<unknown>(initial)
       const values: Array<unknown> = []
 
@@ -310,7 +310,7 @@ describe("update", () => {
 
       expect(values).toStrictEqual([initial])
 
-      act(root, () => {
+      await act(root, () => {
         input.write("changed")
       })
       expect(values).toStrictEqual([initial, initial])
@@ -321,7 +321,7 @@ describe("update", () => {
 })
 
 describe("if-else", () => {
-  it("starts a new retained value after its branch is omitted", () => {
+  it("starts a new retained value after its branch is omitted", async () => {
     const active = Signal(true)
     const input = Signal(1)
 
@@ -339,22 +339,22 @@ describe("if-else", () => {
 
     expect(screen.getByText("1")).toBeInTheDocument()
 
-    act(() => input.write(2))
+    await act(() => input.write(2))
 
     expect(screen.getByText("1")).toBeInTheDocument()
 
-    act(() => active.write(false))
+    await act(() => active.write(false))
 
     expect(screen.getByText("inactive")).toBeInTheDocument()
 
-    act(() => active.write(true))
+    await act(() => active.write(true))
 
     expect(screen.getByText("2")).toBeInTheDocument()
   })
 })
 
 describe("early-return", () => {
-  it("retains preceding values and starts skipped values afresh on reactivation", () => {
+  it("retains preceding values and starts skipped values afresh on reactivation", async () => {
     const active = Signal(true)
     const input = Signal(1)
 
@@ -379,22 +379,22 @@ describe("early-return", () => {
 
     expect(screen.getByText("1:1")).toBeInTheDocument()
 
-    act(() => input.write(2))
+    await act(() => input.write(2))
 
     expect(screen.getByText("1:1")).toBeInTheDocument()
 
-    act(() => active.write(false))
+    await act(() => active.write(false))
 
     expect(screen.getByText("1:inactive")).toBeInTheDocument()
 
-    act(() => active.write(true))
+    await act(() => active.write(true))
 
     expect(screen.getByText("1:2")).toBeInTheDocument()
   })
 })
 
 describe("keyed-loop", () => {
-  it("retains direct values by item and initializes removed items afresh on return", () => {
+  it("retains direct values by item and initializes removed items afresh on return", async () => {
     const items = Signal([
       { id: "first", value: 1 },
       { id: "second", value: 2 },
@@ -416,7 +416,7 @@ describe("keyed-loop", () => {
 
     expect(screen.getByRole("status")).toHaveTextContent("first:1|second:2|")
 
-    act(() =>
+    await act(() =>
       items.write([
         { id: "second", value: 20 },
         { id: "first", value: 10 },
@@ -425,11 +425,11 @@ describe("keyed-loop", () => {
 
     expect(screen.getByRole("status")).toHaveTextContent("second:2|first:1|")
 
-    act(() => items.write([{ id: "second", value: 20 }]))
+    await act(() => items.write([{ id: "second", value: 20 }]))
 
     expect(screen.getByRole("status")).toHaveTextContent("second:2|")
 
-    act(() =>
+    await act(() =>
       items.write([
         { id: "second", value: 20 },
         { id: "first", value: 30 },
@@ -439,7 +439,7 @@ describe("keyed-loop", () => {
     expect(screen.getByRole("status")).toHaveTextContent("second:2|first:30|")
   })
 
-  it("ends only the conditional value's lifetime inside a retained item", () => {
+  it("ends only the conditional value's lifetime inside a retained item", async () => {
     const first = { id: "first", active: Signal(true), value: Signal(1) }
     const second = { id: "second", active: Signal(true), value: Signal(2) }
     const items = [first, second]
@@ -466,18 +466,18 @@ describe("keyed-loop", () => {
 
     expect(screen.getByRole("status")).toHaveTextContent("first:1|second:2|")
 
-    act(() => first.active.write(false))
+    await act(() => first.active.write(false))
 
     expect(screen.getByRole("status")).toHaveTextContent("first:inactive|second:2|")
 
-    act(() => {
+    await act(() => {
       first.value.write(10)
       second.value.write(20)
     })
 
     expect(screen.getByRole("status")).toHaveTextContent("first:inactive|second:2|")
 
-    act(() => first.active.write(true))
+    await act(() => first.active.write(true))
 
     expect(screen.getByRole("status")).toHaveTextContent("first:10|second:2|")
   })
@@ -564,7 +564,7 @@ describe("lazy-loader", () => {
 })
 
 describe("error-fallback-callback", () => {
-  it("retains the first value when the parent supplies a new fallback callback", () => {
+  it("retains the first value when the parent supplies a new fallback callback", async () => {
     const source = Signal("first")
 
     const Broken = () => {
@@ -596,7 +596,7 @@ describe("error-fallback-callback", () => {
 
     expect(screen.getByText("first:first")).toBeInTheDocument()
 
-    act(() => source.write("second"))
+    await act(() => source.write("second"))
 
     expect(screen.getByText("first:second")).toBeInTheDocument()
   })
@@ -617,7 +617,7 @@ describe("use-memo-factory", () => {
 })
 
 describe("memo-comparator", () => {
-  it("rejects registration", () => {
+  it("rejects registration", async () => {
     const Child = memo(
       () => null,
       // biome-ignore lint/plugin/@owanturist/signal-dom/no-hook-in-callback: Verify runtime rejection of hook registration in this callback.
@@ -626,7 +626,7 @@ describe("memo-comparator", () => {
 
     const { rerender } = render(<Child />)
 
-    expect(() => rerender(<Child />)).toThrow(USE_REF_IN_MEMO_COMPARATOR_ERROR)
+    await expect(rerender(<Child />)).rejects.toThrow(USE_REF_IN_MEMO_COMPARATOR_ERROR)
   })
 })
 

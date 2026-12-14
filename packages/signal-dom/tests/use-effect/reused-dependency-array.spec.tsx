@@ -4,7 +4,7 @@ import { use, useEffect } from "@owanturist/signal-dom"
 import { render } from "../helpers"
 
 describe("component-render", () => {
-  it("detects a mutation of the same dependency array", () => {
+  it("detects a mutation of the same dependency array", async () => {
     const log: Array<number> = []
 
     const tick = Signal(0)
@@ -28,21 +28,21 @@ describe("component-render", () => {
 
     expect(log).toStrictEqual([0])
 
-    act(() => {
+    await act(() => {
       dependencies[0] = 1
       tick.write(1)
     })
 
     expect(log).toStrictEqual([0, 1])
 
-    act(() => tick.write(2))
+    await act(() => tick.write(2))
 
     expect(log).toStrictEqual([0, 1])
   })
 })
 
 describe("dependency-change", () => {
-  it("compares a reused array with the last executed snapshot", () => {
+  it("compares a reused array with the last executed snapshot", async () => {
     const log: Array<number | undefined> = []
 
     const tick = Signal(0)
@@ -65,14 +65,14 @@ describe("dependency-change", () => {
 
     expect(log).toStrictEqual([0])
 
-    act(() => {
+    await act(() => {
       dependencies.push(1)
       tick.write(1)
     })
 
     expect(log).toStrictEqual([0, 0])
 
-    act(() => {
+    await act(() => {
       dependencies[0] = 2
       dependencies.pop()
       tick.write(2)

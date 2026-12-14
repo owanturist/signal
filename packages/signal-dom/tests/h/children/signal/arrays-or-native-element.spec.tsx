@@ -5,7 +5,7 @@ import { screen } from "@testing-library/dom"
 import { render } from "../../../helpers"
 
 describe("replacement", () => {
-  it("retains its position between siblings as output changes shape", () => {
+  it("retains its position between siblings as output changes shape", async () => {
     const source = Signal<Node>(null)
 
     const { act } = render(
@@ -21,20 +21,20 @@ describe("replacement", () => {
     const before = screen.getByText("before|")
     const after = screen.getByText("|after")
 
-    act(() => {
+    await act(() => {
       source.write(["a", [<strong>b</strong>, null, 2]])
     })
 
     expect(screen.getByRole("region", { name: "Preview" })).toHaveTextContent("before|ab2|after")
 
-    act(() => {
+    await act(() => {
       source.write(false)
     })
 
     expect(screen.getByRole("region", { name: "Preview" })).toHaveTextContent("before||after")
     expect(screen.queryByText("b")).not.toBeInTheDocument()
 
-    act(() => {
+    await act(() => {
       source.write(<em>again</em>)
     })
 

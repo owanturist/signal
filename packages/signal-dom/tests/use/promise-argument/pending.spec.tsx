@@ -109,7 +109,7 @@ describe("use-ref-initializer (useRef(init))", () => {
     expect(screen.queryByText("loading")).not.toBeInTheDocument()
     expect(log).toStrictEqual(["init", "init"])
 
-    act(() => {
+    await act(() => {
       tick.write(1)
     })
 
@@ -458,7 +458,7 @@ describe("use-memo-factory", () => {
     expect(screen.queryByText("loading")).not.toBeInTheDocument()
     expect(log).toStrictEqual(["factory", "factory"])
 
-    act(() => tick.write(1))
+    await act(() => tick.write(1))
 
     expect(screen.getByRole("paragraph")).toHaveTextContent("ready:1")
     expect(log).toStrictEqual(["factory", "factory"])

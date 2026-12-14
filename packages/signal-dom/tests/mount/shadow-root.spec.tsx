@@ -73,7 +73,7 @@ describe("update", () => {
 
     expect(log).toStrictEqual(["click"])
 
-    act(root, () => active.write(true))
+    await act(root, () => active.write(true))
 
     const element = queries.getByRole("img", { name: "Shape" })
 

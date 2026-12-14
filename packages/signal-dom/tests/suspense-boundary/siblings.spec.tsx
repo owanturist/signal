@@ -140,7 +140,7 @@ describe("update", () => {
 
     expect(screen.getByText("ready")).toBeInTheDocument()
 
-    act(() => {
+    await act(() => {
       label.write("second")
       promise.write(pending.promise)
     })

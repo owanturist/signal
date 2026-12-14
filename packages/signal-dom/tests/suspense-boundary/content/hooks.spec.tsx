@@ -101,7 +101,7 @@ describe("update", () => {
 
     expect(screen.getByRole("button", { name: "first:1" })).toBeInTheDocument()
 
-    act(() => {
+    await act(() => {
       promise.write(second.promise)
       label.write("second")
     })
@@ -109,7 +109,7 @@ describe("update", () => {
     expect(screen.getByText("loading")).toBeInTheDocument()
     expect(log).toStrictEqual(["init", "effect:first:0", "start"])
 
-    act(() => {
+    await act(() => {
       effectTick.write(1)
     })
 
@@ -167,7 +167,7 @@ describe("update", () => {
     expect(screen.getByText("first")).toBeInTheDocument()
     expect(log).toStrictEqual(["start"])
 
-    act(() => {
+    await act(() => {
       promise.write(second.promise)
       active.write(false)
     })
@@ -186,7 +186,7 @@ describe("update", () => {
 })
 
 describe("unmount", () => {
-  it("cleans up retained content and its fallback in order while suspended", () => {
+  it("cleans up retained content and its fallback in order while suspended", async () => {
     const log: Array<string> = []
 
     const first = Promise.resolve("ready")
@@ -233,7 +233,7 @@ describe("unmount", () => {
 
     expect(log).toStrictEqual(["start:content"])
 
-    act(() => {
+    await act(() => {
       promise.write(second.promise)
     })
 
@@ -249,7 +249,7 @@ describe("unmount", () => {
 })
 
 describe("errors", () => {
-  it("routes a retained hidden effect failure to the enclosing error boundary", () => {
+  it("routes a retained hidden effect failure to the enclosing error boundary", async () => {
     const log: Array<string> = []
 
     const pending = deferred<string>()
@@ -283,12 +283,12 @@ describe("errors", () => {
     expect(screen.getByText("ready")).toBeInTheDocument()
     expect(log).toStrictEqual(["effect:false"])
 
-    act(() => promise.write(pending.promise))
+    await act(() => promise.write(pending.promise))
 
     expect(screen.getByText("loading")).toBeInTheDocument()
     expect(log).toStrictEqual(["effect:false"])
 
-    act(() => broken.write(true))
+    await act(() => broken.write(true))
 
     expect(screen.getByText("failed")).toBeInTheDocument()
     expect(log).toStrictEqual(["effect:false", "cleanup", "effect:true"])

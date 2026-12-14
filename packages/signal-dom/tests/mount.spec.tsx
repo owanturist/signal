@@ -21,7 +21,7 @@ import { render, text } from "./helpers"
 const MOUNT_DURING_RENDER_ERROR = new Error('Cannot call "mount" while rendering.')
 
 describe("effect-callback", () => {
-  it("restores the enclosing effect's tracking after mounting a nested root", () => {
+  it("restores the enclosing effect's tracking after mounting a nested root", async () => {
     const log: Array<string> = []
 
     const inner = Signal(0)
@@ -50,7 +50,7 @@ describe("effect-callback", () => {
 
     expect(log).toStrictEqual(["render", "inner:0", "outer:10"])
 
-    act(root, () => {
+    await act(root, () => {
       outer.write(11)
     })
 
@@ -248,7 +248,7 @@ describe("event-handler", () => {
 })
 
 describe("standalone-call", () => {
-  it("does not settle work belonging to a root created by another root's action", () => {
+  it("does not settle work belonging to a root created by another root's action", async () => {
     const log: Array<string> = []
 
     const value = Signal(0)
@@ -259,7 +259,7 @@ describe("standalone-call", () => {
     expect(text(outer)).toBe("")
     expect(log).toStrictEqual([])
 
-    act(outer, () => {
+    const outerUpdate = act(outer, () => {
       nested = mount(<Child />)
       log.push(text(nested))
       value.write(1)
@@ -268,7 +268,7 @@ describe("standalone-call", () => {
     expect(log).toStrictEqual(["0"])
     expect(text(nested!)).toBe("0")
     expect(nested).toBeDefined()
-    act(nested!, () => undefined)
+    await Promise.all([outerUpdate, act(nested!)])
     expect(text(nested!)).toBe("1")
     nested?.unmount()
     outer.unmount()

@@ -117,7 +117,7 @@ describe("identity", () => {
 })
 
 describe("props-change", () => {
-  it("notifies effects only when the supplied value changes", () => {
+  it("notifies effects only when the supplied value changes", async () => {
     const log: Array<string> = []
 
     const Value = createContext<{ label: string }>()
@@ -145,22 +145,22 @@ describe("props-change", () => {
 
     expect(log).toStrictEqual(["first"])
 
-    act(() => tick.write(1))
+    await act(() => tick.write(1))
 
     expect(log).toStrictEqual(["first"])
 
-    act(() => value.write({ value: { label: "first" } }))
+    await act(() => value.write({ value: { label: "first" } }))
 
     expect(log).toStrictEqual(["first", "first"])
 
-    act(() => value.write({ value: { label: "second" } }))
+    await act(() => value.write({ value: { label: "second" } }))
 
     expect(log).toStrictEqual(["first", "first", "second"])
   })
 })
 
 describe("branch-change", () => {
-  it("reveals the outer scope when a nearer provider disappears", () => {
+  it("reveals the outer scope when a nearer provider disappears", async () => {
     const Value = createContext("fallback")
     const active = Signal(true)
 
@@ -185,18 +185,18 @@ describe("branch-change", () => {
 
     expect(screen.getByText("inner")).toBeInTheDocument()
 
-    act(() => active.write(false))
+    await act(() => active.write(false))
 
     expect(screen.getByText("outer")).toBeInTheDocument()
 
-    act(() => active.write(true))
+    await act(() => active.write(true))
 
     expect(screen.getByText("inner")).toBeInTheDocument()
   })
 })
 
 describe("reorder", () => {
-  it("retains consumer lifetimes under their keyed provider instances", () => {
+  it("retains consumer lifetimes under their keyed provider instances", async () => {
     const log: Array<string> = []
 
     const Value = createContext<string>()
@@ -233,7 +233,7 @@ describe("reorder", () => {
     const first = screen.getByText("first:first")
     const second = screen.getByText("second:second")
 
-    act(() => order.write(["second", "first"]))
+    await act(() => order.write(["second", "first"]))
 
     expect(screen.getAllByRole("paragraph")).toStrictEqual([second, first])
     expect(log).toStrictEqual(["first", "second"])
@@ -241,7 +241,7 @@ describe("reorder", () => {
 })
 
 describe("removal", () => {
-  it("keeps departing callback ancestry available through ref detach and effect cleanup", () => {
+  it("keeps departing callback ancestry available through ref detach and effect cleanup", async () => {
     const log: Array<string> = []
 
     const Value = createContext<string>()
@@ -281,11 +281,11 @@ describe("removal", () => {
 
     expect(log).toStrictEqual(["attach:inner"])
 
-    act(() => active.write(false))
+    await act(() => active.write(false))
 
     expect(log).toStrictEqual(["attach:inner", "detach:inner", "cleanup:inner"])
 
-    act(() => active.write(true))
+    await act(() => active.write(true))
 
     expect(log).toStrictEqual(["attach:inner", "detach:inner", "cleanup:inner", "attach:inner"])
   })
@@ -314,7 +314,7 @@ describe("tracking-owner", () => {
 })
 
 describe("if-else", () => {
-  it("does not change sibling scopes when a conditional provider becomes active", () => {
+  it("does not change sibling scopes when a conditional provider becomes active", async () => {
     const Value = createContext("fallback")
     const active = Signal(false)
 
@@ -338,7 +338,7 @@ describe("if-else", () => {
     expect(screen.queryByLabelText("Inside")).not.toBeInTheDocument()
     expect(screen.getByLabelText("Sibling")).toHaveTextContent("outer")
 
-    act(() => active.write(true))
+    await act(() => active.write(true))
 
     expect(screen.getByLabelText("Inside")).toHaveTextContent("inner")
     expect(screen.getByLabelText("Sibling")).toHaveTextContent("outer")
@@ -346,7 +346,7 @@ describe("if-else", () => {
 })
 
 describe("early-return", () => {
-  it("does not retain a provider scope skipped by an early return", () => {
+  it("does not retain a provider scope skipped by an early return", async () => {
     const Value = createContext("fallback")
     const active = Signal(true)
 
@@ -368,14 +368,14 @@ describe("early-return", () => {
 
     expect(screen.getByText("provided")).toBeInTheDocument()
 
-    act(() => active.write(false))
+    await act(() => active.write(false))
 
     expect(screen.getByText("fallback")).toBeInTheDocument()
   })
 })
 
 describe("unkeyed-loop", () => {
-  it("keeps repeated providers separate while their values change by position", () => {
+  it("keeps repeated providers separate while their values change by position", async () => {
     const Value = createContext<string>()
     const values = Signal(["first", "second"])
 
@@ -395,7 +395,7 @@ describe("unkeyed-loop", () => {
     expect(screen.getByText("first")).toBeInTheDocument()
     expect(screen.getByText("second")).toBeInTheDocument()
 
-    act(() => values.write(["updated", "second"]))
+    await act(() => values.write(["updated", "second"]))
 
     expect(screen.getByText("updated")).toBeInTheDocument()
     expect(screen.getByText("second")).toBeInTheDocument()
@@ -403,7 +403,7 @@ describe("unkeyed-loop", () => {
 })
 
 describe("keyed-loop", () => {
-  it("recreates only a removed and reintroduced provider consumer", () => {
+  it("recreates only a removed and reintroduced provider consumer", async () => {
     const log: Array<string> = []
 
     const Value = createContext<string>()
@@ -431,12 +431,12 @@ describe("keyed-loop", () => {
 
     expect(log).toStrictEqual(["first", "second"])
 
-    act(() => values.write(["second"]))
+    await act(() => values.write(["second"]))
 
     expect(log).toStrictEqual(["first", "second"])
     expect(screen.queryByText("first")).not.toBeInTheDocument()
 
-    act(() => values.write(["second", "first"]))
+    await act(() => values.write(["second", "first"]))
 
     expect(log).toStrictEqual(["first", "second", "first"])
     expect(screen.getAllByRole("paragraph")).toHaveLength(2)

@@ -8,7 +8,7 @@ import { render } from "./helpers"
 const FRAGMENT_LABEL = /^(?:before\||\|after|[ab])$/u
 
 describe("changed-identity", () => {
-  it("cleans only a removed group's components after reordering and cleans survivors on unmount", () => {
+  it("cleans only a removed group's components after reordering and cleans survivors on unmount", async () => {
     const log: Array<string> = []
 
     const labels = Signal(["a", "b"])
@@ -45,13 +45,13 @@ describe("changed-identity", () => {
     expect(container).toHaveTextContent("before|aabb|after")
     expect(log).toStrictEqual(["start:a", "start:b"])
 
-    act(() => {
+    await act(() => {
       labels.write(["b", "a"])
     })
 
     expect(container).toHaveTextContent("before|bbaa|after")
 
-    act(() => {
+    await act(() => {
       labels.write(["b"])
     })
 
@@ -114,7 +114,7 @@ describe("reorder", () => {
     const second = screen.getByRole("button", { name: "b:0" })
 
     await user.click(second)
-    act(() => {
+    await act(() => {
       labels.write(["b", "a"])
     })
 
@@ -126,7 +126,7 @@ describe("reorder", () => {
 })
 
 describe("empty-region", () => {
-  it("moves an empty keyed fragment and reveals content at its new position", () => {
+  it("moves an empty keyed fragment and reveals content at its new position", async () => {
     const reversed = Signal(false)
     const visible = Signal(false)
 
@@ -150,11 +150,11 @@ describe("empty-region", () => {
 
     const fixed = screen.getByText("fixed")
 
-    act(() => reversed.write(true))
+    await act(() => reversed.write(true))
 
     expect(screen.getByRole("region", { name: "Preview" })).toHaveTextContent("beforefixedafter")
 
-    act(() => visible.write(true))
+    await act(() => visible.write(true))
 
     expect(screen.getByRole("region", { name: "Preview" })).toHaveTextContent(
       "beforefixedrevealedafter",
@@ -162,7 +162,7 @@ describe("empty-region", () => {
     expect(screen.getByText("fixed")).toBe(fixed)
   })
 
-  it("preserves an empty fragment's position when it becomes visible", () => {
+  it("preserves an empty fragment's position when it becomes visible", async () => {
     const active = Signal(false)
 
     const Middle = () => <>{use(active) && <span>middle</span>}</>
@@ -177,13 +177,13 @@ describe("empty-region", () => {
 
     expect(container).toHaveTextContent("beforeafter")
 
-    act(() => {
+    await act(() => {
       active.write(true)
     })
 
     expect(container).toHaveTextContent("beforemiddleafter")
 
-    act(() => {
+    await act(() => {
       active.write(false)
     })
 

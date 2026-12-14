@@ -16,7 +16,7 @@ const Counter = ({ label }: { label: string }) => {
 }
 
 describe("branch-change", () => {
-  it("cleans up the old instance and initializes a fresh one", () => {
+  it("cleans up the old instance and initializes a fresh one", async () => {
     const log: Array<string> = []
 
     const active = Signal(true)
@@ -56,7 +56,7 @@ describe("branch-change", () => {
     expect(text(root)).toBe("active:active")
     expect(log).toStrictEqual(["init:active", "start:active"])
 
-    act(root, () => {
+    await act(root, () => {
       active.write(false)
     })
 
@@ -69,7 +69,7 @@ describe("branch-change", () => {
       "start:inactive",
     ])
 
-    act(root, () => {
+    await act(root, () => {
       active.write(true)
     })
 
@@ -108,7 +108,7 @@ describe("branch-change", () => {
 
     expect(text(root)).toBe("count:1")
 
-    act(() => {
+    await act(() => {
       id.write(2)
     })
     expect(text(root)).toBe("count:0")

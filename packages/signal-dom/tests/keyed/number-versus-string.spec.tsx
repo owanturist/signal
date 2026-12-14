@@ -17,7 +17,7 @@ describe("component-render", () => {
 })
 
 describe("reorder", () => {
-  it("retains distinct sibling instances for number and string keys", () => {
+  it("retains distinct sibling instances for number and string keys", async () => {
     const keys = Signal([1, "1"])
 
     const Item = ({ label }: { label: string }) => <button type="button">{label}</button>
@@ -35,7 +35,7 @@ describe("reorder", () => {
     const number = screen.getByRole("button", { name: "number" })
     const string = screen.getByRole("button", { name: "string" })
 
-    act(() => keys.write(["1", 1]))
+    await act(() => keys.write(["1", 1]))
 
     expect(screen.getAllByRole("button")).toStrictEqual([string, number])
   })

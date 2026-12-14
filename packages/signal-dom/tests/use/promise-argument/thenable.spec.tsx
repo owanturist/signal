@@ -39,7 +39,7 @@ describe("fulfillment", () => {
 
     await act(async () => {
       value.resolve("ready")
-      await value.promise
+      await thenable
     })
 
     expect(screen.getByText("ready")).toBeInTheDocument()

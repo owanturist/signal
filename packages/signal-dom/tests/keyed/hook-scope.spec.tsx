@@ -119,7 +119,7 @@ describe("reorder", () => {
 
     expect(text(root)).toBe("a:0b:1")
 
-    act(() => {
+    await act(() => {
       items.write((current) => [...current].reverse())
     })
     expect(text(root)).toBe("b:1a:0")
@@ -168,13 +168,13 @@ describe("removal", () => {
 
     expect(text(root)).toBe("a:1b:1")
 
-    act(() => {
+    await act(() => {
       items.write((current) => current.filter((item) => item.id !== 2))
     })
 
     expect(text(root)).toBe("a:1")
 
-    act(() => {
+    await act(() => {
       items.write((current) => [...current, { id: 2, name: "b" }])
     })
 
@@ -198,7 +198,7 @@ describe("errors", () => {
     expect(() => mount(<App />)).toThrow(DUPLICATE_HOOK_IDENTITY_ERROR)
   })
 
-  it("restores the following hook's identity after a caught callback error", () => {
+  it("restores the following hook's identity after a caught callback error", async () => {
     const tick = Signal(0)
     const failure = new Error("failed")
 
@@ -218,7 +218,7 @@ describe("errors", () => {
 
     expect(screen.getByText("0")).toBeInTheDocument()
 
-    act(() => tick.write(1))
+    await act(() => tick.write(1))
 
     expect(screen.getByText("0")).toBeInTheDocument()
   })

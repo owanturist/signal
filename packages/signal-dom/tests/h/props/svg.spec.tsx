@@ -34,7 +34,7 @@ describe("initial", () => {
 })
 
 describe("update", () => {
-  it("updates SVG attributes during a component render", () => {
+  it("updates SVG attributes during a component render", async () => {
     const color = Signal("red")
 
     const App = () => (
@@ -47,7 +47,7 @@ describe("update", () => {
 
     expect(screen.getByLabelText("Circle").getAttribute("fill")).toBe("red")
 
-    act(() => {
+    await act(() => {
       color.write("blue")
     })
 
@@ -56,7 +56,7 @@ describe("update", () => {
 })
 
 describe("removal", () => {
-  it("removes the namespaced attribute when its value becomes undefined", () => {
+  it("removes the namespaced attribute when its value becomes undefined", async () => {
     const href = Signal<string | undefined>("#shape")
 
     const App = () => (
@@ -71,7 +71,7 @@ describe("removal", () => {
       screen.getByLabelText("Reference").getAttributeNS("http://www.w3.org/1999/xlink", "href"),
     ).toBe("#shape")
 
-    act(() => href.write(undefined))
+    await act(() => href.write(undefined))
 
     expect(
       screen.getByLabelText("Reference").hasAttributeNS("http://www.w3.org/1999/xlink", "href"),

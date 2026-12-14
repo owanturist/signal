@@ -40,7 +40,7 @@ describe("external-status", () => {
     { status: "pending" },
     { status: "fulfilled", value: "changed" },
     { status: "rejected", reason: new Error("changed") },
-  ])("retains the first terminal result when metadata changes to $status", (fields) => {
+  ])("retains the first terminal result when metadata changes to $status", async (fields) => {
     const promise = Promise.resolve("ready")
     Object.assign(promise, { status: "fulfilled", value: "ready" })
     const tick = Signal(0)
@@ -58,7 +58,7 @@ describe("external-status", () => {
 
     expect(screen.getByText("ready")).toBeInTheDocument()
 
-    act(() => {
+    await act(() => {
       Object.assign(promise, fields)
       tick.write(1)
     })
@@ -107,7 +107,7 @@ describe("external-status", () => {
       expect(screen.getByText("loading")).toBeInTheDocument()
       expect(log).toStrictEqual(["pending"])
 
-      act(() => {
+      await act(() => {
         Object.assign(promise, { status, ...fields })
         settle(value)
         tick.write(1) // Force a retry before promise settlement callbacks run, using the assigned fields.

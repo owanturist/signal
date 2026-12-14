@@ -74,7 +74,7 @@ describe("replacement", () => {
 
     expect(log).toStrictEqual(["capture:first", "bubble:first"])
 
-    act(() => {
+    await act(() => {
       label.write("second")
     })
     await user.click(element)

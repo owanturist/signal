@@ -85,7 +85,7 @@ describe("public-types", () => {
 describe("identity", () => {
   it.each(["explicit", "spread", "before spread", "after spread"] as const)(
     "treats key as an ordinary prop and retains state: %s",
-    (mode) => {
+    async (mode) => {
       const log: Array<{ value: string }> = []
 
       const first = { value: "first" }
@@ -130,7 +130,7 @@ describe("identity", () => {
       expect(log).toStrictEqual([first])
       expect(log[0]).toBe(first)
 
-      act(root, () => {
+      await act(root, () => {
         value.write(second)
       })
 

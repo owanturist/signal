@@ -5,7 +5,7 @@ import { screen } from "@testing-library/dom"
 import { deferred, render } from "../helpers"
 
 describe("update", () => {
-  it("recovers when a failed binding's dependency changes", () => {
+  it("recovers when a failed binding's dependency changes", async () => {
     const log: Array<string> = []
 
     const broken = Signal(false)
@@ -34,12 +34,12 @@ describe("update", () => {
     expect(screen.getByRole("button", { name: "preview" })).toHaveAttribute("title", "ready")
     expect(log).toStrictEqual(["read"])
 
-    act(() => broken.write(true))
+    await act(() => broken.write(true))
 
     expect(screen.getByText("failed")).toBeInTheDocument()
     expect(log).toStrictEqual(["read", "read"])
 
-    act(() => broken.write(false))
+    await act(() => broken.write(false))
 
     expect(screen.getByRole("button", { name: "preview" })).toHaveAttribute("title", "ready")
     expect(log).toStrictEqual(["read", "read", "read"])
@@ -84,11 +84,11 @@ describe("update", () => {
     expect(screen.getByText("ready")).toHaveAttribute("title", "first")
     expect(log).toStrictEqual(["start"])
 
-    act(() => promise.write(pending.promise))
+    await act(() => promise.write(pending.promise))
 
     expect(screen.getByText("loading")).toBeInTheDocument()
 
-    act(() =>
+    await act(() =>
       title.write({
         toString() {
           throw new Error("hidden binding failed")
@@ -99,7 +99,7 @@ describe("update", () => {
     expect(screen.getByText("failed")).toBeInTheDocument()
     expect(log).toStrictEqual(["start", "stop"])
 
-    act(() => title.write("corrected"))
+    await act(() => title.write("corrected"))
 
     expect(screen.getByText("loading")).toBeInTheDocument()
     expect(log).toStrictEqual(["start", "stop"])
@@ -113,7 +113,7 @@ describe("update", () => {
     expect(log).toStrictEqual(["start", "stop", "start"])
   })
 
-  it("replaces failed dependencies on each retry and ignores the previous source", () => {
+  it("replaces failed dependencies on each retry and ignores the previous source", async () => {
     const log: Array<string> = []
 
     const selected = Signal<"first" | "second">("first")
@@ -142,21 +142,21 @@ describe("update", () => {
     expect(screen.getByRole("button", { name: "preview" })).toHaveAttribute("title", "ready")
     expect(log).toStrictEqual(["first"])
 
-    act(() => sources.first.write(true))
+    await act(() => sources.first.write(true))
 
     expect(screen.getByText("failed")).toBeInTheDocument()
     expect(log).toStrictEqual(["first", "first"])
 
-    act(() => selected.write("second"))
+    await act(() => selected.write("second"))
 
     expect(screen.getByText("failed")).toBeInTheDocument()
     expect(log).toStrictEqual(["first", "first", "second"])
 
-    act(() => sources.first.write(false))
+    await act(() => sources.first.write(false))
 
     expect(log).toStrictEqual(["first", "first", "second"])
 
-    act(() => sources.second.write(false))
+    await act(() => sources.second.write(false))
 
     expect(screen.getByRole("button", { name: "preview" })).toHaveAttribute("title", "ready")
     expect(log).toStrictEqual(["first", "first", "second", "second"])
@@ -167,7 +167,7 @@ describe("update", () => {
     { stage: "update", initial: "ready", expected: "0" },
   ])(
     "retries a custom read failure during $stage when corrected child props arrive",
-    ({ initial, expected }) => {
+    async ({ initial, expected }) => {
       const log: Array<string> = []
 
       const state = Signal(initial)
@@ -200,11 +200,11 @@ describe("update", () => {
       expect(screen.getByText(expected)).toBeInTheDocument()
       expect(log).toStrictEqual([initial])
 
-      act(() => state.write("broken"))
+      await act(() => state.write("broken"))
 
       expect(screen.getByText("failed")).toBeInTheDocument()
 
-      act(() => {
+      await act(() => {
         state.write("corrected")
         revision.write(1)
       })
@@ -213,7 +213,7 @@ describe("update", () => {
     },
   )
 
-  it("recovers a failed binding after corrected child props arrive", () => {
+  it("recovers a failed binding after corrected child props arrive", async () => {
     const revision = Signal(0)
     const title = Signal<{ toString: () => string }>("ready")
 
@@ -237,7 +237,7 @@ describe("update", () => {
 
     expect(screen.getByRole("button", { name: "0" })).toHaveAttribute("title", "ready")
 
-    act(() =>
+    await act(() =>
       title.write({
         toString() {
           throw new Error("failed")
@@ -247,7 +247,7 @@ describe("update", () => {
 
     expect(screen.getByText("failed")).toBeInTheDocument()
 
-    act(() => {
+    await act(() => {
       title.write("corrected")
       revision.write(1)
     })
@@ -255,7 +255,7 @@ describe("update", () => {
     expect(screen.getByRole("button", { name: "1" })).toHaveAttribute("title", "corrected")
   })
 
-  it("recovers from a property application failure when its bound signal changes", () => {
+  it("recovers from a property application failure when its bound signal changes", async () => {
     const log: Array<string> = []
 
     const title = Signal<{ toString: () => string }>("ready")
@@ -289,7 +289,7 @@ describe("update", () => {
     expect(screen.getByRole("button", { name: "action" })).toHaveAttribute("title", "ready")
     expect(log).toStrictEqual(["start"])
 
-    act(() => {
+    await act(() => {
       title.write({
         toString() {
           throw new Error("property failed")
@@ -300,7 +300,7 @@ describe("update", () => {
     expect(screen.getByText("failed")).toBeInTheDocument()
     expect(log).toStrictEqual(["start", "stop"])
 
-    act(() => title.write("corrected"))
+    await act(() => title.write("corrected"))
 
     expect(screen.getByRole("button", { name: "action" })).toHaveAttribute("title", "corrected")
     expect(log).toStrictEqual(["start", "stop", "start"])
@@ -346,7 +346,7 @@ describe("enclosing-boundary", () => {
     expect(screen.queryByText("loading")).not.toBeInTheDocument()
     expect(log).toStrictEqual(["read"])
 
-    act(() => promise.write(pending.promise))
+    await act(() => promise.write(pending.promise))
 
     expect(screen.getByText("loading")).toBeInTheDocument()
     expect(screen.queryByText("failed")).not.toBeInTheDocument()
@@ -362,7 +362,7 @@ describe("enclosing-boundary", () => {
     expect(screen.queryByText("loading")).not.toBeInTheDocument()
     expect(log).toStrictEqual(["read"])
 
-    act(() => broken.write(false))
+    await act(() => broken.write(false))
 
     expect(screen.getByRole("button", { name: "preview" })).toHaveAttribute("title", "corrected")
     expect(screen.getByText("settled")).toBeInTheDocument()
@@ -371,7 +371,7 @@ describe("enclosing-boundary", () => {
     expect(log).toStrictEqual(["read", "read"])
   })
 
-  it("retains an initially failed binding's dependencies when its fallback also throws", () => {
+  it("retains an initially failed binding's dependencies when its fallback also throws", async () => {
     const log: Array<string> = []
 
     const source = Signal("broken")
@@ -405,13 +405,13 @@ describe("enclosing-boundary", () => {
     expect(screen.getByText("outer failed")).toBeInTheDocument()
     expect(log).toStrictEqual(["broken"])
 
-    act(() => source.write("corrected"))
+    await act(() => source.write("corrected"))
 
     expect(screen.getByRole("button", { name: "preview" })).toHaveAttribute("title", "corrected")
     expect(log).toStrictEqual(["broken", "corrected"])
   })
 
-  it("retains a binding's failed update dependencies when its fallback also throws", () => {
+  it("retains a binding's failed update dependencies when its fallback also throws", async () => {
     const log: Array<string> = []
 
     const source = Signal("ready")
@@ -445,12 +445,12 @@ describe("enclosing-boundary", () => {
     expect(screen.getByRole("button", { name: "preview" })).toHaveAttribute("title", "ready")
     expect(log).toStrictEqual(["ready"])
 
-    act(() => source.write("broken"))
+    await act(() => source.write("broken"))
 
     expect(screen.getByText("outer failed")).toBeInTheDocument()
     expect(log).toStrictEqual(["ready", "broken"])
 
-    act(() => source.write("corrected"))
+    await act(() => source.write("corrected"))
 
     expect(screen.getByRole("button", { name: "preview" })).toHaveAttribute("title", "corrected")
     expect(log).toStrictEqual(["ready", "broken", "corrected"])
@@ -458,7 +458,9 @@ describe("enclosing-boundary", () => {
 })
 
 describe("initial", () => {
-  it("retries failed dependencies while discarding speculative refs and effects", ({ monitor }) => {
+  it("retries failed dependencies while discarding speculative refs and effects", async ({
+    monitor,
+  }) => {
     const log: Array<string> = []
 
     const broken = Signal(true)
@@ -494,7 +496,7 @@ describe("initial", () => {
     expect(element.read(monitor)).toBeNull()
     expect(log).toStrictEqual([])
 
-    act(() => broken.write(false))
+    await act(() => broken.write(false))
 
     expect(screen.getByRole("button", { name: "action" })).toHaveAttribute("title", "ready")
     expect(element.read(monitor)).toBe(screen.getByRole("button", { name: "action" }))

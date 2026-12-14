@@ -5,7 +5,7 @@ import { screen } from "@testing-library/dom"
 import { render } from "../../helpers"
 
 describe("reorder", () => {
-  it("keeps keyed identities separate from unkeyed positions during insertion and reorder", () => {
+  it("keeps keyed identities separate from unkeyed positions during insertion and reorder", async () => {
     const log: Array<string> = []
 
     const Item = ({ label }: { label: string }) => {
@@ -38,7 +38,7 @@ describe("reorder", () => {
     const fixed = screen.getByRole("button", { name: "fixed:fixed" })
     const second = screen.getByRole("button", { name: "b:b" })
 
-    act(() => {
+    await act(() => {
       children.write([
         keyed("new", () => <Item label="new" />),
         <Item label="b" />,
@@ -60,7 +60,7 @@ describe("reorder", () => {
 })
 
 describe("removal", () => {
-  it("removes keyed instances independently and keeps the first surviving unkeyed position", () => {
+  it("removes keyed instances independently and keeps the first surviving unkeyed position", async () => {
     const log: Array<string> = []
 
     const Item = ({ label }: { label: string }) => {
@@ -97,7 +97,7 @@ describe("removal", () => {
     const fixed = screen.getByRole("button", { name: "fixed:fixed" })
     const second = screen.getByRole("button", { name: "b:b" })
 
-    act(() => {
+    await act(() => {
       children.write([keyed("fixed", () => <Item label="fixed" />), <Item label="b" />])
     })
 
@@ -106,7 +106,7 @@ describe("removal", () => {
     expect(second).not.toBeInTheDocument()
     expect(log).toStrictEqual(["start:a", "start:fixed", "start:b", "stop:b"])
 
-    act(() => {
+    await act(() => {
       children.write([<Item label="b" />])
     })
 

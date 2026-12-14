@@ -30,7 +30,7 @@ describe("update", () => {
     expect(screen.getByText("loading")).toBeInTheDocument()
     expect(log).toStrictEqual(["load"])
 
-    act(() => label.write("second"))
+    await act(() => label.write("second"))
 
     expect(screen.getByText("loading")).toBeInTheDocument()
     expect(log).toStrictEqual(["load"])
@@ -42,7 +42,7 @@ describe("update", () => {
 
     expect(screen.getByText("second")).toBeInTheDocument()
 
-    act(() => label.write("third"))
+    await act(() => label.write("third"))
 
     expect(screen.getByText("third")).toBeInTheDocument()
     expect(log).toStrictEqual(["load"])

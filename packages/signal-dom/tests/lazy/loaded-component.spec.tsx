@@ -109,7 +109,7 @@ describe("update", () => {
 
     expect(screen.getByText("ready")).toBeInTheDocument()
 
-    act(() => promise.write(pending.promise))
+    await act(() => promise.write(pending.promise))
 
     expect(screen.getByText("loading")).toBeInTheDocument()
     expect(log).toStrictEqual(["load"])
@@ -161,7 +161,7 @@ describe("errors", () => {
 
     expect(screen.getByText("ready")).toBeInTheDocument()
 
-    act(() => broken.write(true))
+    await act(() => broken.write(true))
 
     expect(screen.getByText("failed")).toBeInTheDocument()
     expect(log).toStrictEqual(["load"])

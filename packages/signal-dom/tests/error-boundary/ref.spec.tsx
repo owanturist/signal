@@ -8,7 +8,7 @@ describe("initial", () => {
   it.each([
     { kind: "signal", create: (write: (value: Element | null) => void) => ({ write }) },
     { kind: "callback", create: (write: (value: Element | null) => void) => write },
-  ])("shows the fallback when a queued $kind ref assignment throws", ({ create }) => {
+  ])("shows the fallback when a queued $kind ref assignment throws", async ({ create }) => {
     const log: Array<string> = []
 
     const failure = new Error("ref failed")
@@ -33,7 +33,7 @@ describe("initial", () => {
     expect(screen.getByText("ready")).toBeInTheDocument()
     expect(log).toStrictEqual([])
 
-    act(() => undefined)
+    await act()
 
     expect(screen.getByText("failed")).toBeInTheDocument()
     expect(log).toStrictEqual(["fallback"])
@@ -41,7 +41,7 @@ describe("initial", () => {
 })
 
 describe("errors", () => {
-  it("handles a throwing old ref during replacement without repeating its detach", () => {
+  it("handles a throwing old ref during replacement without repeating its detach", async () => {
     const log: Array<unknown> = []
 
     const replaced = Signal(false)
@@ -67,7 +67,7 @@ describe("errors", () => {
 
     expect(log).toStrictEqual([["first", element]])
 
-    act(() => replaced.write(true))
+    await act(() => replaced.write(true))
 
     expect(screen.getByText("failed")).toBeInTheDocument()
     expect(log).toStrictEqual([
@@ -86,7 +86,7 @@ describe("errors", () => {
   it.each([
     { kind: "signal", create: (write: (value: Element | null) => void) => ({ write }) },
     { kind: "callback", create: (write: (value: Element | null) => void) => write },
-  ])("shows the fallback when a $kind ref throws on detach", ({ create }) => {
+  ])("shows the fallback when a $kind ref throws on detach", async ({ create }) => {
     const log: Array<Element | null> = []
 
     const active = Signal(true)
@@ -111,7 +111,7 @@ describe("errors", () => {
     expect(screen.queryByText("failed")).not.toBeInTheDocument()
     expect(log).toStrictEqual([element])
 
-    act(() => {
+    await act(() => {
       active.write(false)
     })
 
@@ -122,7 +122,7 @@ describe("errors", () => {
 })
 
 describe("update", () => {
-  it("retries after a failed detach when the parent supplies changed child props", () => {
+  it("retries after a failed detach when the parent supplies changed child props", async () => {
     const version = Signal(0)
     const ref = (element: Element | null) => {
       if (element === null) {
@@ -144,17 +144,17 @@ describe("update", () => {
 
     expect(screen.getByText("0")).toBeInTheDocument()
 
-    act(() => version.write(1))
+    await act(() => version.write(1))
 
     expect(screen.getByText("failed")).toBeInTheDocument()
 
-    act(() => version.write(2))
+    await act(() => version.write(2))
 
     expect(screen.getByText("2")).toBeInTheDocument()
     expect(screen.queryByText("failed")).not.toBeInTheDocument()
   })
 
-  it("recovers from attachment failure when the parent replaces the failing ref", () => {
+  it("recovers from attachment failure when the parent replaces the failing ref", async () => {
     const log: Array<Element | null> = []
 
     const broken = Signal(true)
@@ -183,12 +183,12 @@ describe("update", () => {
     expect(screen.getByText("ready")).toBeInTheDocument()
     expect(log).toStrictEqual([expect.any(HTMLParagraphElement)])
 
-    act(() => undefined)
+    await act()
 
     expect(screen.getByText("failed")).toBeInTheDocument()
     expect(log).toStrictEqual([expect.any(HTMLParagraphElement), null])
 
-    act(() => broken.write(false))
+    await act(() => broken.write(false))
 
     expect(log).toStrictEqual([expect.any(HTMLParagraphElement), null, screen.getByText("ready")])
   })

@@ -73,7 +73,7 @@ describe("component-render", () => {
 })
 
 describe("update", () => {
-  it("retains a returned function until its dependencies change", () => {
+  it("retains a returned function until its dependencies change", async () => {
     const tick = Signal(0)
     const source = Signal(1)
     const callbacks: Array<() => number> = []
@@ -94,17 +94,17 @@ describe("update", () => {
     expect(callbacks).toHaveLength(1)
     expect(callbacks[0]!()).toBe(2)
 
-    act(() => tick.write(1))
+    await act(() => tick.write(1))
     expect(callbacks[1]).toBe(callbacks[0])
 
-    act(() => source.write(2))
+    await act(() => source.write(2))
     expect(callbacks[2]).not.toBe(callbacks[0])
     expect(callbacks[2]!()).toBe(4)
   })
 })
 
 describe("dependency-change", () => {
-  it("recomputes when dependencies return to an earlier committed value", () => {
+  it("recomputes when dependencies return to an earlier committed value", async () => {
     const log: Array<string> = []
 
     const source = Signal("A")
@@ -124,11 +124,11 @@ describe("dependency-change", () => {
     expect(log).toStrictEqual(["A"])
     expect(screen.getByRole("paragraph")).toHaveTextContent("A")
 
-    act(() => source.write("B"))
+    await act(() => source.write("B"))
     expect(log).toStrictEqual(["A", "B"])
     expect(screen.getByRole("paragraph")).toHaveTextContent("B")
 
-    act(() => source.write("A"))
+    await act(() => source.write("A"))
     expect(log).toStrictEqual(["A", "B", "A"])
     expect(screen.getByRole("paragraph")).toHaveTextContent("A")
   })
@@ -177,15 +177,15 @@ describe("dependency-change", () => {
     expect(log).toStrictEqual(["a:first:before", "a:first:before"])
     expect(screen.getByRole("paragraph")).toHaveTextContent("a:first:before:ready:0")
 
-    act(() => tick.write(1))
+    await act(() => tick.write(1))
     expect(log).toStrictEqual(["a:first:before", "a:first:before"])
     expect(screen.getByRole("paragraph")).toHaveTextContent("a:first:before:ready:1")
 
-    act(() => label.write("b"))
+    await act(() => label.write("b"))
     expect(log).toStrictEqual(["a:first:before", "a:first:before", "b:first:before"])
     expect(screen.getByRole("paragraph")).toHaveTextContent("b:first:before:ready:1")
 
-    act(() => source.write("second"))
+    await act(() => source.write("second"))
     expect(log).toStrictEqual([
       "a:first:before",
       "a:first:before",
@@ -194,7 +194,7 @@ describe("dependency-change", () => {
     ])
     expect(screen.getByRole("paragraph")).toHaveTextContent("b:second:before:ready:1")
 
-    act(() => provided.write("after"))
+    await act(() => provided.write("after"))
     expect(log).toStrictEqual([
       "a:first:before",
       "a:first:before",
@@ -205,7 +205,7 @@ describe("dependency-change", () => {
     expect(screen.getByRole("paragraph")).toHaveTextContent("b:second:after:ready:1")
   })
 
-  it("compares copied dependency values and length with Object.is", () => {
+  it("compares copied dependency values and length with Object.is", async () => {
     const log: Array<string> = []
 
     const tick = Signal(0)
@@ -223,19 +223,19 @@ describe("dependency-change", () => {
 
     expect(log).toStrictEqual(["compute"])
 
-    act(() => tick.write(1))
+    await act(() => tick.write(1))
     expect(log).toStrictEqual(["compute"])
 
     dependencies[1] = -0
-    act(() => tick.write(2))
+    await act(() => tick.write(2))
     expect(log).toStrictEqual(["compute", "compute"])
 
     dependencies.pop()
-    act(() => tick.write(3))
+    await act(() => tick.write(3))
     expect(log).toStrictEqual(["compute", "compute", "compute"])
   })
 
-  it("snapshots indexed dependencies when the array supplies its own iterator", () => {
+  it("snapshots indexed dependencies when the array supplies its own iterator", async () => {
     const tick = Signal(0)
     const dependencies = [1]
     dependencies[Symbol.iterator] = () => [2].values()
@@ -253,13 +253,13 @@ describe("dependency-change", () => {
     expect(screen.getByText("1")).toBeInTheDocument()
 
     dependencies[0] = 2
-    act(() => tick.write(1))
+    await act(() => tick.write(1))
     expect(screen.getByText("2")).toBeInTheDocument()
   })
 })
 
 describe("if-else", () => {
-  it("recomputes when its skipped branch becomes active again", () => {
+  it("recomputes when its skipped branch becomes active again", async () => {
     const log: Array<string> = []
 
     const active = Signal(true)
@@ -277,9 +277,9 @@ describe("if-else", () => {
     const { act } = render(<App />)
 
     expect(log).toStrictEqual(["retained", "compute"])
-    act(() => active.write(false))
+    await act(() => active.write(false))
     expect(log).toStrictEqual(["retained", "compute"])
-    act(() => active.write(true))
+    await act(() => active.write(true))
     expect(log).toStrictEqual(["retained", "compute", "compute"])
   })
 })
@@ -300,7 +300,7 @@ describe("unkeyed-loop", () => {
 })
 
 describe("keyed-loop", () => {
-  it("reuses each key across reorder and recomputes removed keys when readded", () => {
+  it("reuses each key across reorder and recomputes removed keys when readded", async () => {
     const log: Array<string> = []
 
     const items = Signal<ReadonlyArray<string>>(["a", "b"])
@@ -320,17 +320,17 @@ describe("keyed-loop", () => {
 
     expect(container).toHaveTextContent("AB")
     expect(log).toStrictEqual(["a", "b"])
-    act(() => items.write(["b", "a"]))
+    await act(() => items.write(["b", "a"]))
     expect(container).toHaveTextContent("BA")
     expect(log).toStrictEqual(["a", "b"])
-    act(() => items.write(["b"]))
+    await act(() => items.write(["b"]))
     expect(container).toHaveTextContent("B")
-    act(() => items.write(["a", "b"]))
+    await act(() => items.write(["a", "b"]))
     expect(container).toHaveTextContent("AB")
     expect(log).toStrictEqual(["a", "b", "a"])
   })
 
-  it("invalidates only the affected key and disconnects removed keys", () => {
+  it("invalidates only the affected key and disconnects removed keys", async () => {
     const log: Array<string> = []
 
     const first = Signal("A")
@@ -357,21 +357,21 @@ describe("keyed-loop", () => {
     expect(container).toHaveTextContent("AB")
     expect(log).toStrictEqual(["render", "a", "b"])
 
-    act(() => second.write("C"))
+    await act(() => second.write("C"))
     expect(container).toHaveTextContent("AC")
     expect(log).toStrictEqual(["render", "a", "b", "render", "b"])
 
-    act(() => items.write([b]))
+    await act(() => items.write([b]))
     expect(container).toHaveTextContent("C")
     expect(log).toStrictEqual(["render", "a", "b", "render", "b", "render"])
 
-    act(() => first.write("unused"))
+    await act(() => first.write("unused"))
     expect(log).toStrictEqual(["render", "a", "b", "render", "b", "render"])
   })
 })
 
 describe("cancellation", () => {
-  it("keeps the committed cache when a replacement factory run suspends", () => {
+  it("keeps the committed cache when a replacement factory run suspends", async () => {
     const log: Array<string> = []
 
     const label = Signal("first")
@@ -398,15 +398,15 @@ describe("cancellation", () => {
 
     expect(screen.getByText("first")).toBeInTheDocument()
     expect(log).toStrictEqual(["first"])
-    act(() => label.write("pending"))
+    await act(() => label.write("pending"))
     expect(screen.getByText("loading")).toBeInTheDocument()
     expect(log).toStrictEqual(["first", "pending"])
-    act(() => label.write("first"))
+    await act(() => label.write("first"))
     expect(screen.getByText("first")).toBeInTheDocument()
     expect(log).toStrictEqual(["first", "pending"])
   })
 
-  it("retries suspended content when a reused memo is invalidated", () => {
+  it("retries suspended content when a reused memo is invalidated", async () => {
     const source = Signal("first")
     const suspend = Signal(false)
     const pending = deferred<never>()
@@ -427,10 +427,10 @@ describe("cancellation", () => {
 
     expect(screen.getByText("first")).toBeInTheDocument()
 
-    act(() => suspend.write(true))
+    await act(() => suspend.write(true))
     expect(screen.getByText("loading")).toBeInTheDocument()
 
-    act(() => source.write("second"))
+    await act(() => source.write("second"))
     expect(screen.getByText("second")).toBeInTheDocument()
   })
 })
@@ -577,7 +577,7 @@ describe("event-handler", () => {
 })
 
 describe("render-callback-prop", () => {
-  it("retains the executing child's cached value", () => {
+  it("retains the executing child's cached value", async () => {
     const log: Array<string> = []
 
     const tick = Signal(0)
@@ -600,7 +600,7 @@ describe("render-callback-prop", () => {
     const { act } = render(<App />)
 
     expect(log).toStrictEqual(["compute"])
-    act(() => tick.write(1))
+    await act(() => tick.write(1))
     expect(log).toStrictEqual(["compute"])
   })
 })
@@ -644,7 +644,7 @@ describe("unmount", () => {
     expect(callback).not.toHaveBeenCalled()
   })
 
-  it("starts with a fresh cache when its component remounts", () => {
+  it("starts with a fresh cache when its component remounts", async () => {
     const log: Array<string> = []
 
     const active = Signal(true)
@@ -660,11 +660,11 @@ describe("unmount", () => {
     const { act } = render(<App />)
 
     expect(log).toStrictEqual(["first"])
-    act(() => active.write(false))
+    await act(() => active.write(false))
     expect(log).toStrictEqual(["first"])
-    act(() => source.write("second"))
+    await act(() => source.write("second"))
     expect(log).toStrictEqual(["first"])
-    act(() => active.write(true))
+    await act(() => active.write(true))
     expect(log).toStrictEqual(["first", "second"])
   })
 })
@@ -683,7 +683,7 @@ describe("errors", () => {
     expect(factory).not.toHaveBeenCalled()
   })
 
-  it("retries a failed factory when a signal it read changes", () => {
+  it("retries a failed factory when a signal it read changes", async () => {
     const source = Signal(false)
 
     const App = () => {
@@ -704,11 +704,11 @@ describe("errors", () => {
 
     expect(screen.getByText("failed")).toBeInTheDocument()
 
-    act(() => source.write(true))
+    await act(() => source.write(true))
     expect(screen.getByText("ready")).toBeInTheDocument()
   })
 
-  it("retries failed content when a cached memo is invalidated", () => {
+  it("retries failed content when a cached memo is invalidated", async () => {
     const source = Signal(false)
     const active = Signal(false)
 
@@ -728,14 +728,14 @@ describe("errors", () => {
 
     expect(screen.getByText("ready")).toBeInTheDocument()
 
-    act(() => active.write(true))
+    await act(() => active.write(true))
     expect(screen.getByText("failed")).toBeInTheDocument()
 
-    act(() => source.write(true))
+    await act(() => source.write(true))
     expect(screen.getByText("ready")).toBeInTheDocument()
   })
 
-  it("retries a locally caught factory failure when its tracked read changes", () => {
+  it("retries a locally caught factory failure when its tracked read changes", async () => {
     const source = Signal(false)
 
     const App = () => {
@@ -756,13 +756,13 @@ describe("errors", () => {
 
     expect(screen.getByText("failed")).toBeInTheDocument()
 
-    act(() => source.write(true))
+    await act(() => source.write(true))
     expect(screen.getByText("ready")).toBeInTheDocument()
   })
 })
 
 describe("signal-write", () => {
-  it("coalesces a tracked write and an explicit dependency change", () => {
+  it("coalesces a tracked write and an explicit dependency change", async () => {
     const log: Array<string> = []
 
     const source = Signal("first")
@@ -784,7 +784,7 @@ describe("signal-write", () => {
     expect(screen.getByText("a:first")).toBeInTheDocument()
     expect(log).toStrictEqual(["a:first"])
 
-    act(() => {
+    await act(() => {
       source.write("second")
       label.write("b")
     })
@@ -792,7 +792,7 @@ describe("signal-write", () => {
     expect(log).toStrictEqual(["a:first", "b:second"])
   })
 
-  it("replaces tracked reads when factory branching changes", () => {
+  it("replaces tracked reads when factory branching changes", async () => {
     const log: Array<string> = []
 
     const active = Signal(true)
@@ -818,19 +818,19 @@ describe("signal-write", () => {
     expect(screen.getByText("first")).toBeInTheDocument()
     expect(log).toStrictEqual(["render"])
 
-    act(() => active.write(false))
+    await act(() => active.write(false))
     expect(screen.getByText("second")).toBeInTheDocument()
     expect(log).toStrictEqual(["render", "render"])
 
-    act(() => first.write("unused"))
+    await act(() => first.write("unused"))
     expect(log).toStrictEqual(["render", "render"])
 
-    act(() => second.write("updated"))
+    await act(() => second.write("updated"))
     expect(screen.getByText("updated")).toBeInTheDocument()
     expect(log).toStrictEqual(["render", "render", "render"])
   })
 
-  it("tracks only the signals reached by a factory loop", () => {
+  it("tracks only the signals reached by a factory loop", async () => {
     const log: Array<string> = []
 
     const first = Signal("a")
@@ -856,21 +856,21 @@ describe("signal-write", () => {
     expect(screen.getByText("ab")).toBeInTheDocument()
     expect(log).toStrictEqual(["ab"])
 
-    act(() => items.write([second]))
+    await act(() => items.write([second]))
     expect(screen.getByText("b")).toBeInTheDocument()
     expect(log).toStrictEqual(["ab", "b"])
 
-    act(() => first.write("unused"))
+    await act(() => first.write("unused"))
     expect(log).toStrictEqual(["ab", "b"])
 
-    act(() => second.write("c"))
+    await act(() => second.write("c"))
     expect(screen.getByText("c")).toBeInTheDocument()
     expect(log).toStrictEqual(["ab", "b", "c"])
   })
 })
 
 describe("early-return", () => {
-  it("disconnects skipped memos and reads the latest value when reached again", () => {
+  it("disconnects skipped memos and reads the latest value when reached again", async () => {
     const log: Array<string> = []
 
     const active = Signal(true)
@@ -890,21 +890,21 @@ describe("early-return", () => {
     expect(screen.getByText("first")).toBeInTheDocument()
     expect(log).toStrictEqual(["render"])
 
-    act(() => active.write(false))
+    await act(() => active.write(false))
     expect(screen.queryByText("first")).not.toBeInTheDocument()
     expect(log).toStrictEqual(["render", "render"])
 
-    act(() => source.write("second"))
+    await act(() => source.write("second"))
     expect(log).toStrictEqual(["render", "render"])
 
-    act(() => active.write(true))
+    await act(() => active.write(true))
     expect(screen.getByText("second")).toBeInTheDocument()
     expect(log).toStrictEqual(["render", "render", "render"])
   })
 })
 
 describe("memo-comparator", () => {
-  it("rejects before invoking the factory", () => {
+  it("rejects before invoking the factory", async () => {
     const factory = vi.fn(() => true)
     const Child = memo(
       () => null,
@@ -914,7 +914,7 @@ describe("memo-comparator", () => {
 
     const { rerender } = render(<Child />)
 
-    expect(() => rerender(<Child />)).toThrow(USE_MEMO_IN_MEMO_COMPARATOR_ERROR)
+    await expect(rerender(<Child />)).rejects.toThrow(USE_MEMO_IN_MEMO_COMPARATOR_ERROR)
     expect(factory).not.toHaveBeenCalled()
   })
 })

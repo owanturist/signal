@@ -300,7 +300,7 @@ describe("standalone-call", () => {
 })
 
 describe("render-callback-prop", () => {
-  it("registers with the executing child's lifetime and providers", () => {
+  it("registers with the executing child's lifetime and providers", async () => {
     const events: Array<() => string> = []
     const Label = createContext<string>()
 
@@ -323,8 +323,8 @@ describe("render-callback-prop", () => {
     assert.isDefined(first)
     expect(first()).toBe("child")
 
-    rerender(<App visible={false} />)
-    rerender(<App visible={true} />)
+    await rerender(<App visible={false} />)
+    await rerender(<App visible={true} />)
 
     expect(events[1]).not.toBe(first)
     expect(events[1]?.()).toBe("child")
@@ -367,7 +367,7 @@ describe("without-compiler", () => {
 })
 
 describe("memo-comparator", () => {
-  it("rejects registration", () => {
+  it("rejects registration", async () => {
     const App = memo(
       ({ value }: { value: string }) => <p>{value}</p>,
       () => {
@@ -379,12 +379,12 @@ describe("memo-comparator", () => {
 
     const { rerender } = render(<App value="A" />)
 
-    expect(() => rerender(<App value="B" />)).toThrow(USE_EVENT_IN_MEMO_COMPARATOR_ERROR)
+    await expect(rerender(<App value="B" />)).rejects.toThrow(USE_EVENT_IN_MEMO_COMPARATOR_ERROR)
   })
 })
 
 describe("if-else", () => {
-  it("retires the omitted registration and gives the reactivated branch a fresh lifetime", () => {
+  it("retires the omitted registration and gives the reactivated branch a fresh lifetime", async () => {
     const events: Array<() => string> = []
 
     const App = ({ active, value }: { active: boolean; value: string }) => {
@@ -400,18 +400,18 @@ describe("if-else", () => {
     expect(events).toStrictEqual([first])
     expect(first()).toBe("A")
 
-    rerender(<App active={false} value="B" />)
+    await rerender(<App active={false} value="B" />)
     expect(events).toStrictEqual([first])
     expect(first()).toBe("A")
 
-    rerender(<App active={true} value="B" />)
+    await rerender(<App active={true} value="B" />)
     const [, second] = events
     assert.isDefined(second)
     expect(events).toStrictEqual([first, second])
     expect(second).not.toBe(first)
     expect(second()).toBe("B")
 
-    rerender(<App active={true} value="C" />)
+    await rerender(<App active={true} value="C" />)
     expect(events).toStrictEqual([first, second, second])
     expect(second()).toBe("C")
     expect(first()).toBe("A")
@@ -492,7 +492,7 @@ describe("if-else", () => {
 })
 
 describe("early-return", () => {
-  it("preserves the registration before the return and renews the skipped registration", () => {
+  it("preserves the registration before the return and renews the skipped registration", async () => {
     const early: Array<() => string> = []
     const late: Array<() => string> = []
 
@@ -509,12 +509,12 @@ describe("early-return", () => {
     expect(early[0]?.()).toBe("early A")
     expect(late[0]?.()).toBe("late A")
 
-    rerender(<App stop={true} value="B" />)
+    await rerender(<App stop={true} value="B" />)
     expect(early[1]).toBe(early[0])
     expect(early[0]?.()).toBe("early B")
     expect(late).toHaveLength(1)
 
-    rerender(<App stop={false} value="C" />)
+    await rerender(<App stop={false} value="C" />)
     expect(early[2]).toBe(early[0])
     expect(late[1]).not.toBe(late[0])
     expect(late[1]?.()).toBe("late C")
@@ -537,7 +537,7 @@ describe("unkeyed-loop", () => {
 })
 
 describe("keyed-loop", () => {
-  it("retains events across reorders and gives re-added keys independent lifetimes", () => {
+  it("retains events across reorders and gives re-added keys independent lifetimes", async () => {
     const events = new Map<string, () => string>()
 
     const App = ({ keys, value }: { keys: Array<string>; value: string }) =>
@@ -559,17 +559,17 @@ describe("keyed-loop", () => {
     expect(a()).toBe("a:1")
     expect(b()).toBe("b:1")
 
-    rerender(<App keys={["b", "a"]} value="2" />)
+    await rerender(<App keys={["b", "a"]} value="2" />)
     expect(events.get("a")).toBe(a)
     expect(events.get("b")).toBe(b)
     expect(a()).toBe("a:2")
     expect(b()).toBe("b:2")
 
-    rerender(<App keys={["b"]} value="3" />)
+    await rerender(<App keys={["b"]} value="3" />)
     expect(a()).toBe("a:2")
     expect(b()).toBe("b:3")
 
-    rerender(<App keys={["a", "b"]} value="4" />)
+    await rerender(<App keys={["a", "b"]} value="4" />)
     expect(events.get("a")).not.toBe(a)
     expect(events.get("a")?.()).toBe("a:4")
     expect(a()).toBe("a:2")
@@ -639,7 +639,7 @@ describe("update", () => {
     expect(saved).not.toHaveBeenCalled()
     expect(first()).toBe("A")
 
-    act(() => {
+    await act(() => {
       value.write("B")
       expect(first()).toBe("A")
     })
@@ -709,7 +709,7 @@ describe("cancellation", () => {
       assert.isDefined(original)
       expect(original()).toBe("A")
 
-      rerender(<App value="B" />)
+      await rerender(<App value="B" />)
       expect(screen.getByText("loading")).toBeInTheDocument()
       expect(original()).toBe("A")
 
@@ -721,13 +721,13 @@ describe("cancellation", () => {
       expect(screen.getByText("B")).toBeInTheDocument()
       expect(original()).toBe(active ? "B" : "A")
 
-      rerender(<App value="A" />)
+      await rerender(<App value="A" />)
       expect(events.at(-1) === original).toBe(active)
       expect(events.at(-1)?.()).toBe("A")
     },
   )
 
-  it("discards a staged callback if DOM application fails", () => {
+  it("discards a staged callback if DOM application fails", async () => {
     const events: Array<() => string> = []
 
     const Content = ({ value }: { value: string }) => {
@@ -753,7 +753,7 @@ describe("cancellation", () => {
     assert.isDefined(first)
     expect(first()).toBe("A")
 
-    rerender(<App value="B" />)
+    await rerender(<App value="B" />)
 
     expect(screen.getByText("failed")).toBeInTheDocument()
     expect(events[1]).toBe(first)

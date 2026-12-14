@@ -87,7 +87,7 @@ describe("update", () => {
       expect(screen.queryByText("loading")).not.toBeInTheDocument()
       expect(log).toStrictEqual(["missing"])
 
-      act(() => {
+      await act(() => {
         selected.write("pending")
       })
 
@@ -104,14 +104,14 @@ describe("update", () => {
       expect(screen.queryByText("loading")).not.toBeInTheDocument()
       expect(log).toStrictEqual(["missing", "pending", "pending"])
 
-      act(() => {
+      await act(() => {
         selected.write("missing")
       })
 
       expect(screen.getByText("failed")).toBeInTheDocument()
       expect(log).toStrictEqual(["missing", "pending", "pending", "missing"])
 
-      act(() => {
+      await act(() => {
         selected.write("ready")
       })
 
@@ -124,7 +124,7 @@ describe("update", () => {
 })
 
 describe("unmount", () => {
-  it("recovers and disposes one failed root without affecting another shared-promise consumer", () => {
+  it("recovers and disposes one failed root without affecting another shared-promise consumer", async () => {
     const log: Array<string> = []
 
     const failed = Promise.resolve("unused")
@@ -160,14 +160,14 @@ describe("unmount", () => {
     expect(screen.getByText("second failed")).toBeInTheDocument()
     expect(log).toStrictEqual(["first", "second"])
 
-    first.act(() => source.write(ready))
+    const firstUpdate = first.act(() => source.write(ready))
 
     expect(screen.getByText("first:ready")).toBeInTheDocument()
     expect(screen.getByText("second failed")).toBeInTheDocument()
     expect(log).toStrictEqual(["first", "second", "first"])
 
     second.unmount()
-    second.act(() => undefined)
+    await Promise.all([firstUpdate, second.act()])
 
     expect(screen.getByText("first:ready")).toBeInTheDocument()
     expect(screen.queryByText("second failed")).not.toBeInTheDocument()

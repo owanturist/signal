@@ -4,7 +4,7 @@ import { Signal } from "@owanturist/signal"
 import { act, mount, use, useEffect } from "@owanturist/signal-dom"
 
 describe("component-render", () => {
-  it("runs after every render with the current closure", () => {
+  it("runs after every render with the current closure", async () => {
     const log: Array<number> = []
 
     const tick = Signal(0)
@@ -23,7 +23,7 @@ describe("component-render", () => {
 
     expect(log).toStrictEqual([0])
 
-    act(root, () => {
+    await act(root, () => {
       tick.write(1)
     })
 

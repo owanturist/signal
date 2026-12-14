@@ -64,6 +64,6 @@ describe("callback-failure", () => {
     gate.reject(failure)
     await rejected
 
-    expect(() => act(() => undefined)).not.toThrow()
+    await expect(act()).resolves.toBeUndefined()
   })
 })

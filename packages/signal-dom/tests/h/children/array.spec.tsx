@@ -22,7 +22,7 @@ describe("initial", () => {
 })
 
 describe("same-identity", () => {
-  it("updates nested arrays while retaining keyed siblings in their array region", () => {
+  it("updates nested arrays while retaining keyed siblings in their array region", async () => {
     const reversed = Signal(false)
 
     const App = () => (
@@ -54,7 +54,7 @@ describe("same-identity", () => {
 
     expect(screen.getAllByRole("button")).toStrictEqual([first, second])
 
-    act(() => reversed.write(true))
+    await act(() => reversed.write(true))
 
     expect(screen.getAllByRole("button")).toStrictEqual([second, first])
   })

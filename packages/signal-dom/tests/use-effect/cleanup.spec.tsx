@@ -4,11 +4,11 @@ import { Signal } from "@owanturist/signal"
 import { act, keyed, mount, use, useEffect } from "@owanturist/signal-dom"
 
 const DUPLICATE_HOOK_IDENTITY_ERROR = new Error(
-  'Duplicate hook identity ["tests/use-effect/cleanup.spec.tsx:203:9","effect"]. Wrap repeated calls in "keyed" with a distinct key for each call.',
+  'Duplicate hook identity ["tests/use-effect/cleanup.spec.tsx:207:9","effect"]. Wrap repeated calls in "keyed" with a distinct key for each call.',
 )
 
 describe("update", () => {
-  it("keeps cleanup reads untracked on rerun", ({ monitor }) => {
+  it("keeps cleanup reads untracked on rerun", async ({ monitor }) => {
     const log: Array<string> = []
 
     const source = Signal(0)
@@ -32,13 +32,13 @@ describe("update", () => {
 
     expect(log).toStrictEqual(["render", "start:0"])
 
-    act(root, () => {
+    await act(root, () => {
       source.write(1)
     })
 
     expect(log).toStrictEqual(["render", "start:0", "stop:10", "start:1"])
 
-    act(root, () => {
+    await act(root, () => {
       cleanupSource.write(11)
     })
 
@@ -49,7 +49,9 @@ describe("update", () => {
 })
 
 describe("unmount", () => {
-  it("reads the latest value with the untracked monitor during final cleanup", ({ monitor }) => {
+  it("reads the latest value with the untracked monitor during final cleanup", async ({
+    monitor,
+  }) => {
     const log: Array<number> = []
 
     const source = Signal(10)
@@ -70,7 +72,7 @@ describe("unmount", () => {
 
     expect(log).toStrictEqual([])
 
-    act(root, () => {
+    await act(root, () => {
       source.write(11)
     })
 
@@ -83,7 +85,9 @@ describe("unmount", () => {
 })
 
 describe("if-else", () => {
-  it("executes only the selected cleanup branch with current untracked values", ({ monitor }) => {
+  it("executes only the selected cleanup branch with current untracked values", async ({
+    monitor,
+  }) => {
     const log: Array<string> = []
 
     const tick = Signal(0)
@@ -114,11 +118,11 @@ describe("if-else", () => {
 
     expect(log).toStrictEqual(["render"])
 
-    act(root, () => tick.write(1))
+    await act(root, () => tick.write(1))
 
     expect(log).toStrictEqual(["render", "first:1"])
 
-    act(root, () => {
+    await act(root, () => {
       selected.write(false)
       first.write(10)
       second.write(20)
@@ -126,11 +130,11 @@ describe("if-else", () => {
 
     expect(log).toStrictEqual(["render", "first:1"])
 
-    act(root, () => tick.write(2))
+    await act(root, () => tick.write(2))
 
     expect(log).toStrictEqual(["render", "first:1", "second:20"])
 
-    act(root, () => second.write(30))
+    await act(root, () => second.write(30))
 
     expect(log).toStrictEqual(["render", "first:1", "second:20"])
 
@@ -141,7 +145,7 @@ describe("if-else", () => {
 })
 
 describe("early-return", () => {
-  it("skips cleanup work without subscribing or preventing the replacement listener", ({
+  it("skips cleanup work without subscribing or preventing the replacement listener", async ({
     monitor,
   }) => {
     const log: Array<string> = []
@@ -174,18 +178,18 @@ describe("early-return", () => {
 
     expect(log).toStrictEqual(["render", "start:0"])
 
-    act(root, () => tick.write(1))
+    await act(root, () => tick.write(1))
 
     expect(log).toStrictEqual(["render", "start:0", "skip", "start:1"])
 
-    act(root, () => {
+    await act(root, () => {
       active.write(true)
       source.write(2)
     })
 
     expect(log).toStrictEqual(["render", "start:0", "skip", "start:1"])
 
-    act(root, () => tick.write(2))
+    await act(root, () => tick.write(2))
 
     expect(log).toStrictEqual(["render", "start:0", "skip", "start:1", "stop:2", "start:2"])
 
@@ -215,7 +219,7 @@ describe("unkeyed-loop", () => {
     expect(log).toStrictEqual([])
   })
 
-  it("keeps repeated cleanup reads untracked and does not repeat work after disposal", () => {
+  it("keeps repeated cleanup reads untracked and does not repeat work after disposal", async () => {
     const log: Array<unknown> = []
 
     const tick = Signal(0)
@@ -242,7 +246,7 @@ describe("unkeyed-loop", () => {
 
     expect(log).toStrictEqual(["render"])
 
-    act(root, () => {
+    await act(root, () => {
       first.write(10)
       second.write(20)
       sources.write([second, first])
@@ -250,11 +254,11 @@ describe("unkeyed-loop", () => {
 
     expect(log).toStrictEqual(["render"])
 
-    act(root, () => tick.write(1))
+    await act(root, () => tick.write(1))
 
     expect(log).toStrictEqual(["render", 20, 10])
 
-    act(root, () => first.write(11))
+    await act(root, () => first.write(11))
 
     expect(log).toStrictEqual(["render", 20, 10])
 
@@ -269,7 +273,7 @@ describe("unkeyed-loop", () => {
 })
 
 describe("keyed-loop", () => {
-  it("cleans only the conditionally omitted hook inside a retained item", () => {
+  it("cleans only the conditionally omitted hook inside a retained item", async () => {
     const log: Array<string> = []
 
     const active = Signal(true)
@@ -299,15 +303,15 @@ describe("keyed-loop", () => {
 
     expect(log).toStrictEqual([])
 
-    act(root, () => active.write(false))
+    await act(root, () => active.write(false))
 
     expect(log).toStrictEqual(["first"])
 
-    act(root, () => active.write(true))
+    await act(root, () => active.write(true))
 
     expect(log).toStrictEqual(["first"])
 
-    act(root, () => active.write(false))
+    await act(root, () => active.write(false))
 
     expect(log).toStrictEqual(["first", "first"])
 

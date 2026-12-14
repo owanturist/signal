@@ -42,7 +42,7 @@ describe("same-identity", () => {
 
     expect(container).toHaveTextContent("a:1b:0")
 
-    act(() => {
+    await act(() => {
       items.write(["b", "a"])
     })
 
@@ -55,7 +55,7 @@ describe("same-identity", () => {
 })
 
 describe("reorder", () => {
-  it("moves keyed component ranges and cleans up only removed components", () => {
+  it("moves keyed component ranges and cleans up only removed components", async () => {
     const log: Array<string> = []
 
     const items = Signal(["a", "b"])
@@ -84,7 +84,7 @@ describe("reorder", () => {
     const first = screen.getByText("a")
     const second = screen.getByText("b")
 
-    act(() => {
+    await act(() => {
       items.write(["b", "a"])
     })
 
@@ -93,7 +93,7 @@ describe("reorder", () => {
     expect(screen.getAllByText(ROW_LABEL)[1]).toBe(first)
     expect(log).toStrictEqual(["start:a", "start:b"])
 
-    act(() => {
+    await act(() => {
       items.write(["b"])
     })
 
@@ -105,7 +105,7 @@ describe("reorder", () => {
 })
 
 describe("empty-region", () => {
-  it("retains its position when becoming visible without a parent render", () => {
+  it("retains its position when becoming visible without a parent render", async () => {
     const log: Array<string> = []
 
     const mode = Signal(0)
@@ -133,7 +133,7 @@ describe("empty-region", () => {
     expect(container).toHaveTextContent("beforeafter")
     expect(log).toStrictEqual(["parent"])
 
-    act(() => {
+    await act(() => {
       mode.write(1)
     })
 
@@ -141,14 +141,14 @@ describe("empty-region", () => {
     expect(screen.queryByText("middle")).toBeNull()
     expect(log).toStrictEqual(["parent"])
 
-    act(() => {
+    await act(() => {
       mode.write(2)
     })
 
     expect(container).toHaveTextContent("beforemiddleafter")
     expect(screen.getByText("middle")).toHaveTextContent("middle")
 
-    act(() => {
+    await act(() => {
       mode.write(0)
     })
 
@@ -159,7 +159,7 @@ describe("empty-region", () => {
     unmount()
   })
 
-  it("moves empty keyed ranges before they become visible", () => {
+  it("moves empty keyed ranges before they become visible", async () => {
     const items = Signal(["a", "b"])
     const active = Signal(false)
 
@@ -171,13 +171,13 @@ describe("empty-region", () => {
 
     expect(container).toHaveTextContent("")
 
-    act(() => {
+    await act(() => {
       items.write(["b", "a"])
     })
 
     expect(container).toHaveTextContent("")
 
-    act(() => {
+    await act(() => {
       active.write(true)
     })
 

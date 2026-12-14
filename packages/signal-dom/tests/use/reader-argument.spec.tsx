@@ -27,7 +27,7 @@ import { readReader } from "../fixtures/uncompiled"
 import { render, text } from "../helpers"
 
 describe("component-render", () => {
-  it("supplies a reactive monitor and tracks every source read", ({ monitor }) => {
+  it("supplies a reactive monitor and tracks every source read", async ({ monitor }) => {
     const log: Array<number> = []
 
     const first = Signal(1)
@@ -53,14 +53,14 @@ describe("component-render", () => {
     expect(text(root)).toBe("3")
     expect(log).toStrictEqual([3])
 
-    act(root, () => {
+    await act(root, () => {
       first.write(3)
     })
 
     expect(text(root)).toBe("5")
     expect(log).toStrictEqual([3, 5])
 
-    act(root, () => {
+    await act(root, () => {
       second.write(4)
     })
 
@@ -83,7 +83,7 @@ describe("component-render", () => {
   })
   it.each([{ value: undefined }, { value: null }, { value: "metadata" }])(
     "reads and tracks a reader with noncallable then metadata: $value",
-    ({ value: then }) => {
+    async ({ value: then }) => {
       const log: Array<number> = []
 
       const first = Signal(1)
@@ -104,7 +104,7 @@ describe("component-render", () => {
       expect(screen.getByText("3")).toBeInTheDocument()
       expect(log).toStrictEqual([3])
 
-      act(() => {
+      await act(() => {
         first.write(3)
         second.write(4)
       })
@@ -116,7 +116,7 @@ describe("component-render", () => {
 })
 
 describe("use-reader-callback (use(reader))", () => {
-  it("shares the caller monitor across nested readers and subsequent reads", () => {
+  it("shares the caller monitor across nested readers and subsequent reads", async () => {
     const log: Array<number> = []
 
     const first = Signal(1)
@@ -142,21 +142,21 @@ describe("use-reader-callback (use(reader))", () => {
     expect(screen.getByText("3")).toBeInTheDocument()
     expect(log).toStrictEqual([3])
 
-    act(() => {
+    await act(() => {
       first.write(3)
     })
 
     expect(screen.getByText("5")).toBeInTheDocument()
     expect(log).toStrictEqual([3, 5])
 
-    act(() => {
+    await act(() => {
       second.write(4)
     })
 
     expect(screen.getByText("7")).toBeInTheDocument()
     expect(log).toStrictEqual([3, 5, 7])
 
-    act(() => {
+    await act(() => {
       tail.write(1)
     })
 
@@ -164,7 +164,7 @@ describe("use-reader-callback (use(reader))", () => {
     expect(log).toStrictEqual([3, 5, 7, 8])
   })
 
-  it("preserves render tracking after a caught nested failure", () => {
+  it("preserves render tracking after a caught nested failure", async () => {
     const log: Array<unknown> = []
 
     const source = Signal(1)
@@ -191,7 +191,7 @@ describe("use-reader-callback (use(reader))", () => {
     expect(log).toStrictEqual([1])
     expect(() => use(() => 1)).toThrow(MISSING_USE_MONITOR_ERROR)
 
-    act(() => {
+    await act(() => {
       source.write(2)
     })
 
@@ -199,7 +199,7 @@ describe("use-reader-callback (use(reader))", () => {
     expect(log).toStrictEqual([1, 2])
   })
 
-  it("preserves effect tracking after a caught nested failure", () => {
+  it("preserves effect tracking after a caught nested failure", async () => {
     const log: Array<unknown> = []
 
     const source = Signal(1)
@@ -227,7 +227,7 @@ describe("use-reader-callback (use(reader))", () => {
     expect(log).toStrictEqual(["render", 1])
     expect(() => use(() => 1)).toThrow(MISSING_USE_MONITOR_ERROR)
 
-    act(() => {
+    await act(() => {
       source.write(2)
     })
 
@@ -236,7 +236,7 @@ describe("use-reader-callback (use(reader))", () => {
 })
 
 describe("use-ref-initializer (useRef(init))", () => {
-  it("shares the untracked monitor across nested readers and restores render tracking", ({
+  it("shares the untracked monitor across nested readers and restores render tracking", async ({
     monitor,
   }) => {
     const log: Array<string> = []
@@ -265,7 +265,7 @@ describe("use-ref-initializer (useRef(init))", () => {
     expect(screen.getByText("3")).toBeInTheDocument()
     expect(log).toStrictEqual(["init", "render:0"])
 
-    act(() => {
+    await act(() => {
       first.write(10)
       second.write(20)
     })
@@ -273,7 +273,7 @@ describe("use-ref-initializer (useRef(init))", () => {
     expect(screen.getByText("3")).toBeInTheDocument()
     expect(log).toStrictEqual(["init", "render:0"])
 
-    act(() => tick.write(1))
+    await act(() => tick.write(1))
 
     expect(screen.getByText("3")).toBeInTheDocument()
     expect(log).toStrictEqual(["init", "render:0", "render:1"])
@@ -281,7 +281,7 @@ describe("use-ref-initializer (useRef(init))", () => {
 })
 
 describe("effect-callback", () => {
-  it("tracks every source read without subscribing the component", ({ monitor }) => {
+  it("tracks every source read without subscribing the component", async ({ monitor }) => {
     const log: Array<string> = []
 
     const first = Signal(1)
@@ -301,13 +301,13 @@ describe("effect-callback", () => {
 
     expect(log).toStrictEqual(["render", "effect:3"])
 
-    act(root, () => {
+    await act(root, () => {
       first.write(3)
     })
 
     expect(log).toStrictEqual(["render", "effect:3", "effect:5"])
 
-    act(root, () => {
+    await act(root, () => {
       second.write(4)
     })
 
@@ -335,7 +335,7 @@ describe("effect-callback", () => {
 })
 
 describe("effect-cleanup", () => {
-  it("reads current sources without subscribing on rerun or unmount", ({ monitor }) => {
+  it("reads current sources without subscribing on rerun or unmount", async ({ monitor }) => {
     const log: Array<unknown> = []
 
     const source = Signal(10)
@@ -362,19 +362,19 @@ describe("effect-cleanup", () => {
 
     expect(log).toStrictEqual(["render"])
 
-    act(() => {
+    await act(() => {
       source.write(11)
     })
 
     expect(log).toStrictEqual(["render"])
 
-    act(() => {
+    await act(() => {
       trigger.write(1)
     })
 
     expect(log).toStrictEqual(["render", 11])
 
-    act(() => {
+    await act(() => {
       source.write(12)
     })
 
@@ -387,7 +387,7 @@ describe("effect-cleanup", () => {
 })
 
 describe("dom-ref-callback", () => {
-  it("keeps reads untracked on attach and detach", ({ monitor }) => {
+  it("keeps reads untracked on attach and detach", async ({ monitor }) => {
     const log: Array<unknown> = []
 
     const source = Signal(1)
@@ -414,7 +414,7 @@ describe("dom-ref-callback", () => {
     expect(screen.getByText("ready")).toBeInTheDocument()
     expect(log).toStrictEqual(["render", monitor, 1])
 
-    act(() => {
+    await act(() => {
       source.write(2)
     })
 
@@ -426,7 +426,7 @@ describe("dom-ref-callback", () => {
     expect(log).toStrictEqual(["render", monitor, 1, monitor, 2])
   })
 
-  it("keeps nested reads untracked on attach and detach", ({ monitor }) => {
+  it("keeps nested reads untracked on attach and detach", async ({ monitor }) => {
     const log: Array<unknown> = []
 
     const source = Signal(1)
@@ -453,7 +453,7 @@ describe("dom-ref-callback", () => {
     expect(screen.getByText("ready")).toBeInTheDocument()
     expect(log).toStrictEqual(["render", monitor, 1])
 
-    act(() => {
+    await act(() => {
       source.write(2)
     })
 
@@ -465,7 +465,7 @@ describe("dom-ref-callback", () => {
     expect(log).toStrictEqual(["render", monitor, 1, monitor, 2])
   })
 
-  it("restores untracked reads after a caught nested reader failure", ({ monitor }) => {
+  it("restores untracked reads after a caught nested reader failure", async ({ monitor }) => {
     const log: Array<unknown> = []
 
     const source = Signal(1)
@@ -501,7 +501,7 @@ describe("dom-ref-callback", () => {
     expect(screen.getByText("ready")).toBeInTheDocument()
     expect(log).toStrictEqual(["render", 1])
 
-    act(() => {
+    await act(() => {
       source.write(2)
     })
 
@@ -510,6 +510,7 @@ describe("dom-ref-callback", () => {
     unmount()
 
     expect(log).toStrictEqual(["render", 1, 2])
+    // biome-ignore lint/plugin/@owanturist/signal-dom/no-use-in-deferred-callback: Verify monitor restoration after the update.
     expect(() => use((current) => current)).toThrow(MISSING_USE_MONITOR_ERROR)
   })
 })
@@ -556,7 +557,7 @@ describe("event-handler", () => {
     // biome-ignore lint/plugin/@owanturist/signal-dom/no-use-in-deferred-callback: Verify that the deferred read fails without a monitor.
     expect(() => use(() => 1)).toThrow(MISSING_USE_MONITOR_ERROR)
 
-    act(() => source.write(2))
+    await act(() => source.write(2))
 
     expect(log).toStrictEqual(["render", 1])
 
@@ -722,7 +723,7 @@ describe("render-callback-prop", () => {
     },
   ])(
     "subscribes receiving children through shared and forwarded callbacks: $storage",
-    ({ useRetain }) => {
+    async ({ useRetain }) => {
       const log: Array<unknown> = []
 
       const initial = 1
@@ -760,7 +761,7 @@ describe("render-callback-prop", () => {
       expect(screen.getByText("forwarded")).toBeInTheDocument()
       expect(log).toStrictEqual(["parent", "direct", initial, "forward", "forwarded", initial])
 
-      act(() => {
+      await act(() => {
         retained.write(changed)
       })
 
@@ -781,7 +782,7 @@ describe("render-callback-prop", () => {
 })
 
 describe("error-fallback-callback", () => {
-  it("tracks a source through the reader monitor", () => {
+  it("tracks a source through the reader monitor", async () => {
     const source = Signal("first")
 
     const Broken = () => {
@@ -796,14 +797,14 @@ describe("error-fallback-callback", () => {
 
     expect(screen.getByText("first")).toBeInTheDocument()
 
-    act(() => source.write("second"))
+    await act(() => source.write("second"))
 
     expect(screen.getByText("second")).toBeInTheDocument()
   })
 })
 
 describe("without-compiler", () => {
-  it("tracks reads without generated identities", () => {
+  it("tracks reads without generated identities", async () => {
     const log: Array<string> = []
 
     const source = Signal(0)
@@ -820,7 +821,7 @@ describe("without-compiler", () => {
     expect(screen.getByText("0")).toBeInTheDocument()
     expect(log).toStrictEqual(["render:0"])
 
-    act(() => {
+    await act(() => {
       source.write(1)
     })
 
@@ -830,7 +831,7 @@ describe("without-compiler", () => {
 })
 
 describe("if-else", () => {
-  it("executes and tracks only the selected reader", () => {
+  it("executes and tracks only the selected reader", async () => {
     const log: Array<string> = []
 
     const selected = Signal(true)
@@ -856,20 +857,20 @@ describe("if-else", () => {
     expect(screen.getByText("1")).toBeInTheDocument()
     expect(log).toStrictEqual(["first"])
 
-    act(() => second.write(3))
+    await act(() => second.write(3))
 
     expect(log).toStrictEqual(["first"])
 
-    act(() => selected.write(false))
+    await act(() => selected.write(false))
 
     expect(screen.getByText("3")).toBeInTheDocument()
     expect(log).toStrictEqual(["first", "second"])
 
-    act(() => first.write(4))
+    await act(() => first.write(4))
 
     expect(log).toStrictEqual(["first", "second"])
 
-    act(() => second.write(5))
+    await act(() => second.write(5))
 
     expect(screen.getByText("5")).toBeInTheDocument()
     expect(log).toStrictEqual(["first", "second", "second"])
@@ -877,7 +878,7 @@ describe("if-else", () => {
 })
 
 describe("early-return", () => {
-  it("disconnects skipped reader dependencies and tracks them on reactivation", () => {
+  it("disconnects skipped reader dependencies and tracks them on reactivation", async () => {
     const log: Array<string> = []
 
     const active = Signal(true)
@@ -898,21 +899,21 @@ describe("early-return", () => {
     expect(screen.getByText("1")).toBeInTheDocument()
     expect(log).toStrictEqual(["render"])
 
-    act(() => active.write(false))
+    await act(() => active.write(false))
 
     expect(screen.getByText("inactive")).toBeInTheDocument()
     expect(log).toStrictEqual(["render", "render"])
 
-    act(() => source.write(2))
+    await act(() => source.write(2))
 
     expect(log).toStrictEqual(["render", "render"])
 
-    act(() => active.write(true))
+    await act(() => active.write(true))
 
     expect(screen.getByText("2")).toBeInTheDocument()
     expect(log).toStrictEqual(["render", "render", "render"])
 
-    act(() => source.write(3))
+    await act(() => source.write(3))
 
     expect(screen.getByText("3")).toBeInTheDocument()
     expect(log).toStrictEqual(["render", "render", "render", "render"])
@@ -920,7 +921,9 @@ describe("early-return", () => {
 })
 
 describe("unkeyed-loop", () => {
-  it("shares the component monitor and refreshes dependencies as readers change", ({ monitor }) => {
+  it("shares the component monitor and refreshes dependencies as readers change", async ({
+    monitor,
+  }) => {
     const log: Array<number> = []
 
     const first = Signal(1)
@@ -951,26 +954,26 @@ describe("unkeyed-loop", () => {
     expect(monitors[0]).toBe(monitors[1])
     expect(monitors[0]).not.toBe(monitor)
 
-    act(() => sources.write([second]))
+    await act(() => sources.write([second]))
 
     expect(screen.getByText("2")).toBeInTheDocument()
     expect(log).toStrictEqual([3, 2])
 
-    act(() => first.write(10))
+    await act(() => first.write(10))
 
     expect(log).toStrictEqual([3, 2])
 
-    act(() => second.write(3))
+    await act(() => second.write(3))
 
     expect(screen.getByText("3")).toBeInTheDocument()
     expect(log).toStrictEqual([3, 2, 3])
 
-    act(() => sources.write([second, first]))
+    await act(() => sources.write([second, first]))
 
     expect(screen.getByText("13")).toBeInTheDocument()
     expect(log).toStrictEqual([3, 2, 3, 13])
 
-    act(() => first.write(20))
+    await act(() => first.write(20))
 
     expect(screen.getByText("23")).toBeInTheDocument()
     expect(log).toStrictEqual([3, 2, 3, 13, 23])
@@ -978,7 +981,7 @@ describe("unkeyed-loop", () => {
 })
 
 describe("keyed-loop", () => {
-  it("keeps reader subscriptions on the executing component across reorder and removal", () => {
+  it("keeps reader subscriptions on the executing component across reorder and removal", async () => {
     const log: Array<string> = []
 
     const first = Signal(1)
@@ -1011,7 +1014,7 @@ describe("keyed-loop", () => {
     expect(screen.getByText("12")).toBeInTheDocument()
     expect(log).toStrictEqual(["parent", "child"])
 
-    act(() =>
+    await act(() =>
       sources.write([
         { id: "second", source: second },
         { id: "first", source: first },
@@ -1021,16 +1024,16 @@ describe("keyed-loop", () => {
     expect(screen.getByText("21")).toBeInTheDocument()
     expect(log).toStrictEqual(["parent", "child", "child"])
 
-    act(() => sources.write([{ id: "second", source: second }]))
+    await act(() => sources.write([{ id: "second", source: second }]))
 
     expect(screen.getByText("2")).toBeInTheDocument()
     expect(log).toStrictEqual(["parent", "child", "child", "child"])
 
-    act(() => first.write(10))
+    await act(() => first.write(10))
 
     expect(log).toStrictEqual(["parent", "child", "child", "child"])
 
-    act(() => second.write(3))
+    await act(() => second.write(3))
 
     expect(screen.getByText("3")).toBeInTheDocument()
     expect(log).toStrictEqual(["parent", "child", "child", "child", "child"])
@@ -1038,7 +1041,7 @@ describe("keyed-loop", () => {
 })
 
 describe("readable-read", () => {
-  it("rejects before executing the reader and restores subsequent render tracking", () => {
+  it("rejects before executing the reader and restores subsequent render tracking", async () => {
     const log: Array<string> = []
 
     const sourceValue = Signal(1)
@@ -1066,18 +1069,18 @@ describe("readable-read", () => {
     expect(screen.getByText("10")).toBeInTheDocument()
     expect(log).toStrictEqual(["read", "render:10"])
 
-    act(() => sourceValue.write(2))
+    await act(() => sourceValue.write(2))
 
     expect(screen.getByText("10")).toBeInTheDocument()
     expect(log).toStrictEqual(["read", "render:10", "read", "render:10"])
 
-    act(() => tail.write(11))
+    await act(() => tail.write(11))
 
     expect(screen.getByText("11")).toBeInTheDocument()
     expect(log).toStrictEqual(["read", "render:10", "read", "render:10", "read", "render:11"])
   })
 
-  it("rejects before executing the reader and restores subsequent effect tracking", () => {
+  it("rejects before executing the reader and restores subsequent effect tracking", async () => {
     const log: Array<string> = []
 
     const sourceValue = Signal(1)
@@ -1107,11 +1110,11 @@ describe("readable-read", () => {
     expect(screen.getByText("ready")).toBeInTheDocument()
     expect(log).toStrictEqual(["render", "read", "effect:10"])
 
-    act(() => sourceValue.write(2))
+    await act(() => sourceValue.write(2))
 
     expect(log).toStrictEqual(["render", "read", "effect:10", "read", "effect:10"])
 
-    act(() => tail.write(11))
+    await act(() => tail.write(11))
 
     expect(log).toStrictEqual([
       "render",
@@ -1184,7 +1187,7 @@ describe("lazy-loader", () => {
 })
 
 describe("use-memo-factory", () => {
-  it("supplies the same tracked monitor to nested readers", ({ monitor }) => {
+  it("supplies the same tracked monitor to nested readers", async ({ monitor }) => {
     const log: Array<string> = []
 
     const source = Signal("first")
@@ -1210,7 +1213,7 @@ describe("use-memo-factory", () => {
     expect(screen.getByText("first")).toBeInTheDocument()
     expect(log).toStrictEqual(["reader"])
 
-    act(() => source.write("second"))
+    await act(() => source.write("second"))
     expect(screen.getByText("second")).toBeInTheDocument()
     expect(log).toStrictEqual(["reader", "reader"])
   })
@@ -1231,7 +1234,7 @@ describe("use-memo-factory", () => {
 })
 
 describe("memo-comparator", () => {
-  it("rejects before invoking the reader", () => {
+  it("rejects before invoking the reader", async () => {
     const reader = vi.fn(() => true)
     const Child = memo(
       () => null,
@@ -1240,13 +1243,13 @@ describe("memo-comparator", () => {
 
     const { rerender } = render(<Child />)
 
-    expect(() => rerender(<Child />)).toThrow(USE_IN_MEMO_COMPARATOR_ERROR)
+    await expect(rerender(<Child />)).rejects.toThrow(USE_IN_MEMO_COMPARATOR_ERROR)
     expect(reader).not.toHaveBeenCalled()
   })
 })
 
 describe("use-event-callback", () => {
-  it("reads current values without subscribing the component or the calling effect", () => {
+  it("reads current values without subscribing the component or the calling effect", async () => {
     const log: Array<string> = []
 
     const source = Signal(1)
@@ -1264,10 +1267,10 @@ describe("use-event-callback", () => {
     const { act } = render(<App />)
     expect(log).toStrictEqual(["render", "1/10"])
 
-    act(() => source.write(2))
+    await act(() => source.write(2))
     expect(log).toStrictEqual(["render", "1/10"])
 
-    act(() => effectSource.write(11))
+    await act(() => effectSource.write(11))
     expect(log).toStrictEqual(["render", "1/10", "2/11"])
   })
 })

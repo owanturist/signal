@@ -91,7 +91,7 @@ describe("use-event-callback", () => {
 })
 
 describe("effect-callback", () => {
-  it("publishes the parent's update before a newly mounted child's effect invokes it", () => {
+  it("publishes the parent's update before a newly mounted child's effect invokes it", async () => {
     const log: Array<string> = []
 
     const Child = ({ read }: { read: () => string }) => {
@@ -109,13 +109,13 @@ describe("effect-callback", () => {
     const { rerender } = render(<App value="A" />)
     expect(log).toStrictEqual([])
 
-    rerender(<App value="B" />)
+    await rerender(<App value="B" />)
     expect(log).toStrictEqual(["B"])
   })
 })
 
 describe("dom-ref-callback", () => {
-  it("publishes the incoming callback and providers before first and replacement attachments", () => {
+  it("publishes the incoming callback and providers before first and replacement attachments", async () => {
     const log: Array<string> = []
 
     const Label = createContext<string>()
@@ -147,11 +147,11 @@ describe("dom-ref-callback", () => {
     const { rerender } = render(<App value="A" />)
     expect(log).toStrictEqual(["ref:A/provider A", "effect:A"])
 
-    rerender(<App value="B" />)
+    await rerender(<App value="B" />)
     expect(log).toStrictEqual(["ref:A/provider A", "effect:A", "ref:B/provider B", "effect:B"])
   })
 
-  it("calls the previous event during child removal and the incoming event on replacement attachment", () => {
+  it("calls the previous event during child removal and the incoming event on replacement attachment", async () => {
     const log: Array<string> = []
 
     const Label = createContext<string>()
@@ -202,7 +202,7 @@ describe("dom-ref-callback", () => {
     expect(log).toStrictEqual(["attach:A/provider A"])
     expect(screen.getByText("child")).toBeInTheDocument()
 
-    rerender(<App value="B" />)
+    await rerender(<App value="B" />)
 
     expect(screen.getByRole("region", { name: "retained" })).toBe(retained)
     expect(screen.queryByText("child")).not.toBeInTheDocument()
@@ -286,7 +286,7 @@ describe("timer-callback", () => {
     vi.useRealTimers()
   })
 
-  it("calls the updated callback from a timer that holds the original function", () => {
+  it("calls the updated callback from a timer that holds the original function", async () => {
     const log: Array<string> = []
 
     const App = ({ value }: { value: string }) => {
@@ -301,7 +301,7 @@ describe("timer-callback", () => {
     }
 
     const { rerender } = render(<App value="A" />)
-    rerender(<App value="B" />)
+    await rerender(<App value="B" />)
     expect(log).toStrictEqual([])
 
     vi.runAllTimers()
@@ -399,7 +399,7 @@ describe("standalone-call", () => {
 })
 
 describe("memo-comparator", () => {
-  it("guards both direct calls and calls through synchronous JSX dispatch", () => {
+  it("guards both direct calls and calls through synchronous JSX dispatch", async () => {
     const body = vi.fn()
     const checked = vi.fn()
     let invoke: VoidFunction
@@ -434,7 +434,7 @@ describe("memo-comparator", () => {
     )
 
     const { rerender } = render(<App value="A" />)
-    rerender(<App value="B" />)
+    await rerender(<App value="B" />)
 
     expect(checked).toHaveBeenCalledOnce()
     expect(body).not.toHaveBeenCalled()

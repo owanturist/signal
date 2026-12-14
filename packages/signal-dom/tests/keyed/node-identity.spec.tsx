@@ -33,7 +33,7 @@ describe("reorder", () => {
     expect(text(root)).toBe("a:0b:0")
 
     await user.click(screen.getByRole("button", { name: "b:0" }))
-    act(() => {
+    await act(() => {
       labels.write(["b", "a"])
     })
 

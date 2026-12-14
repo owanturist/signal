@@ -33,7 +33,7 @@ describe("update", () => {
 
     expect(text).toHaveValue("edited")
 
-    act(() => {
+    await act(() => {
       tick.write(1)
     })
 
@@ -63,7 +63,7 @@ describe("user-edits", () => {
 
     expect(input.value).toBe("hello")
 
-    act(() => {
+    await act(() => {
       tick.write(1)
     })
 
@@ -90,13 +90,13 @@ describe("removal", () => {
 
     expect(element).toHaveValue("first")
 
-    act(() => controlled.write(false))
+    await act(() => controlled.write(false))
 
     expect(element).toHaveValue("")
 
     await user.type(element, "edited")
 
-    act(() => tick.write(1))
+    await act(() => tick.write(1))
 
     expect(element).toHaveValue("edited")
   })

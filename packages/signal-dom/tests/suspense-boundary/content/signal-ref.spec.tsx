@@ -27,7 +27,7 @@ describe("update", () => {
 
     expect(element.read(monitor)).toBe(content)
 
-    act(() => {
+    await act(() => {
       promise.write(second.promise)
     })
 
@@ -46,7 +46,7 @@ describe("update", () => {
 })
 
 describe("unmount", () => {
-  it("clears the retained element when unmounted while suspended", ({ monitor }) => {
+  it("clears the retained element when unmounted while suspended", async ({ monitor }) => {
     const ready = Promise.resolve("ready")
     Object.assign(ready, {
       status: "fulfilled",
@@ -68,7 +68,7 @@ describe("unmount", () => {
 
     expect(element.read(monitor)).toBe(content)
 
-    act(() => {
+    await act(() => {
       promise.write(pending.promise)
     })
 
@@ -116,7 +116,7 @@ describe("errors", () => {
     expect(screen.getByText("ready")).toBeInTheDocument()
     expect(log).toStrictEqual([])
 
-    act(() => {
+    await act(() => {
       value.write(pending.promise)
       changed.write(true)
     })

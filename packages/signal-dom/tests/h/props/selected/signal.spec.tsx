@@ -6,7 +6,7 @@ import userEvent from "@testing-library/user-event"
 import { render } from "../../../helpers"
 
 describe("signal-write", () => {
-  it("updates option selection directly without a select value prop", () => {
+  it("updates option selection directly without a select value prop", async () => {
     const first = Signal(true)
     const second = Signal(false)
 
@@ -25,7 +25,7 @@ describe("signal-write", () => {
     expect(screen.getByRole("option", { name: "A" })).toHaveProperty("selected", true)
     expect(screen.getByRole("option", { name: "B" })).toHaveProperty("selected", false)
 
-    act(() => {
+    await act(() => {
       first.write(false)
       second.write(true)
     })
@@ -94,7 +94,7 @@ describe("component-render", () => {
 
     expect(screen.getByRole("combobox", { name: "Choice" })).toHaveValue("b")
 
-    act(() => tick.write(1))
+    await act(() => tick.write(1))
 
     expect(screen.getByRole("combobox", { name: "Choice" })).toHaveValue("a")
   })

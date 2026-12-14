@@ -5,7 +5,7 @@ import { screen } from "@testing-library/dom"
 import { render } from "../helpers"
 
 describe("update", () => {
-  it("replaces a failing nested inner signal without retaining its failed dependencies", () => {
+  it("replaces a failing nested inner signal without retaining its failed dependencies", async () => {
     const log: Array<string> = []
 
     const broken = Signal(true)
@@ -27,18 +27,18 @@ describe("update", () => {
     expect(screen.getByText("failed")).toBeInTheDocument()
     expect(log).toStrictEqual(["inner"])
 
-    act(() => outer.write(<p>replacement</p>))
+    await act(() => outer.write(<p>replacement</p>))
 
     expect(screen.getByText("replacement")).toBeInTheDocument()
     expect(log).toStrictEqual(["inner"])
 
-    act(() => broken.write(false))
+    await act(() => broken.write(false))
 
     expect(screen.getByText("replacement")).toBeInTheDocument()
     expect(log).toStrictEqual(["inner"])
   })
 
-  it("recovers from a signal child's read error when its dependency changes", () => {
+  it("recovers from a signal child's read error when its dependency changes", async () => {
     const value = Signal("ready")
     const source: ReadableSignal<Node> = {
       read(monitor) {
@@ -57,14 +57,14 @@ describe("update", () => {
     expect(screen.getByText("ready")).toBeInTheDocument()
     expect(screen.queryByText("failed")).not.toBeInTheDocument()
 
-    act(() => {
+    await act(() => {
       value.write("broken")
     })
 
     expect(screen.getByText("failed")).toBeInTheDocument()
     expect(screen.queryByText("ready")).not.toBeInTheDocument()
 
-    act(() => {
+    await act(() => {
       value.write("recovered")
     })
 
@@ -74,7 +74,7 @@ describe("update", () => {
 })
 
 describe("initial", () => {
-  it("retries an initially failing read when its dependency changes", () => {
+  it("retries an initially failing read when its dependency changes", async () => {
     const log: Array<string> = []
 
     const state = Signal("broken")
@@ -94,7 +94,7 @@ describe("initial", () => {
     expect(screen.getByText("failed")).toBeInTheDocument()
     expect(log).toStrictEqual(["broken"])
 
-    act(() => state.write("ready"))
+    await act(() => state.write("ready"))
 
     expect(screen.getByText("ready")).toBeInTheDocument()
     expect(log).toStrictEqual(["broken", "ready"])
@@ -102,7 +102,7 @@ describe("initial", () => {
 })
 
 describe("unmount", () => {
-  it("disconnects a failed read's dependencies on unmount", () => {
+  it("disconnects a failed read's dependencies on unmount", async () => {
     const log: Array<number> = []
 
     const state = Signal(0)
@@ -121,7 +121,7 @@ describe("unmount", () => {
     expect(log).toStrictEqual([0])
 
     unmount()
-    act(() => state.write(1))
+    await act(() => state.write(1))
 
     expect(log).toStrictEqual([0])
   })

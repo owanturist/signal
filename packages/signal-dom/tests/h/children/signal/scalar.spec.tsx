@@ -24,7 +24,7 @@ describe("initial", () => {
 })
 
 describe("update", () => {
-  it("updates the retained text node without rendering the parent", () => {
+  it("updates the retained text node without rendering the parent", async () => {
     const log: Array<string> = []
 
     const source = Signal(0)
@@ -55,7 +55,7 @@ describe("update", () => {
     const text = element.firstChild
     const sibling = screen.getByText("unchanged")
 
-    act(() => {
+    await act(() => {
       source.write(1)
       source.write(2)
       source.write(3)
@@ -70,7 +70,7 @@ describe("update", () => {
 })
 
 describe("replacement", () => {
-  it("replaces signal children before pending writes and disconnects removed children", () => {
+  it("replaces signal children before pending writes and disconnects removed children", async () => {
     const log: Array<string> = []
 
     const first = Signal("first")
@@ -104,7 +104,7 @@ describe("replacement", () => {
     expect(screen.getByRole("status", { name: "Value" })).toHaveTextContent("first")
     expect(log).toStrictEqual(["render", "first"])
 
-    act(() => {
+    await act(() => {
       first.write("stale")
       selected.write(secondChild)
       second.write("updated")
@@ -113,7 +113,7 @@ describe("replacement", () => {
     expect(screen.getByRole("status", { name: "Value" })).toHaveTextContent("updated")
     expect(log).toStrictEqual(["render", "first", "render", "second"])
 
-    act(() => {
+    await act(() => {
       first.write("ignored")
       second.write("latest")
     })
@@ -121,7 +121,7 @@ describe("replacement", () => {
     expect(screen.getByRole("status", { name: "Value" })).toHaveTextContent("latest")
     expect(log).toStrictEqual(["render", "first", "render", "second", "second"])
 
-    act(() => {
+    await act(() => {
       second.write("stale")
       selected.write("plain")
     })
@@ -129,7 +129,7 @@ describe("replacement", () => {
     expect(screen.getByRole("status", { name: "Value" })).toHaveTextContent("plain")
     expect(log).toStrictEqual(["render", "first", "render", "second", "second", "render"])
 
-    act(() => {
+    await act(() => {
       second.write("ignored")
       selected.write(firstChild)
     })
@@ -149,7 +149,7 @@ describe("replacement", () => {
 })
 
 describe("unmount", () => {
-  it("discards queued and future reads after unmount", () => {
+  it("discards queued and future reads after unmount", async () => {
     const log: Array<string> = []
 
     const value = Signal("first")
@@ -166,7 +166,7 @@ describe("unmount", () => {
     expect(screen.getByRole("status", { name: "Value" })).toHaveTextContent("first")
     expect(log).toStrictEqual(["read"])
 
-    act(() => {
+    await act(() => {
       value.write("pending")
       unmount()
     })
@@ -174,7 +174,7 @@ describe("unmount", () => {
     expect(screen.queryByRole("status", { name: "Value" })).not.toBeInTheDocument()
     expect(log).toStrictEqual(["read"])
 
-    act(() => {
+    await act(() => {
       value.write("after unmount")
     })
 
@@ -183,7 +183,7 @@ describe("unmount", () => {
 })
 
 describe("roots-and-headless", () => {
-  it("settles each root independently", () => {
+  it("settles each root independently", async () => {
     const source = Signal("first")
 
     const first = render(<output aria-label="First">{source}</output>)
@@ -192,20 +192,20 @@ describe("roots-and-headless", () => {
     expect(screen.getByRole("status", { name: "First" })).toHaveTextContent("first")
     expect(screen.getByRole("status", { name: "Second" })).toHaveTextContent("first")
 
-    first.act(() => {
+    const firstUpdate = first.act(() => {
       source.write("second")
     })
 
     expect(screen.getByRole("status", { name: "First" })).toHaveTextContent("second")
     expect(screen.getByRole("status", { name: "Second" })).toHaveTextContent("first")
 
-    second.act(() => undefined)
+    await Promise.all([firstUpdate, second.act()])
 
     expect(screen.getByRole("status", { name: "Second" })).toHaveTextContent("second")
 
     first.unmount()
 
-    second.act(() => {
+    await second.act(() => {
       source.write("third")
     })
 
@@ -213,14 +213,14 @@ describe("roots-and-headless", () => {
     expect(screen.getByRole("status", { name: "Second" })).toHaveTextContent("third")
   })
 
-  it("updates headless snapshots", () => {
+  it("updates headless snapshots", async () => {
     const source = Signal("first")
 
     const root = mount(source)
 
     expect(snapshot(root)).toBe("first")
 
-    act(root, () => {
+    await act(root, () => {
       source.write("second")
     })
 

@@ -5,7 +5,7 @@ import { screen } from "@testing-library/dom"
 import { render } from "../helpers"
 
 describe("initial", () => {
-  it("passes the first effect run's error to the fallback", () => {
+  it("passes the first effect run's error to the fallback", async () => {
     const log: Array<string> = []
 
     const Content = () => {
@@ -27,7 +27,7 @@ describe("initial", () => {
     expect(screen.getByText("ready")).toBeInTheDocument()
     expect(log).toStrictEqual(["effect"])
 
-    act(() => undefined)
+    await act()
 
     expect(screen.getByRole("alert")).toHaveTextContent("Error: effect failed")
     expect(log).toStrictEqual(["effect"])
@@ -35,7 +35,7 @@ describe("initial", () => {
 })
 
 describe("errors", () => {
-  it("shows the fallback when a rerun throws", () => {
+  it("shows the fallback when a rerun throws", async () => {
     const log: Array<string> = []
 
     const tick = Signal(0)
@@ -67,7 +67,7 @@ describe("errors", () => {
     expect(screen.getByText("ready")).toBeInTheDocument()
     expect(log).toStrictEqual(["effect:0"])
 
-    act(() => {
+    await act(() => {
       tick.write(1)
     })
 
@@ -75,7 +75,7 @@ describe("errors", () => {
     expect(log).toStrictEqual(["effect:0", "cleanup", "effect:1"])
   })
 
-  it("shows the fallback when cleanup throws", () => {
+  it("shows the fallback when cleanup throws", async () => {
     const log: Array<string> = []
 
     const tick = Signal(0)
@@ -105,7 +105,7 @@ describe("errors", () => {
     expect(screen.getByText("ready")).toBeInTheDocument()
     expect(log).toStrictEqual(["effect:0"])
 
-    act(() => {
+    await act(() => {
       tick.write(1)
     })
 
@@ -117,7 +117,7 @@ describe("errors", () => {
 describe("update", () => {
   it.each(["listener", "cleanup"])(
     "recovers after a %s failure when child props change",
-    (stage) => {
+    async (stage) => {
       const log: Array<string> = []
 
       const version = Signal(0)
@@ -149,11 +149,11 @@ describe("update", () => {
       expect(screen.getByText("0")).toBeInTheDocument()
       expect(log).toStrictEqual(["start:0"])
 
-      act(() => version.write(1))
+      await act(() => version.write(1))
 
       expect(screen.getByText("failed")).toBeInTheDocument()
 
-      act(() => version.write(2))
+      await act(() => version.write(2))
 
       expect(screen.getByText("2")).toBeInTheDocument()
       expect(log.at(-1)).toBe("start:2")
@@ -162,7 +162,7 @@ describe("update", () => {
 })
 
 describe("unmount", () => {
-  it("captures a cleanup failure during branch removal only once", () => {
+  it("captures a cleanup failure during branch removal only once", async () => {
     const log: Array<string> = []
 
     const active = Signal(true)
@@ -187,7 +187,7 @@ describe("unmount", () => {
     expect(screen.getByText("ready")).toBeInTheDocument()
     expect(log).toStrictEqual([])
 
-    act(() => active.write(false))
+    await act(() => active.write(false))
 
     expect(screen.getByText("failed")).toBeInTheDocument()
     expect(log).toStrictEqual(["cleanup"])

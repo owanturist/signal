@@ -4,7 +4,7 @@ import { screen } from "@testing-library/dom"
 import { render } from "../../helpers"
 
 describe("update", () => {
-  it("updates the returned signal's output without rendering the component", () => {
+  it("updates the returned signal's output without rendering the component", async () => {
     const log: Array<string> = []
 
     const source = Signal("first")
@@ -24,7 +24,7 @@ describe("update", () => {
     expect(screen.getByRole("status", { name: "Value" })).toHaveTextContent("first")
     expect(log).toStrictEqual(["render"])
 
-    act(() => {
+    await act(() => {
       source.write("second")
     })
 

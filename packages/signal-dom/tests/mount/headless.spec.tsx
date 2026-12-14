@@ -7,7 +7,7 @@ import { UPDATE_LIMIT_ERROR } from "../fixtures/errors"
 import { text } from "../helpers"
 
 describe("independent-roots", () => {
-  it("settles only the selected root's renders and effects", () => {
+  it("settles only the selected root's renders and effects", async () => {
     const log: Array<string> = []
 
     const count = Signal(0)
@@ -58,7 +58,7 @@ describe("independent-roots", () => {
     ])
 
     log.length = 0
-    act(first, () => {
+    const firstUpdate = act(first, () => {
       count.write(1)
       source.write(1)
     })
@@ -67,7 +67,7 @@ describe("independent-roots", () => {
     expect(text(second)).toBe("second:0")
     expect(log).toStrictEqual(["render:first:1", "stop:first:0:0", "start:first:1:1"])
 
-    act(second, () => undefined)
+    await Promise.all([firstUpdate, act(second)])
 
     expect(text(second)).toBe("second:1")
     expect(log).toStrictEqual([
@@ -80,13 +80,13 @@ describe("independent-roots", () => {
     ])
 
     log.length = 0
-    act(second, () => {
+    const secondUpdate = act(second, () => {
       source.write(2)
     })
 
     expect(log).toStrictEqual(["stop:second:1:1", "start:second:1:2"])
 
-    act(first, () => undefined)
+    await Promise.all([secondUpdate, act(first)])
 
     expect(log).toStrictEqual([
       "stop:second:1:1",
@@ -139,7 +139,7 @@ describe("independent-roots", () => {
     second.unmount()
   })
 
-  it("keeps another root's pending work when one root exceeds the update limit", () => {
+  it("keeps another root's pending work when one root exceeds the update limit", async () => {
     const log: Array<number> = []
 
     const runaway = Signal(0)
@@ -173,16 +173,16 @@ describe("independent-roots", () => {
     expect(text(healthy)).toBe("0")
     expect(log).toStrictEqual([0])
 
-    expect(() =>
+    const brokenUpdate = expect(
       act(broken, () => {
         runaway.write(1)
         count.write(1)
       }),
-    ).toThrow(UPDATE_LIMIT_ERROR)
+    ).rejects.toThrow(UPDATE_LIMIT_ERROR)
     expect(text(healthy)).toBe("0")
     expect(log).toStrictEqual([0])
 
-    act(healthy, () => undefined)
+    await Promise.all([brokenUpdate, act(healthy)])
 
     expect(text(healthy)).toBe("1")
     expect(log).toStrictEqual([0, 1])
@@ -193,7 +193,7 @@ describe("independent-roots", () => {
 })
 
 describe("unmount", () => {
-  it("ignores repeated unmount and actions after disposal", () => {
+  it("ignores repeated unmount and actions after disposal", async () => {
     const log: Array<string> = []
 
     const source = Signal(0)
@@ -211,7 +211,7 @@ describe("unmount", () => {
 
     root.unmount()
     root.unmount()
-    act(root, () => source.write(1))
+    await act(root, () => source.write(1))
 
     expect(text(root)).toBe("")
     expect(log).toStrictEqual(["render:0"])

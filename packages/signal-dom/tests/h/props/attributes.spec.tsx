@@ -63,7 +63,7 @@ describe("initial", () => {
 })
 
 describe("update", () => {
-  it("updates className and aria/data strings on the retained element", () => {
+  it("updates className and aria/data strings on the retained element", async () => {
     const active = Signal(true)
 
     const App = () => (
@@ -84,7 +84,7 @@ describe("update", () => {
     expect(element.getAttribute("aria-hidden")).toBe("false")
     expect(element.getAttribute("data-ready")).toBe("true")
 
-    act(() => {
+    await act(() => {
       active.write(false)
     })
 
@@ -96,7 +96,7 @@ describe("update", () => {
 })
 
 describe("removal", () => {
-  it("removes omitted attributes and resets reflected properties on the retained element", () => {
+  it("removes omitted attributes and resets reflected properties on the retained element", async () => {
     const active = Signal(true)
 
     const App = () => (
@@ -123,7 +123,7 @@ describe("removal", () => {
 
     const element = screen.getByRole<HTMLButtonElement>("button", { name: "send" })
 
-    act(() => {
+    await act(() => {
       active.write(false)
     })
 

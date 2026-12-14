@@ -38,7 +38,7 @@ describe("component-render", () => {
 
     expect(value.read(monitor)).toBe("hello")
 
-    act(() => {
+    await act(() => {
       tick.write(1)
     })
 
@@ -50,7 +50,7 @@ describe("component-render", () => {
 })
 
 describe("signal-write", () => {
-  it("patches the bound value without rendering the component", () => {
+  it("patches the bound value without rendering the component", async () => {
     const log: Array<string> = []
 
     const value = Signal("first")
@@ -66,7 +66,7 @@ describe("signal-write", () => {
     expect(screen.getByRole("textbox", { name: "Message" })).toHaveValue("first")
     expect(log).toStrictEqual(["render"])
 
-    act(() => {
+    await act(() => {
       value.write("second")
     })
 

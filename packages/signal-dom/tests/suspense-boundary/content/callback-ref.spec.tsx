@@ -61,7 +61,7 @@ describe("update", () => {
 
     expect(log).toStrictEqual([element])
 
-    act(() => promise.write(pending.promise))
+    await act(() => promise.write(pending.promise))
 
     expect(screen.getByText("loading")).toBeInTheDocument()
     expect(element).not.toBeInTheDocument()
@@ -118,7 +118,7 @@ describe("errors", () => {
 })
 
 describe("unmount", () => {
-  it("clears a retained hidden ref once on actual unmount", () => {
+  it("clears a retained hidden ref once on actual unmount", async () => {
     const log: Array<Element | null> = []
 
     const ready = Promise.resolve("ready")
@@ -141,7 +141,7 @@ describe("unmount", () => {
 
     expect(log).toStrictEqual([element])
 
-    act(() => promise.write(pending.promise))
+    await act(() => promise.write(pending.promise))
 
     expect(screen.getByText("loading")).toBeInTheDocument()
     expect(log).toStrictEqual([element])

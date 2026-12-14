@@ -58,7 +58,7 @@ describe("update", () => {
     expect(screen.getByText("loading")).toBeInTheDocument()
     expect(log).toStrictEqual(["inner"])
 
-    act(() => outer.write(<p>replacement</p>))
+    await act(() => outer.write(<p>replacement</p>))
 
     expect(screen.getByText("replacement")).toBeInTheDocument()
     expect(log).toStrictEqual(["inner"])
@@ -94,7 +94,7 @@ describe("update", () => {
     expect(screen.getByText("loading")).toBeInTheDocument()
     expect(log).toStrictEqual(["render"])
 
-    act(() => {
+    await act(() => {
       promise.write(second.promise)
     })
 
@@ -160,7 +160,7 @@ describe("update", () => {
       expect(screen.queryByText("loading")).not.toBeInTheDocument()
       expect(log).toStrictEqual(["ready", "ready"])
 
-      act(() => {
+      await act(() => {
         selected.write("pending")
       })
 
@@ -168,7 +168,7 @@ describe("update", () => {
       expect(content).not.toBeInTheDocument()
       expect(log).toStrictEqual(["ready", "ready", "pending"])
 
-      act(() => {
+      await act(() => {
         selected.write("ready")
       })
 
@@ -191,7 +191,7 @@ describe("update", () => {
     },
   ])(
     "replaces a pending attempt with an externally fulfilled result: $source",
-    ({ selectProp, selectKey }) => {
+    async ({ selectProp, selectKey }) => {
       const log: Array<string> = []
 
       const ready = Promise.resolve("cached result")
@@ -223,7 +223,7 @@ describe("update", () => {
       expect(screen.getByText("loading")).toBeInTheDocument()
       expect(log).toStrictEqual(["pending"])
 
-      act(() => {
+      await act(() => {
         selected.write("ready")
       })
 
@@ -233,7 +233,7 @@ describe("update", () => {
     },
   )
 
-  it("retries suspended signal children when their value changes", () => {
+  it("retries suspended signal children when their value changes", async () => {
     const value = deferred<string>()
 
     const Pending = () => <p>{use(value.promise)}</p>
@@ -245,7 +245,7 @@ describe("update", () => {
     expect(screen.getByText("loading")).toBeInTheDocument()
     expect(screen.queryByText("cached")).not.toBeInTheDocument()
 
-    act(() => {
+    await act(() => {
       source.write(<p>cached</p>)
     })
 
@@ -280,7 +280,7 @@ describe("errors", () => {
     expect(screen.getByText("loading")).toBeInTheDocument()
     expect(log).toStrictEqual(["render"])
 
-    act(() => {
+    await act(() => {
       promise.write(second.promise)
     })
 
@@ -343,14 +343,14 @@ describe("errors", () => {
       expect(screen.getByText("cached")).toBeInTheDocument()
       expect(log).toStrictEqual(["render", "render"])
 
-      act(() => {
+      await act(() => {
         selected.write("pending")
       })
 
       expect(screen.getByText("loading")).toBeInTheDocument()
       expect(log).toStrictEqual(["render", "render", "render"])
 
-      act(() => {
+      await act(() => {
         selected.write("ready")
       })
 
@@ -411,7 +411,7 @@ describe("errors", () => {
       expect(screen.getByText("loading")).toBeInTheDocument()
       expect(log).toStrictEqual(["render"])
 
-      act(() => {
+      await act(() => {
         selected.write("ready")
       })
 
@@ -442,7 +442,7 @@ describe("errors", () => {
 
     expect(screen.getByText("loading")).toBeInTheDocument()
 
-    act(() => {
+    await act(() => {
       source.write(<p>cached</p>)
     })
 
@@ -486,7 +486,7 @@ describe("unmount", () => {
       expect(screen.getByText("loading")).toBeInTheDocument()
       expect(log).toStrictEqual(["render"])
 
-      act(() => active.write(false))
+      await act(() => active.write(false))
 
       expect(screen.getByText("replacement")).toBeInTheDocument()
 
@@ -528,7 +528,7 @@ describe("unmount", () => {
     expect(screen.getByText("loading")).toBeInTheDocument()
     expect(log).toStrictEqual(["render"])
 
-    act(() => active.write(false))
+    await act(() => active.write(false))
 
     expect(screen.getByText("replacement")).toBeInTheDocument()
     expect(log).toStrictEqual(["render"])
@@ -710,12 +710,12 @@ describe("changed-key", () => {
     expect(original).toBeInTheDocument()
     expect(log).toStrictEqual(["first:start"])
 
-    act(() => value.write(pending.promise))
+    await act(() => value.write(pending.promise))
 
     expect(screen.getByText("loading")).toBeInTheDocument()
     expect(log).toStrictEqual(["first:start"])
 
-    act(() => {
+    await act(() => {
       key.write("second")
       value.write(ready)
     })

@@ -37,13 +37,13 @@
 ## DOM interactions
 
 - Prefer the DOM `render` helper. Call production mounting APIs directly when testing those APIs.
-- Use `rerender(node)` to supply new JSX to the same root. Use `act` to exercise reactive updates.
+- Use `await rerender(node)` from the render helper to supply new JSX to the same root.
 - Query with `screen` by role and accessible name, label, or text. Use `within` when matches would collide or the nodes are outside `screen`'s scope, such as in a detached container or shadow root. Avoid CSS selectors and test IDs when meaningful queries exist.
 - Assert DOM text with `expect(element).toHaveTextContent(...)`, rather than comparing `.textContent`. Prefer plain expected strings. For windowless documents, use exact Testing Library text queries. Native text reads remain appropriate in application code or lifecycle logs.
 - Drive interactions from the test with awaited `userEvent` calls. Use native APIs or `fireEvent` when the scenario requires them, and make the reason clear.
 - Inside simulated application code, use production APIs rather than testing helpers. For example, an effect that programmatically clicks a ref should call `untracked(ref)!.click()`.
 - Create user-event instances and custom containers only where needed.
-- Use root-scoped `act` for direct signal writes; await asynchronous actions. Do not add settling calls after awaited interactions that already settle the relevant updates.
+- Use `await act(() => ...)` from the render helper for direct signal writes. Use `await act()` to flush pending work without a callback. Do not add settling calls after awaited interactions that already settle the relevant updates.
 - Call `act` only from test code outside component execution. Component bodies, hooks, refs, event handlers, timers, and promise continuations use ordinary application code.
 
 Run `pnpm check:contracts` after changing contracts or tests. It checks matrix completeness, spec ownership, and column suite names. Review the assertions separately to confirm each declared behavior.

@@ -5,7 +5,7 @@ import { screen, within } from "@testing-library/dom"
 import { deferred, render } from "../../helpers"
 
 describe("update", () => {
-  it("patches attributes and reflected properties without rendering the component", () => {
+  it("patches attributes and reflected properties without rendering the component", async () => {
     const log: Array<string> = []
 
     const label = Signal("first")
@@ -39,7 +39,7 @@ describe("update", () => {
 
     const element = screen.getByRole<HTMLButtonElement>("button", { name: "click" })
 
-    act(() => {
+    await act(() => {
       label.write("second")
       count.write(2)
       hidden.write(true)
@@ -57,7 +57,7 @@ describe("update", () => {
 })
 
 describe("replacement", () => {
-  it("replaces bindings before processing pending writes from the previous signal", () => {
+  it("replaces bindings before processing pending writes from the previous signal", async () => {
     const log: Array<string> = []
 
     const active = Signal(true)
@@ -87,7 +87,7 @@ describe("replacement", () => {
     expect(screen.getByRole("region", { name: "Preview" }).title).toBe("first")
     expect(log).toStrictEqual(["first"])
 
-    act(() => {
+    await act(() => {
       first.write("stale")
       active.write(false)
       second.write("updated")
@@ -96,14 +96,14 @@ describe("replacement", () => {
     expect(screen.getByRole("region", { name: "Preview" }).title).toBe("updated")
     expect(log).toStrictEqual(["first", "second"])
 
-    act(() => {
+    await act(() => {
       first.write("ignored")
     })
 
     expect(screen.getByRole("region", { name: "Preview" }).title).toBe("updated")
     expect(log).toStrictEqual(["first", "second"])
 
-    act(() => {
+    await act(() => {
       second.write("latest")
     })
 
@@ -113,7 +113,7 @@ describe("replacement", () => {
     unmount()
   })
 
-  it("switches between signals, plain values, and removed props", () => {
+  it("switches between signals, plain values, and removed props", async () => {
     const log: Array<string> = []
 
     const mode = Signal<"signal" | "plain" | "removed">("signal")
@@ -137,28 +137,28 @@ describe("replacement", () => {
     expect(screen.getByRole("region", { name: "Preview" }).title).toBe("bound")
     expect(log).toStrictEqual(["signal"])
 
-    act(() => {
+    await act(() => {
       mode.write("plain")
     })
 
     expect(screen.getByRole("region", { name: "Preview" }).title).toBe("plain")
     expect(log).toStrictEqual(["signal", "plain"])
 
-    act(() => {
+    await act(() => {
       title.write("updated")
     })
 
     expect(screen.getByRole("region", { name: "Preview" }).title).toBe("plain")
     expect(log).toStrictEqual(["signal", "plain"])
 
-    act(() => {
+    await act(() => {
       mode.write("signal")
     })
 
     expect(screen.getByRole("region", { name: "Preview" }).title).toBe("updated")
     expect(log).toStrictEqual(["signal", "plain", "signal"])
 
-    act(() => {
+    await act(() => {
       title.write("pending")
       mode.write("removed")
     })
@@ -166,7 +166,7 @@ describe("replacement", () => {
     expect(screen.getByRole("region", { name: "Preview" }).hasAttribute("title")).toBe(false)
     expect(log).toStrictEqual(["signal", "plain", "signal", "removed"])
 
-    act(() => {
+    await act(() => {
       title.write("ignored")
     })
 
@@ -178,7 +178,7 @@ describe("replacement", () => {
 })
 
 describe("unmount", () => {
-  it("discards pending writes when the element leaves its branch", () => {
+  it("discards pending writes when the element leaves its branch", async () => {
     const log: Array<string> = []
 
     const active = Signal(true)
@@ -200,7 +200,7 @@ describe("unmount", () => {
 
     const element = screen.getByRole("region", { name: "Preview" })
 
-    act(() => {
+    await act(() => {
       source.write("pending")
       active.write(false)
     })
@@ -209,14 +209,14 @@ describe("unmount", () => {
     expect(element?.title).toBe("first")
     expect(log).toStrictEqual(["read"])
 
-    act(() => {
+    await act(() => {
       source.write("ignored")
     })
 
     expect(element?.title).toBe("first")
     expect(log).toStrictEqual(["read"])
 
-    act(() => {
+    await act(() => {
       active.write(true)
     })
 
@@ -246,7 +246,7 @@ describe("unmount", () => {
 
     const element = screen.getByRole("region", { name: "Preview" })
 
-    act(() => {
+    await act(() => {
       source.write("pending")
       unmount()
       source.write("ignored")
@@ -260,7 +260,7 @@ describe("unmount", () => {
 })
 
 describe("commit-order-and-roots", () => {
-  it("settles bound properties before running effects", () => {
+  it("settles bound properties before running effects", async () => {
     const log: Array<string> = []
 
     const title = Signal("first")
@@ -281,7 +281,7 @@ describe("commit-order-and-roots", () => {
     expect(screen.getByRole("region", { name: "Preview" }).title).toBe("first")
     expect(log).toStrictEqual(["render", "first"])
 
-    act(() => {
+    await act(() => {
       title.write("second")
     })
 
@@ -291,7 +291,7 @@ describe("commit-order-and-roots", () => {
     unmount()
   })
 
-  it("flushes signal bindings independently in separate roots", () => {
+  it("flushes signal bindings independently in separate roots", async () => {
     const title = Signal("first")
 
     const first = render(<section aria-label="Preview" title={title} />)
@@ -302,19 +302,19 @@ describe("commit-order-and-roots", () => {
 
     expect(within(second.container).getByRole("region", { name: "Preview" }).title).toBe("first")
 
-    first.act(() => {
+    const firstUpdate = first.act(() => {
       title.write("second")
     })
 
     expect(within(first.container).getByRole("region", { name: "Preview" }).title).toBe("second")
     expect(within(second.container).getByRole("region", { name: "Preview" }).title).toBe("first")
 
-    second.act(() => undefined)
+    await Promise.all([firstUpdate, second.act()])
 
     expect(within(first.container).getByRole("region", { name: "Preview" }).title).toBe("second")
     expect(within(second.container).getByRole("region", { name: "Preview" }).title).toBe("second")
 
-    second.act(() => {
+    await second.act(() => {
       first.unmount()
       title.write("third")
     })
@@ -350,12 +350,12 @@ describe("errors-and-owner", () => {
 
     expect(element).toHaveAttribute("title", "first")
 
-    act(() => promise.write(pending.promise))
+    await act(() => promise.write(pending.promise))
 
     expect(screen.getByText("loading")).toBeInTheDocument()
     expect(element).not.toBeInTheDocument()
 
-    act(() => title.write("hidden"))
+    await act(() => title.write("hidden"))
 
     expect(element).toHaveAttribute("title", "hidden")
 
@@ -367,8 +367,8 @@ describe("errors-and-owner", () => {
     expect(screen.getByText("revealed")).toBe(element)
     expect(element).toHaveAttribute("title", "hidden")
 
-    act(() => active.write(false))
-    act(() => title.write("ignored"))
+    await act(() => active.write(false))
+    await act(() => title.write("ignored"))
 
     expect(element).not.toBeInTheDocument()
     expect(element).toHaveAttribute("title", "hidden")

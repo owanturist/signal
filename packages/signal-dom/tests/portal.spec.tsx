@@ -45,7 +45,7 @@ describe("public-types", () => {
 })
 
 describe("initial", () => {
-  it("waits for a DOM ref before mounting the children", () => {
+  it("waits for a DOM ref before mounting the children", async () => {
     const log: Array<string> = []
 
     const target = Signal<HTMLElement | null>(null)
@@ -67,7 +67,7 @@ describe("initial", () => {
 
     expect(screen.queryByText("message")).toBeNull()
     expect(log).toStrictEqual([])
-    rerender(<App open={true} />)
+    await rerender(<App open={true} />)
 
     expect(screen.getByRole("complementary")).toHaveTextContent("existingmessage")
     expect(log).toStrictEqual(["render"])
@@ -91,7 +91,7 @@ describe("initial", () => {
 })
 
 describe("update", () => {
-  it("keeps the host's own children before the portal when its label changes", () => {
+  it("keeps the host's own children before the portal when its label changes", async () => {
     const { rerender } = render(<aside>first</aside>)
     const host = screen.getByRole("complementary")
 
@@ -103,13 +103,13 @@ describe("update", () => {
 
     const dialog = screen.getByText("dialog")
     expect(host).toHaveTextContent("firstdialog")
-    rerender(<aside>second</aside>)
+    await rerender(<aside>second</aside>)
 
     expect(host).toHaveTextContent("seconddialog")
     expect(screen.getByText("dialog")).toBe(dialog)
   })
 
-  it("keeps a portal's position among other destination children when its empty range fills", () => {
+  it("keeps a portal's position among other destination children when its empty range fills", async () => {
     const target = document.createElement("aside")
     const App = ({ value }: { value?: string }) => (
       <>
@@ -121,12 +121,12 @@ describe("update", () => {
     const { rerender } = render(<App />)
 
     expect(target).toHaveTextContent("second")
-    rerender(<App value="first" />)
+    await rerender(<App value="first" />)
 
     expect(target).toHaveTextContent("firstsecond")
   })
 
-  it("retains children at the same target and remounts them when the target changes", () => {
+  it("retains children at the same target and remounts them when the target changes", async () => {
     const log: Array<string> = []
 
     const first = document.createElement("aside")
@@ -152,22 +152,22 @@ describe("update", () => {
 
     const original = within(first).getByText("one")
     expect(log).toStrictEqual(["start"])
-    rerender(<App target={first} label="two" />)
+    await rerender(<App target={first} label="two" />)
 
     expect(within(first).getByText("two")).toBe(original)
     expect(log).toStrictEqual(["start"])
-    rerender(<App target={second} label="three" />)
+    await rerender(<App target={second} label="three" />)
 
     expect(first.childNodes).toHaveLength(0)
     expect(within(second).getByText("three")).not.toBe(original)
     expect(log).toStrictEqual(["start", "stop", "start"])
-    rerender(<App target={null} label="four" />)
+    await rerender(<App target={null} label="four" />)
 
     expect(second.childNodes).toHaveLength(0)
     expect(log).toStrictEqual(["start", "stop", "start", "stop"])
   })
 
-  it("follows a fragment's mounted range after the fragment is inserted elsewhere", () => {
+  it("follows a fragment's mounted range after the fragment is inserted elsewhere", async () => {
     const fragment = document.createDocumentFragment()
     const shadow = document.createElement("div").attachShadow({ mode: "open" })
 
@@ -175,7 +175,7 @@ describe("update", () => {
 
     expect(fragment).toHaveTextContent("first")
     shadow.append(fragment)
-    rerender(
+    await rerender(
       <Portal target={fragment}>
         <p>second</p>
       </Portal>,
@@ -190,7 +190,7 @@ describe("update", () => {
 })
 
 describe("unmount", () => {
-  it("discards the replacement when a departing ref unmounts its own root", () => {
+  it("discards the replacement when a departing ref unmounts its own root", async () => {
     const target = document.createElement("aside")
     const next = document.createElement("aside")
     const view = render(
@@ -208,7 +208,7 @@ describe("unmount", () => {
     )
 
     expect(target).toHaveTextContent("first")
-    view.rerender(
+    await view.rerender(
       <section>
         <Portal target={next}>second</Portal>
       </section>,
@@ -217,10 +217,10 @@ describe("unmount", () => {
     expect(view.container.childNodes).toHaveLength(0)
     expect(target.childNodes).toHaveLength(0)
     expect(next.childNodes).toHaveLength(0)
-    expect(() => view.rerender("again")).toThrow(RERENDER_UNMOUNTED_ROOT_ERROR)
+    await expect(view.rerender("again")).rejects.toThrow(RERENDER_UNMOUNTED_ROOT_ERROR)
   })
 
-  it("restores the outgoing ranges and refs when a later DOM update fails", () => {
+  it("restores the outgoing ranges and refs when a later DOM update fails", async () => {
     const log: Array<Element | null> = []
 
     const target = document.createElement("aside")
@@ -247,14 +247,14 @@ describe("unmount", () => {
     const nestedRange = Array.from(nested.childNodes)
     expect(nested).toHaveTextContent("nested")
     expect(log).toStrictEqual([original])
-    expect(() =>
+    await expect(
       view.rerender(
         <>
           <Portal target={null} />
           <p title={failedTitle} />
         </>,
       ),
-    ).toThrow(new Error("binding failed"))
+    ).rejects.toThrow(new Error("binding failed"))
 
     expect(Array.from(target.childNodes)).toStrictEqual(firstRange)
     expect(Array.from(nested.childNodes)).toStrictEqual(nestedRange)
@@ -264,14 +264,14 @@ describe("unmount", () => {
     expect(log).toStrictEqual([original, null])
   })
 
-  it("replaces a portal in its own root container before the next surviving sibling", () => {
+  it("replaces a portal in its own root container before the next surviving sibling", async () => {
     const container = document.createElement("main")
     const { rerender, unmount } = render(<Portal target={container}>dialog</Portal>, { container })
     const sibling = document.createTextNode("sibling")
     container.append(sibling)
 
     expect(container).toHaveTextContent("dialogsibling")
-    rerender(<p>replacement</p>)
+    await rerender(<p>replacement</p>)
 
     expect(container).toHaveTextContent("replacementsibling")
     unmount()
@@ -301,9 +301,9 @@ describe("unmount", () => {
     },
     {
       action: "unmounting the root",
-      remove: (view: ReturnType<typeof render>) => view.unmount(),
+      remove: (view: ReturnType<typeof render>) => view.act(view.unmount),
     },
-  ])("finishes cleanup before reporting the first failure when $action", ({ remove }) => {
+  ])("finishes cleanup before reporting the first failure when $action", async ({ remove }) => {
     const log: Array<string> = []
 
     const target = document.createElement("aside")
@@ -347,7 +347,7 @@ describe("unmount", () => {
     const button = within(nested).getByRole("button", { name: "Nested" })
     expect(target).toHaveTextContent("message")
     expect(log).toStrictEqual([])
-    expect(() => remove(view)).toThrow(new Error("ref detach failed"))
+    await expect(remove(view)).rejects.toThrow(new Error("ref detach failed"))
     expect(log).toStrictEqual(["detach:0:0", "effect cleanup"])
 
     expect(target.childNodes).toHaveLength(0)
@@ -360,7 +360,7 @@ describe("unmount", () => {
     expect(log).toStrictEqual(["detach:0:0", "effect cleanup"])
   })
 
-  it("removes only the departing range, including its nested portal", () => {
+  it("removes only the departing range, including its nested portal", async () => {
     const target = document.createElement("aside")
     const nested = document.createElement("div").attachShadow({ mode: "open" })
     const existing = document.createTextNode("existing")
@@ -387,7 +387,7 @@ describe("unmount", () => {
     const survivor = within(target).getByText("second")
     expect(target).toHaveTextContent("existingfirstsecond")
     expect(nested).toHaveTextContent("nested")
-    rerender(<App open={false} />)
+    await rerender(<App open={false} />)
 
     expect(nested.childNodes).toHaveLength(0)
     expect(target).toHaveTextContent("existingsecond")
@@ -484,7 +484,7 @@ describe("independent-roots", () => {
     expect(target).toHaveTextContent("host")
   })
 
-  it("settles shared-target portals on the root that rendered each one", () => {
+  it("settles shared-target portals on the root that rendered each one", async () => {
     const target = document.createElement("aside")
     const count = Signal(0)
 
@@ -503,31 +503,31 @@ describe("independent-roots", () => {
     const secondOutput = within(target).getByRole("status", { name: "Second" })
     expect(firstOutput).toHaveTextContent("0")
     expect(secondOutput).toHaveTextContent("0")
-    first.act(() => count.write(1))
+    const firstUpdate = first.act(() => count.write(1))
 
     expect(firstOutput).toHaveTextContent("1")
     expect(secondOutput).toHaveTextContent("0")
-    second.act(() => undefined)
+    await Promise.all([firstUpdate, second.act()])
 
     expect(secondOutput).toHaveTextContent("1")
   })
 })
 
 describe("errors", () => {
-  it("throws when updating a portal after another root cleared its target", () => {
+  it("throws when updating a portal after another root cleared its target", async () => {
     const target = document.createElement("aside")
     const { rerender } = render(<Portal target={target}>before</Portal>)
 
     expect(target).toHaveTextContent("before")
     render(<p>host</p>, { container: target })
 
-    expect(() => rerender(<Portal target={target}>after</Portal>)).toThrow(
+    await expect(rerender(<Portal target={target}>after</Portal>)).rejects.toThrow(
       CLEARED_PORTAL_TARGET_ERROR,
     )
     expect(target).toHaveTextContent("host")
   })
 
-  it("shows the source error fallback when a portaled update reaches a cleared target", () => {
+  it("shows the source error fallback when a portaled update reaches a cleared target", async () => {
     const target = document.createElement("aside")
     const count = Signal(0)
 
@@ -540,7 +540,7 @@ describe("errors", () => {
     expect(target).toHaveTextContent("0")
     expect(screen.queryByRole("alert")).toBeNull()
     render(<p>host</p>, { container: target })
-    act(() => count.write(1))
+    await act(() => count.write(1))
 
     expect(screen.getByRole("alert")).toHaveTextContent(
       'Error: Cannot update "Portal" because its target was cleared.',
@@ -571,7 +571,7 @@ describe("errors", () => {
     const dialog = within(target).getByRole("region", { name: "Dialog" })
     const original = within(nested).getByText("ready")
     expect(screen.queryByText("loading")).toBeNull()
-    act(() => wait.write(true))
+    await act(() => wait.write(true))
 
     expect(target).not.toContainElement(dialog)
     expect(nested).not.toContainElement(original)

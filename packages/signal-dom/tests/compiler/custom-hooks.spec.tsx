@@ -28,7 +28,7 @@ function useCounter() {
 const options = { filename: "/project/src/app.ts", root: "/project" }
 
 describe("if-else", () => {
-  it("starts and cleans up each active branch independently", () => {
+  it("starts and cleans up each active branch independently", async () => {
     const log: Array<string> = []
 
     const active = Signal(true)
@@ -57,13 +57,13 @@ describe("if-else", () => {
 
     expect(log).toStrictEqual(["start:a", "start:b"])
 
-    act(root, () => {
+    await act(root, () => {
       active.write(false)
     })
 
     expect(log).toStrictEqual(["start:a", "start:b", "stop:b"])
 
-    act(root, () => {
+    await act(root, () => {
       active.write(true)
     })
 
@@ -229,7 +229,7 @@ describe("runtime-integration", () => {
     unmount()
   })
 
-  it("keeps nested built-in and custom hook arguments independent", () => {
+  it("keeps nested built-in and custom hook arguments independent", async () => {
     const input = Signal(1)
 
     function useValue(value: number) {
@@ -251,7 +251,7 @@ describe("runtime-integration", () => {
 
     expect(text(root)).toBe("1:1:1")
 
-    act(root, () => {
+    await act(root, () => {
       input.write(2)
     })
 
@@ -260,7 +260,7 @@ describe("runtime-integration", () => {
     root.unmount()
   })
 
-  it("preserves method receivers and evaluates the callee before arguments exactly once", () => {
+  it("preserves method receivers and evaluates the callee before arguments exactly once", async () => {
     const log: Array<string> = []
 
     const input = Signal(1)
@@ -296,7 +296,7 @@ describe("runtime-integration", () => {
     expect(text(root)).toBe("4")
     expect(log).toStrictEqual(["receiver", "method", "argument", "hook"])
 
-    act(root, () => {
+    await act(root, () => {
       input.write(2)
     })
 
@@ -358,7 +358,7 @@ describe("errors", () => {
     expect(screen.getByText("0")).toBeInTheDocument()
     expect(log).toStrictEqual([])
 
-    act(() => promise.write(pending.promise))
+    await act(() => promise.write(pending.promise))
 
     expect(screen.getByText("loading")).toBeInTheDocument()
     expect(log).toStrictEqual([])
@@ -371,7 +371,7 @@ describe("errors", () => {
     expect(screen.getByText("0")).toBeInTheDocument()
     expect(log).toStrictEqual(["caught"])
 
-    act(() => tick.write(1))
+    await act(() => tick.write(1))
 
     expect(screen.getByText("0")).toBeInTheDocument()
     expect(log).toStrictEqual(["caught", "caught"])
@@ -387,7 +387,7 @@ describe("errors", () => {
     expect(() => transformHooks(source, { ...options, production: true })).toThrow(error)
   })
 
-  it("restores custom hook scopes after a caught error", () => {
+  it("restores custom hook scopes after a caught error", async () => {
     const log: Array<string> = []
 
     const active = Signal(true)
@@ -419,7 +419,7 @@ describe("errors", () => {
     expect(text(root)).toBe("1")
     expect(log).toStrictEqual(["caught", "init"])
 
-    act(root, () => {
+    await act(root, () => {
       active.write(false)
     })
 
@@ -444,7 +444,7 @@ describe("errors", () => {
 })
 
 describe("early-return", () => {
-  it("disposes skipped custom hook scopes while retaining preceding custom hook values", () => {
+  it("disposes skipped custom hook scopes while retaining preceding custom hook values", async () => {
     const log: Array<string> = []
 
     const active = Signal(true)
@@ -487,17 +487,17 @@ describe("early-return", () => {
     expect(screen.getByText("1:1")).toBeInTheDocument()
     expect(log).toStrictEqual(["init:before:1", "init:after:1"])
 
-    act(() => active.write(false))
+    await act(() => active.write(false))
 
     expect(screen.getByText("1:inactive")).toBeInTheDocument()
     expect(log).toStrictEqual(["init:before:1", "init:after:1", "stop:after"])
 
-    act(() => input.write(2))
+    await act(() => input.write(2))
 
     expect(screen.getByText("1:inactive")).toBeInTheDocument()
     expect(log).toStrictEqual(["init:before:1", "init:after:1", "stop:after"])
 
-    act(() => active.write(true))
+    await act(() => active.write(true))
 
     expect(screen.getByText("1:2")).toBeInTheDocument()
     expect(log).toStrictEqual(["init:before:1", "init:after:1", "stop:after", "init:after:2"])
@@ -505,7 +505,7 @@ describe("early-return", () => {
 })
 
 describe("keyed-loop", () => {
-  it("ends only the conditional custom hook scope inside a retained item", () => {
+  it("ends only the conditional custom hook scope inside a retained item", async () => {
     const log: Array<string> = []
 
     const first = { id: "first", active: Signal(true), value: Signal(1) }
@@ -539,12 +539,12 @@ describe("keyed-loop", () => {
     expect(screen.getByRole("status")).toHaveTextContent("first:1|second:2|")
     expect(log).toStrictEqual(["first:1", "second:2"])
 
-    act(() => first.active.write(false))
+    await act(() => first.active.write(false))
 
     expect(screen.getByRole("status")).toHaveTextContent("first:inactive|second:2|")
     expect(log).toStrictEqual(["first:1", "second:2"])
 
-    act(() => {
+    await act(() => {
       first.value.write(10)
       second.value.write(20)
     })
@@ -552,7 +552,7 @@ describe("keyed-loop", () => {
     expect(screen.getByRole("status")).toHaveTextContent("first:inactive|second:2|")
     expect(log).toStrictEqual(["first:1", "second:2"])
 
-    act(() => first.active.write(true))
+    await act(() => first.active.write(true))
 
     expect(screen.getByRole("status")).toHaveTextContent("first:10|second:2|")
     expect(log).toStrictEqual(["first:1", "second:2", "first:10"])

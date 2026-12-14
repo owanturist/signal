@@ -35,7 +35,7 @@ describe("update", () => {
 
     expect(checkbox).not.toBeChecked()
 
-    act(() => {
+    await act(() => {
       tick.write(1)
     })
 
@@ -63,13 +63,13 @@ describe("removal", () => {
 
     expect(element).toBeChecked()
 
-    act(() => controlled.write(false))
+    await act(() => controlled.write(false))
 
     expect(element).not.toBeChecked()
 
     await user.click(element)
 
-    act(() => tick.write(1))
+    await act(() => tick.write(1))
 
     expect(element).toBeChecked()
   })

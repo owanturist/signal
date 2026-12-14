@@ -31,7 +31,7 @@ describe("initial", () => {
 })
 
 describe("same-identity", () => {
-  it("retains elements and text nodes when text and props change", () => {
+  it("retains elements and text nodes when text and props change", async () => {
     const count = Signal(0)
 
     const App = () => <div title={String(use(count))}>count:{use(count)}</div>
@@ -45,7 +45,7 @@ describe("same-identity", () => {
     const label = element?.firstChild
     const value = element?.lastChild
 
-    act(() => {
+    await act(() => {
       count.write(2)
     })
 
@@ -61,7 +61,7 @@ describe("same-identity", () => {
   it.for([
     { name: "no key", key: undefined },
     { name: "the same key", key: "shared" },
-  ])("retains the element across branches with $name", ({ key }) => {
+  ])("retains the element across branches with $name", async ({ key }) => {
     const active = Signal(true)
 
     const App = () => {
@@ -80,14 +80,14 @@ describe("same-identity", () => {
 
     expect(element).not.toBeNull()
 
-    act(() => {
+    await act(() => {
       active.write(false)
     })
 
     expect(container).toHaveTextContent("inactive")
     expect(screen.getByText("inactive")).toBe(element)
 
-    act(() => {
+    await act(() => {
       active.write(true)
     })
 
@@ -99,7 +99,7 @@ describe("same-identity", () => {
 })
 
 describe("changed-identity", () => {
-  it("replaces the element across branches with different keys", () => {
+  it("replaces the element across branches with different keys", async () => {
     const active = Signal(true)
 
     const App = () => {
@@ -118,7 +118,7 @@ describe("changed-identity", () => {
 
     expect(first).not.toBeNull()
 
-    act(() => {
+    await act(() => {
       active.write(false)
     })
 
@@ -130,7 +130,7 @@ describe("changed-identity", () => {
     expect(second).not.toBe(first)
     expect(first?.parentNode).toBeNull()
 
-    act(() => {
+    await act(() => {
       active.write(true)
     })
 
@@ -142,7 +142,7 @@ describe("changed-identity", () => {
     unmount()
   })
 
-  it("replaces the element when its tag or key changes", () => {
+  it("replaces the element when its tag or key changes", async () => {
     const tag = Signal<"div" | "span">("div")
     const identity = Signal("first")
 
@@ -156,7 +156,7 @@ describe("changed-identity", () => {
 
     expect(first.tagName).toBe("DIV")
 
-    act(() => {
+    await act(() => {
       tag.write("span")
     })
 
@@ -166,7 +166,7 @@ describe("changed-identity", () => {
 
     const second = screen.getByText("content")
 
-    act(() => {
+    await act(() => {
       identity.write("second")
     })
 
@@ -209,7 +209,7 @@ describe("reorder", () => {
 
     expect(log).toStrictEqual(["b"])
 
-    act(() => {
+    await act(() => {
       items.write(["b", "c", "a"])
     })
 

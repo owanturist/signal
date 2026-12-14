@@ -38,7 +38,7 @@ describe("initial", () => {
 })
 
 describe("update", () => {
-  it("retries failed content when its parent supplies changed props", () => {
+  it("retries failed content when its parent supplies changed props", async () => {
     const log: Array<string> = []
 
     const version = Signal(0)
@@ -72,7 +72,7 @@ describe("update", () => {
     expect(screen.getByText("failed")).toBeInTheDocument()
     expect(log).toStrictEqual(["render:0"])
 
-    act(() => {
+    await act(() => {
       version.write(1)
     })
 
@@ -80,7 +80,7 @@ describe("update", () => {
     expect(log).toStrictEqual(["render:0", "render:1", "start"])
   })
 
-  it("retries failed-render dependencies and starts effects only on recovery", () => {
+  it("retries failed-render dependencies and starts effects only on recovery", async () => {
     const log: Array<string> = []
 
     const name = Signal("")
@@ -114,7 +114,7 @@ describe("update", () => {
     expect(screen.getByText("failed")).toBeInTheDocument()
     expect(log).toStrictEqual(["render:"])
 
-    act(() => {
+    await act(() => {
       name.write("Alice")
     })
 
@@ -122,14 +122,14 @@ describe("update", () => {
     expect(screen.queryByText("failed")).not.toBeInTheDocument()
     expect(log).toStrictEqual(["render:", "render:Alice", "start"])
 
-    act(() => {
+    await act(() => {
       name.write("")
     })
 
     expect(screen.getByText("failed")).toBeInTheDocument()
     expect(log).toStrictEqual(["render:", "render:Alice", "start", "render:", "stop"])
 
-    act(() => {
+    await act(() => {
       name.write("Bob")
     })
 
@@ -145,7 +145,7 @@ describe("update", () => {
     ])
   })
 
-  it("replaces failed-render dependencies when a retry fails through a different branch", () => {
+  it("replaces failed-render dependencies when a retry fails through a different branch", async () => {
     const log: Array<string> = []
 
     const branch = Signal("first")
@@ -174,21 +174,21 @@ describe("update", () => {
     expect(screen.getByText("failed")).toBeInTheDocument()
     expect(log).toStrictEqual(["first:"])
 
-    act(() => {
+    await act(() => {
       branch.write("second")
     })
 
     expect(screen.getByText("failed")).toBeInTheDocument()
     expect(log).toStrictEqual(["first:", "second:"])
 
-    act(() => {
+    await act(() => {
       first.write("Alice")
     })
 
     expect(screen.getByText("failed")).toBeInTheDocument()
     expect(log).toStrictEqual(["first:", "second:"])
 
-    act(() => {
+    await act(() => {
       second.write("Bob")
     })
 
@@ -198,7 +198,7 @@ describe("update", () => {
 })
 
 describe("errors", () => {
-  it("shows the fallback and cleans up committed effects", () => {
+  it("shows the fallback and cleans up committed effects", async () => {
     const log: Array<string> = []
 
     const broken = Signal(false)
@@ -228,7 +228,7 @@ describe("errors", () => {
     expect(screen.getByText("ready")).toBeInTheDocument()
     expect(log).toStrictEqual(["start"])
 
-    act(() => {
+    await act(() => {
       broken.write(true)
     })
 
@@ -238,7 +238,7 @@ describe("errors", () => {
 })
 
 describe("unmount", () => {
-  it("disposes an active error fallback and failed dependencies", () => {
+  it("disposes an active error fallback and failed dependencies", async () => {
     const log: Array<string> = []
 
     const tick = Signal(0)
@@ -268,13 +268,13 @@ describe("unmount", () => {
     expect(log).toStrictEqual(["attempt:0", "fallback:start"])
 
     unmount()
-    act(() => tick.write(1))
+    await act(() => tick.write(1))
 
     expect(screen.queryByText("failed")).not.toBeInTheDocument()
     expect(log).toStrictEqual(["attempt:0", "fallback:start", "fallback:stop"])
   })
 
-  it("disconnects recovered content's effects and dependencies", () => {
+  it("disconnects recovered content's effects and dependencies", async () => {
     const log: Array<string> = []
 
     const name = Signal("")
@@ -308,7 +308,7 @@ describe("unmount", () => {
     expect(screen.getByText("failed")).toBeInTheDocument()
     expect(log).toStrictEqual(["render:"])
 
-    act(() => {
+    await act(() => {
       name.write("Bob")
     })
 
@@ -319,14 +319,14 @@ describe("unmount", () => {
 
     expect(log).toStrictEqual(["render:", "render:Bob", "start", "stop"])
 
-    act(() => {
+    await act(() => {
       name.write("Carol")
     })
 
     expect(log).toStrictEqual(["render:", "render:Bob", "start", "stop"])
   })
 
-  it("clears the fallback when failed children are removed or replaced", () => {
+  it("clears the fallback when failed children are removed or replaced", async () => {
     const log: Array<string> = []
 
     const mode = Signal<"broken" | "empty" | "ready">("broken")
@@ -364,14 +364,14 @@ describe("unmount", () => {
     expect(screen.getByText("failed")).toBeInTheDocument()
     expect(log).toStrictEqual(["render", "start:fallback"])
 
-    act(() => {
+    await act(() => {
       mode.write("empty")
     })
 
     expect(container).toBeEmptyDOMElement()
     expect(log).toStrictEqual(["render", "start:fallback", "stop:fallback"])
 
-    act(() => {
+    await act(() => {
       mode.write("broken")
     })
 
@@ -384,7 +384,7 @@ describe("unmount", () => {
       "start:fallback",
     ])
 
-    act(() => {
+    await act(() => {
       mode.write("ready")
     })
 
@@ -456,7 +456,7 @@ describe("timer-callback", () => {
     vi.useRealTimers()
   })
 
-  it("leaves timer errors to the caller while timer-scheduled renders use the boundary", () => {
+  it("leaves timer errors to the caller while timer-scheduled renders use the boundary", async () => {
     const broken = Signal(false)
     const failure = new Error("timer failed")
 
@@ -483,7 +483,7 @@ describe("timer-callback", () => {
     expect(screen.queryByText("failed")).not.toBeInTheDocument()
 
     setTimeout(() => broken.write(true), 0)
-    act(() => vi.advanceTimersByTime(0))
+    await act(() => vi.advanceTimersByTime(0))
 
     expect(screen.getByText("failed")).toBeInTheDocument()
   })
@@ -526,7 +526,7 @@ describe("promise-continuation", () => {
 })
 
 describe("changed-key", () => {
-  it("replaces failed subscriptions and fallback lifecycle when the boundary key changes", () => {
+  it("replaces failed subscriptions and fallback lifecycle when the boundary key changes", async () => {
     const log: Array<string> = []
 
     const key = Signal("first")
@@ -565,7 +565,7 @@ describe("changed-key", () => {
     expect(screen.getByText("failed")).toBeInTheDocument()
     expect(log).toStrictEqual(["content", "fallback:start"])
 
-    act(() => key.write("second"))
+    await act(() => key.write("second"))
 
     expect(screen.getByText("failed")).toBeInTheDocument()
     expect(log).toStrictEqual([
@@ -576,7 +576,7 @@ describe("changed-key", () => {
       "fallback:start",
     ])
 
-    act(() => first.write(false))
+    await act(() => first.write(false))
 
     expect(log).toStrictEqual([
       "content",
@@ -586,7 +586,7 @@ describe("changed-key", () => {
       "fallback:start",
     ])
 
-    act(() => second.write(false))
+    await act(() => second.write(false))
 
     expect(screen.getByText("ready")).toBeInTheDocument()
     expect(log).toStrictEqual([
@@ -602,7 +602,7 @@ describe("changed-key", () => {
 })
 
 describe("independent-roots", () => {
-  it("recovers failed consumers independently when they share a signal", () => {
+  it("recovers failed consumers independently when they share a signal", async () => {
     const log: Array<string> = []
 
     const broken = Signal(true)
@@ -630,14 +630,14 @@ describe("independent-roots", () => {
     expect(screen.getByText("second failed")).toBeInTheDocument()
     expect(log).toStrictEqual(["first", "second"])
 
-    first.act(() => broken.write(false))
+    const firstUpdate = first.act(() => broken.write(false))
 
     expect(screen.getByText("first")).toBeInTheDocument()
     expect(screen.getByText("second failed")).toBeInTheDocument()
     expect(log).toStrictEqual(["first", "second", "first"])
 
     first.unmount()
-    second.act(() => undefined)
+    await Promise.all([firstUpdate, second.act()])
 
     expect(screen.getByText("second")).toBeInTheDocument()
     expect(log).toStrictEqual(["first", "second", "first", "second"])

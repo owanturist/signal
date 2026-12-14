@@ -43,7 +43,7 @@ describe("props-change", () => {
 
     expect(text(root)).toBe("a:1")
 
-    act(() => {
+    await act(() => {
       label.write("b")
     })
     expect(text(root)).toBe("b:1")
@@ -51,7 +51,7 @@ describe("props-change", () => {
     unmount()
   })
 
-  it("skips a prop-free child until its own signal changes", () => {
+  it("skips a prop-free child until its own signal changes", async () => {
     const log: Array<number> = []
 
     const parentCount = Signal(0)
@@ -74,18 +74,18 @@ describe("props-change", () => {
     expect(log).toStrictEqual([0])
     expect(screen.getByRole("status")).toHaveTextContent("0:0")
 
-    act(() => parentCount.write(1))
+    await act(() => parentCount.write(1))
 
     expect(log).toStrictEqual([0])
     expect(screen.getByRole("status")).toHaveTextContent("1:0")
 
-    act(() => childCount.write(2))
+    await act(() => childCount.write(2))
 
     expect(log).toStrictEqual([0, 2])
     expect(screen.getByRole("status")).toHaveTextContent("1:2")
   })
 
-  it("renders when children are supplied or removed", () => {
+  it("renders when children are supplied or removed", async () => {
     const log: Array<string> = []
 
     const active = Signal(false)
@@ -106,12 +106,12 @@ describe("props-change", () => {
     expect(paragraph).toHaveTextContent("empty")
     expect(log).toStrictEqual(["render:app", "render:child"])
 
-    act(() => active.write(true))
+    await act(() => active.write(true))
 
     expect(paragraph).toHaveTextContent("supplied")
     expect(log).toStrictEqual(["render:app", "render:child", "render:app", "render:child"])
 
-    act(() => active.write(false))
+    await act(() => active.write(false))
 
     expect(paragraph).toHaveTextContent("empty")
     expect(log).toStrictEqual([
@@ -129,7 +129,7 @@ describe("branch-change", () => {
   it.each([
     { name: "no key", key: undefined },
     { name: "the same key", key: "shared" },
-  ])("retains initialization and effects with $name", ({ key }) => {
+  ])("retains initialization and effects with $name", async ({ key }) => {
     const log: Array<string> = []
 
     const active = Signal(true)
@@ -177,14 +177,14 @@ describe("branch-change", () => {
     expect(text(root)).toBe("active:active")
     expect(log).toStrictEqual(["init", "start"])
 
-    act(root, () => {
+    await act(root, () => {
       active.write(false)
     })
 
     expect(text(root)).toBe("inactive:active")
     expect(log).toStrictEqual(["init", "start"])
 
-    act(root, () => {
+    await act(root, () => {
       active.write(true)
     })
 
@@ -217,7 +217,7 @@ describe("reorder", () => {
 
     expect(text(root)).toBe("a:0b:1")
 
-    act(() => {
+    await act(() => {
       labels.write(["b", "a"])
     })
     expect(text(root)).toBe("b:0a:1")
@@ -255,12 +255,12 @@ describe("reorder", () => {
 
     expect(text(root)).toBe("count:1|other:2")
 
-    act(() => {
+    await act(() => {
       isReversed.write(true)
     })
     expect(text(root)).toBe("other:2|count:1")
 
-    act(() => {
+    await act(() => {
       isReversed.write(false)
     })
     expect(text(root)).toBe("count:1|other:2")
@@ -270,7 +270,7 @@ describe("reorder", () => {
 })
 
 describe("removal", () => {
-  it("skips hidden children, cleans up removed children, and initializes them on reveal", () => {
+  it("skips hidden children, cleans up removed children, and initializes them on reveal", async () => {
     const log: Array<string> = []
 
     const isOpen = Signal(false)
@@ -315,25 +315,25 @@ describe("removal", () => {
     expect(log).toStrictEqual([])
 
     // creating child nodes again while hidden still does not render or initialize them
-    act(root, () => {
+    await act(root, () => {
       tick.write(1)
     })
     expect(text(root)).toBe("")
     expect(log).toStrictEqual([])
 
-    act(root, () => {
+    await act(root, () => {
       isOpen.write(true)
     })
     expect(text(root)).toBe("child")
     expect(log).toStrictEqual(["render", "init", "start"])
 
-    act(root, () => {
+    await act(root, () => {
       isOpen.write(false)
     })
     expect(text(root)).toBe("")
     expect(log).toStrictEqual(["render", "init", "start", "stop"])
 
-    act(root, () => {
+    await act(root, () => {
       isOpen.write(true)
     })
     expect(text(root)).toBe("child")
@@ -384,13 +384,13 @@ describe("removal", () => {
 
     expect(container).toHaveTextContent("b:0a:1")
 
-    act(() => {
+    await act(() => {
       labels.write(["a"])
     })
 
     expect(container).toHaveTextContent("a:0")
 
-    act(() => {
+    await act(() => {
       labels.write(["a", "b"])
     })
 
@@ -399,7 +399,7 @@ describe("removal", () => {
 })
 
 describe("tracking-owner", () => {
-  it("updates the child without rendering the parent", () => {
+  it("updates the child without rendering the parent", async () => {
     const count = Signal(0)
     const onParentRender = vi.fn()
 
@@ -420,14 +420,14 @@ describe("tracking-owner", () => {
     expect(text(root)).toBe("0")
     expect(onParentRender).toHaveBeenCalledOnce()
 
-    act(root, () => {
+    await act(root, () => {
       count.write(1)
     })
     expect(text(root)).toBe("1")
     expect(onParentRender).toHaveBeenCalledOnce()
   })
 
-  it("renders the child once when both parent and child read the changed signal", () => {
+  it("renders the child once when both parent and child read the changed signal", async () => {
     const count = Signal(0)
     const onChildRender = vi.fn()
 
@@ -448,14 +448,14 @@ describe("tracking-owner", () => {
     expect(text(root)).toBe("0:0")
     expect(onChildRender).toHaveBeenCalledOnce()
 
-    act(root, () => {
+    await act(root, () => {
       count.write(1)
     })
     expect(text(root)).toBe("1:1")
     expect(onChildRender).toHaveBeenCalledTimes(2)
   })
 
-  it("skips a parent-only render and preserves child updates routed through Suspense", () => {
+  it("skips a parent-only render and preserves child updates routed through Suspense", async () => {
     const log: Array<number> = []
 
     const parentCount = Signal(0)
@@ -481,12 +481,12 @@ describe("tracking-owner", () => {
     expect(log).toStrictEqual([0])
     expect(screen.getByRole("status")).toHaveTextContent("0:0")
 
-    act(() => parentCount.write(1))
+    await act(() => parentCount.write(1))
 
     expect(log).toStrictEqual([0])
     expect(screen.getByRole("status")).toHaveTextContent("1:0")
 
-    act(() => childCount.write(2))
+    await act(() => childCount.write(2))
 
     expect(log).toStrictEqual([0, 2])
     expect(screen.getByRole("status")).toHaveTextContent("1:2")

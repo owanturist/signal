@@ -7,11 +7,11 @@ import { MISSING_USE_MONITOR_ERROR } from "../fixtures/errors"
 import { text } from "../helpers"
 
 const DUPLICATE_HOOK_IDENTITY_ERROR = new Error(
-  'Duplicate hook identity ["tests/use-effect/listener.spec.tsx:599:9","effect"]. Wrap repeated calls in "keyed" with a distinct key for each call.',
+  'Duplicate hook identity ["tests/use-effect/listener.spec.tsx:600:9","effect"]. Wrap repeated calls in "keyed" with a distinct key for each call.',
 )
 
 describe("initial", () => {
-  it("passes no arguments on initial and signal-driven runs", () => {
+  it("passes no arguments on initial and signal-driven runs", async () => {
     const log: Array<Array<unknown>> = []
 
     const source = Signal(0)
@@ -29,7 +29,7 @@ describe("initial", () => {
 
     expect(log).toStrictEqual([[]])
 
-    act(root, () => {
+    await act(root, () => {
       source.write(1)
     })
 
@@ -70,7 +70,7 @@ describe("initial", () => {
 })
 
 describe("update", () => {
-  it("queues a component render when it writes a signal the component reads", () => {
+  it("queues a component render when it writes a signal the component reads", async () => {
     const count = Signal(0)
 
     const App = () => {
@@ -85,13 +85,13 @@ describe("update", () => {
 
     expect(text(root)).toBe("0")
 
-    act(root, () => undefined)
+    await act(root)
     expect(text(root)).toBe("1")
   })
 })
 
 describe("keyed-reorder", () => {
-  it("retains surviving listeners and cleans up only removed items", () => {
+  it("retains surviving listeners and cleans up only removed items", async () => {
     const log: Array<string> = []
 
     const items = Signal(["a", "b"])
@@ -119,12 +119,12 @@ describe("keyed-reorder", () => {
     const root = mount(<App />)
     expect(log).toStrictEqual(["start:a", "start:b"])
 
-    act(root, () => {
+    await act(root, () => {
       items.write(["b", "a"])
     })
     expect(log).toStrictEqual(["start:a", "start:b"])
 
-    act(root, () => {
+    await act(root, () => {
       items.write(["b"])
     })
     expect(log).toStrictEqual(["start:a", "start:b", "stop:a"])
@@ -135,7 +135,7 @@ describe("keyed-reorder", () => {
 })
 
 describe("errors", () => {
-  it("rejects use without a runtime monitor after a signal-driven listener error", ({
+  it("rejects use without a runtime monitor after a signal-driven listener error", async ({
     monitor,
   }) => {
     const log: Array<number> = []
@@ -160,13 +160,14 @@ describe("errors", () => {
 
     expect(log).toStrictEqual([0])
 
-    expect(() =>
+    await expect(
       act(root, () => {
         source.write(1)
       }),
-    ).toThrow(new Error("effect failed"))
+    ).rejects.toThrow(new Error("effect failed"))
     expect(log).toStrictEqual([0])
     expect(source.read(monitor)).toBe(1)
+    // biome-ignore lint/plugin/@owanturist/signal-dom/no-use-in-deferred-callback: Verify monitor restoration after the listener fails.
     expect(() => use(source)).toThrow(MISSING_USE_MONITOR_ERROR)
 
     root.unmount()
@@ -174,7 +175,7 @@ describe("errors", () => {
 })
 
 describe("component-render", () => {
-  it("ignores writes to explicitly untracked reads", () => {
+  it("ignores writes to explicitly untracked reads", async () => {
     const log: Array<number> = []
 
     const source = Signal(0)
@@ -193,10 +194,10 @@ describe("component-render", () => {
 
     expect(log).toStrictEqual([0])
 
-    act(root, () => {
+    await act(root, () => {
       source.write(1)
     })
-    act(root, () => {
+    await act(root, () => {
       tick.write(1)
     })
     expect(log).toStrictEqual([0])
@@ -206,7 +207,7 @@ describe("component-render", () => {
 })
 
 describe("signal-write", () => {
-  it("refreshes signal subscriptions on signal-driven re-runs", () => {
+  it("refreshes signal subscriptions on signal-driven re-runs", async () => {
     const log: Array<number> = []
 
     const first = Signal(0)
@@ -226,17 +227,17 @@ describe("signal-write", () => {
     const root = mount(<App />)
     expect(log).toStrictEqual([0])
 
-    act(root, () => {
+    await act(root, () => {
       selection.write(false)
     })
     expect(log).toStrictEqual([0, 10])
 
-    act(root, () => {
+    await act(root, () => {
       first.write(1)
     })
     expect(log).toStrictEqual([0, 10])
 
-    act(root, () => {
+    await act(root, () => {
       second.write(11)
     })
     expect(log).toStrictEqual([0, 10, 11])
@@ -246,7 +247,7 @@ describe("signal-write", () => {
 })
 
 describe("dependency-change", () => {
-  it("replaces signal subscriptions when explicit dependencies select a different source", () => {
+  it("replaces signal subscriptions when explicit dependencies select a different source", async () => {
     const log: Array<number> = []
 
     const first = Signal(0)
@@ -266,17 +267,17 @@ describe("dependency-change", () => {
     const root = mount(<App />)
     expect(log).toStrictEqual([0])
 
-    act(root, () => {
+    await act(root, () => {
       selection.write(false)
     })
     expect(log).toStrictEqual([0, 10])
 
-    act(root, () => {
+    await act(root, () => {
       first.write(1)
     })
     expect(log).toStrictEqual([0, 10])
 
-    act(root, () => {
+    await act(root, () => {
       second.write(11)
     })
     expect(log).toStrictEqual([0, 10, 11])
@@ -286,7 +287,7 @@ describe("dependency-change", () => {
 })
 
 describe("cancellation", () => {
-  it("skips the rerun when the same write removes its registration", () => {
+  it("skips the rerun when the same write removes its registration", async () => {
     const log: Array<string> = []
 
     const value = Signal("on")
@@ -311,7 +312,7 @@ describe("cancellation", () => {
 
     expect(log).toStrictEqual(["start:on"])
 
-    act(root, () => {
+    await act(root, () => {
       value.write("")
     })
 
@@ -320,7 +321,7 @@ describe("cancellation", () => {
 })
 
 describe("unmount", () => {
-  it("cleans the active run and disconnects its signal subscriptions", () => {
+  it("cleans the active run and disconnects its signal subscriptions", async () => {
     const log: Array<string> = []
 
     const source = Signal(0)
@@ -342,7 +343,7 @@ describe("unmount", () => {
 
     expect(log).toStrictEqual(["start:0"])
 
-    act(root, () => {
+    await act(root, () => {
       root.unmount()
       source.write(1)
     })
@@ -352,7 +353,7 @@ describe("unmount", () => {
 })
 
 describe("queued-first-run", () => {
-  it("cancels the first run when a pending render removes its registration", () => {
+  it("cancels the first run when a pending render removes its registration", async () => {
     const log: Array<string> = []
 
     const value = Signal(0)
@@ -379,7 +380,7 @@ describe("queued-first-run", () => {
     expect(text(root)).toBe("0")
     expect(log).toStrictEqual([])
 
-    act(root, () => {
+    await act(root, () => {
       value.write(1)
     })
 
@@ -391,7 +392,7 @@ describe("queued-first-run", () => {
 })
 
 describe("queued-rerun", () => {
-  it("cancels the rerun and cleans up when a later render removes its registration", () => {
+  it("cancels the rerun and cleans up when a later render removes its registration", async () => {
     const log: Array<string> = []
 
     const value = Signal(0)
@@ -419,7 +420,7 @@ describe("queued-rerun", () => {
     const root = mount(<App />)
     expect(log).toStrictEqual(["start:0"])
 
-    act(root, () => {
+    await act(root, () => {
       value.write(1)
     })
     expect(log).toStrictEqual(["start:0", "stop:0"])
@@ -427,7 +428,7 @@ describe("queued-rerun", () => {
     root.unmount()
   })
 
-  it("cancels a pending rerun when the root unmounts", () => {
+  it("cancels a pending rerun when the root unmounts", async () => {
     const log: Array<string> = []
 
     const source = Signal(0)
@@ -449,7 +450,7 @@ describe("queued-rerun", () => {
 
     expect(log).toStrictEqual(["start:0"])
 
-    act(root, () => {
+    await act(root, () => {
       source.write(1)
       root.unmount()
     })
@@ -459,7 +460,7 @@ describe("queued-rerun", () => {
 })
 
 describe("sibling-hook-change", () => {
-  it("keeps the active run when a sibling ref is removed and reintroduced", () => {
+  it("keeps the active run when a sibling ref is removed and reintroduced", async () => {
     const log: Array<string> = []
 
     const hasRef = Signal(true)
@@ -484,13 +485,13 @@ describe("sibling-hook-change", () => {
 
     expect(log).toStrictEqual(["start"])
 
-    act(root, () => {
+    await act(root, () => {
       hasRef.write(false)
     })
 
     expect(log).toStrictEqual(["start"])
 
-    act(root, () => {
+    await act(root, () => {
       hasRef.write(true)
     })
 
@@ -501,7 +502,7 @@ describe("sibling-hook-change", () => {
 })
 
 describe("if-else", () => {
-  it("disconnects skipped reads and alternates cleanup and no-cleanup returns", () => {
+  it("disconnects skipped reads and alternates cleanup and no-cleanup returns", async () => {
     const log: Array<string> = []
 
     const active = Signal(true)
@@ -529,15 +530,15 @@ describe("if-else", () => {
 
     expect(log).toStrictEqual(["start", "read:1"])
 
-    act(root, () => active.write(false))
+    await act(root, () => active.write(false))
 
     expect(log).toStrictEqual(["start", "read:1", "stop", "start"])
 
-    act(root, () => source.write(2))
+    await act(root, () => source.write(2))
 
     expect(log).toStrictEqual(["start", "read:1", "stop", "start"])
 
-    act(root, () => active.write(true))
+    await act(root, () => active.write(true))
 
     expect(log).toStrictEqual(["start", "read:1", "stop", "start", "start", "read:2"])
 
@@ -546,7 +547,7 @@ describe("if-else", () => {
 })
 
 describe("early-return", () => {
-  it("cleans the previous run before returning early and retains no skipped work", () => {
+  it("cleans the previous run before returning early and retains no skipped work", async () => {
     const log: Array<string> = []
 
     const active = Signal(true)
@@ -575,11 +576,11 @@ describe("early-return", () => {
 
     expect(log).toStrictEqual(["start", "read:1"])
 
-    act(root, () => active.write(false))
+    await act(root, () => active.write(false))
 
     expect(log).toStrictEqual(["start", "read:1", "stop:1", "start"])
 
-    act(root, () => source.write(2))
+    await act(root, () => source.write(2))
 
     expect(log).toStrictEqual(["start", "read:1", "stop:1", "start"])
 
@@ -608,7 +609,7 @@ describe("unkeyed-loop", () => {
     expect(log).toStrictEqual([])
   })
 
-  it("tracks loop sources and disconnects dependencies removed from the loop", () => {
+  it("tracks loop sources and disconnects dependencies removed from the loop", async () => {
     const log: Array<unknown> = []
 
     const first = Signal(1)
@@ -634,23 +635,23 @@ describe("unkeyed-loop", () => {
 
     expect(log).toStrictEqual(["render", 3])
 
-    act(root, () => sources.write([second]))
+    await act(root, () => sources.write([second]))
 
     expect(log).toStrictEqual(["render", 3, 2])
 
-    act(root, () => first.write(10))
+    await act(root, () => first.write(10))
 
     expect(log).toStrictEqual(["render", 3, 2])
 
-    act(root, () => second.write(3))
+    await act(root, () => second.write(3))
 
     expect(log).toStrictEqual(["render", 3, 2, 3])
 
-    act(root, () => sources.write([second, first]))
+    await act(root, () => sources.write([second, first]))
 
     expect(log).toStrictEqual(["render", 3, 2, 3, 13])
 
-    act(root, () => first.write(20))
+    await act(root, () => first.write(20))
 
     expect(log).toStrictEqual(["render", 3, 2, 3, 13, 23])
 
@@ -659,7 +660,7 @@ describe("unkeyed-loop", () => {
 })
 
 describe("keyed-loop", () => {
-  it("restarts only the listener conditionally reactivated within a retained item", () => {
+  it("restarts only the listener conditionally reactivated within a retained item", async () => {
     const log: Array<string> = []
 
     const active = Signal(true)
@@ -686,11 +687,11 @@ describe("keyed-loop", () => {
 
     expect(log).toStrictEqual(["first", "second"])
 
-    act(root, () => active.write(false))
+    await act(root, () => active.write(false))
 
     expect(log).toStrictEqual(["first", "second"])
 
-    act(root, () => active.write(true))
+    await act(root, () => active.write(true))
 
     expect(log).toStrictEqual(["first", "second", "first"])
 

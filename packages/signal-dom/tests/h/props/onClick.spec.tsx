@@ -44,7 +44,7 @@ describe("replacement", () => {
     expect(addListener).not.toHaveBeenCalled()
     expect(removeListener).not.toHaveBeenCalled()
 
-    act(() => {
+    await act(() => {
       label.write("second")
       tick.write(1)
     })
@@ -54,7 +54,7 @@ describe("replacement", () => {
     expect(addListener).not.toHaveBeenCalled()
     expect(removeListener).not.toHaveBeenCalled()
 
-    act(() => {
+    await act(() => {
       tick.write(2)
     })
     await user.click(element)
@@ -63,7 +63,7 @@ describe("replacement", () => {
     expect(addListener).not.toHaveBeenCalled()
     expect(removeListener).not.toHaveBeenCalled()
 
-    act(() => {
+    await act(() => {
       label.write(null)
     })
     await user.click(element)
@@ -72,7 +72,7 @@ describe("replacement", () => {
     expect(addListener).not.toHaveBeenCalled()
     expect(removeListener).toHaveBeenCalledExactlyOnceWith("click", expect.any(Function), false)
 
-    act(() => {
+    await act(() => {
       label.write("third")
     })
     await user.click(element)
@@ -106,7 +106,7 @@ describe("unmount", () => {
     expect(container).toHaveTextContent("click")
     expect(log).toStrictEqual([])
 
-    act(() => {
+    await act(() => {
       active.write(true)
     })
 
@@ -156,7 +156,7 @@ describe("unmount", () => {
 
     expect(log).toStrictEqual(["b"])
 
-    act(() => {
+    await act(() => {
       items.write(["a"])
     })
 
@@ -205,13 +205,13 @@ describe("tracking-owner", () => {
     expect(container).toHaveTextContent("click")
     expect(log).toStrictEqual([0, "effect:0"])
 
-    act(() => {
+    await act(() => {
       source.write(1)
     })
 
     expect(log).toStrictEqual([0, "effect:0"])
 
-    act(() => {
+    await act(() => {
       tick.write(1)
     })
 

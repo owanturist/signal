@@ -83,7 +83,7 @@ describe("initial", () => {
     expect(screen.getByText("failed")).toBeInTheDocument()
     expect(log).toStrictEqual(["load"])
 
-    act(() => tick.write(1))
+    await act(() => tick.write(1))
 
     expect(screen.getByText("failed")).toBeInTheDocument()
     expect(log).toStrictEqual(["load"])

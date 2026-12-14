@@ -6,7 +6,7 @@ import userEvent from "@testing-library/user-event"
 import { render } from "../../../helpers"
 
 describe("replacement", () => {
-  it("disposes component content when the source switches to text, a fragment, and empty", () => {
+  it("disposes component content when the source switches to text, a fragment, and empty", async () => {
     const log: Array<string> = []
 
     const Content = () => {
@@ -26,17 +26,17 @@ describe("replacement", () => {
     expect(screen.getByText("component")).toBeInTheDocument()
     expect(log).toStrictEqual(["start"])
 
-    act(() => source.write("text"))
+    await act(() => source.write("text"))
 
     expect(container).toHaveTextContent("text")
     expect(log).toStrictEqual(["start", "stop"])
 
-    act(() => source.write([<span>first</span>, <span>second</span>]))
+    await act(() => source.write([<span>first</span>, <span>second</span>]))
 
     expect(container).toHaveTextContent("firstsecond")
     expect(log).toStrictEqual(["start", "stop"])
 
-    act(() => source.write(null))
+    await act(() => source.write(null))
 
     expect(screen.getByRole("region", { name: "Preview" })).toBeEmptyDOMElement()
     expect(log).toStrictEqual(["start", "stop"])
@@ -82,7 +82,7 @@ describe("replacement", () => {
 
     expect(screen.getByRole("button", { name: "first:1" })).toBe(button)
 
-    act(() => {
+    await act(() => {
       source.write([second, first])
     })
 
@@ -95,7 +95,7 @@ describe("replacement", () => {
 })
 
 describe("unmount", () => {
-  it("cleans removed components after reordering and remaining components on unmount", () => {
+  it("cleans removed components after reordering and remaining components on unmount", async () => {
     const log: Array<string> = []
 
     const Content = ({ label }: { label: string }) => {
@@ -120,11 +120,11 @@ describe("unmount", () => {
     expect(screen.getByText("second")).toBeInTheDocument()
     expect(log).toStrictEqual(["start:first", "start:second"])
 
-    act(() => {
+    await act(() => {
       source.write([second, first])
     })
 
-    act(() => {
+    await act(() => {
       source.write([second])
     })
 

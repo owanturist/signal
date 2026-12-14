@@ -28,7 +28,7 @@ describe("initial", () => {
 })
 
 describe("update", () => {
-  it("recovers when changed child inputs introduce the missing provider", () => {
+  it("recovers when changed child inputs introduce the missing provider", async () => {
     const Value = createContext<string>()
     const available = Signal(false)
 
@@ -50,12 +50,12 @@ describe("update", () => {
 
     expect(screen.getByText("missing")).toBeInTheDocument()
 
-    act(() => available.write(true))
+    await act(() => available.write(true))
 
     expect(screen.getByText("ready")).toBeInTheDocument()
   })
 
-  it("retries failed content when its context dependency changes despite unchanged child props", () => {
+  it("retries failed content when its context dependency changes despite unchanged child props", async () => {
     const log: Array<number> = []
 
     const Value = createContext<number>()
@@ -84,13 +84,13 @@ describe("update", () => {
     expect(screen.getByText("failed")).toBeInTheDocument()
     expect(log).toStrictEqual([0])
 
-    act(() => value.write(1))
+    await act(() => value.write(1))
 
     expect(screen.getByText("ready:1")).toBeInTheDocument()
     expect(log).toStrictEqual([0, 1])
   })
 
-  it("updates fallback-only context without retrying unchanged failed content", () => {
+  it("updates fallback-only context without retrying unchanged failed content", async () => {
     const log: Array<string> = []
 
     const Label = createContext<string>()
@@ -116,7 +116,7 @@ describe("update", () => {
     expect(screen.getByText("first")).toBeInTheDocument()
     expect(log).toStrictEqual(["content"])
 
-    act(() => label.write("second"))
+    await act(() => label.write("second"))
 
     expect(screen.getByText("second")).toBeInTheDocument()
     expect(log).toStrictEqual(["content"])

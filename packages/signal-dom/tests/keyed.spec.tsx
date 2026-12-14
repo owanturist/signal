@@ -31,7 +31,7 @@ describe("use-reader-callback (use(reader))", () => {
     },
   ])(
     "preserves the identity of a following hook after a callback $outcome",
-    ({ complete, verify }) => {
+    async ({ complete, verify }) => {
       const log: Array<unknown> = []
 
       const tick = Signal(0)
@@ -63,7 +63,7 @@ describe("use-reader-callback (use(reader))", () => {
       expect(screen.getByText("0:0")).toBeInTheDocument()
       expect(log).toStrictEqual(["initialize", 0])
 
-      act(() => {
+      await act(() => {
         tick.write(1)
       })
 
@@ -89,7 +89,7 @@ describe("use-ref-initializer (useRef(init))", () => {
     },
   ])(
     "preserves the identity of a following hook after a callback $outcome",
-    ({ complete, verify }) => {
+    async ({ complete, verify }) => {
       const log: Array<unknown> = []
 
       const tick = Signal(0)
@@ -118,7 +118,7 @@ describe("use-ref-initializer (useRef(init))", () => {
       expect(screen.getByText("0:0")).toBeInTheDocument()
       expect(log).toStrictEqual(["initialize", 0])
 
-      act(() => {
+      await act(() => {
         tick.write(1)
       })
 
@@ -312,7 +312,7 @@ describe("lazy-loader", () => {
 })
 
 describe("render-callback-prop", () => {
-  it("scopes independent retained values in the executing child", () => {
+  it("scopes independent retained values in the executing child", async () => {
     const log: Array<string> = []
 
     const source = Signal(0)
@@ -335,7 +335,7 @@ describe("render-callback-prop", () => {
     expect(screen.getByText("0:10:0")).toBeInTheDocument()
     expect(log).toStrictEqual(["child"])
 
-    act(() => {
+    await act(() => {
       source.write(1)
     })
 
@@ -365,7 +365,7 @@ describe("public-types", () => {
 })
 
 describe("error-fallback-callback", () => {
-  it("keeps fallback hook values with their keys through reorder", () => {
+  it("keeps fallback hook values with their keys through reorder", async () => {
     const order = Signal<ReadonlyArray<string>>(["first", "second"])
 
     const Broken = () => {
@@ -393,14 +393,14 @@ describe("error-fallback-callback", () => {
     const output = screen.getByRole("status", { name: "Order" })
     expect(output).toHaveTextContent("first:0second:1")
 
-    act(() => order.write(["second", "first"]))
+    await act(() => order.write(["second", "first"]))
 
     expect(output).toHaveTextContent("second:1first:0")
   })
 })
 
 describe("use-memo-factory", () => {
-  it("restores the identity of the following hook", () => {
+  it("restores the identity of the following hook", async () => {
     const log: Array<string> = []
 
     const tick = Signal(0)
@@ -414,7 +414,7 @@ describe("use-memo-factory", () => {
     const { act } = render(<App />)
 
     expect(log).toStrictEqual(["initialize"])
-    act(() => tick.write(1))
+    await act(() => tick.write(1))
     expect(log).toStrictEqual(["initialize"])
   })
 })

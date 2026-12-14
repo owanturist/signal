@@ -150,7 +150,7 @@ describe("public-types", () => {
 })
 
 describe("identity", () => {
-  it("treats separate wrappers around the same component as distinct types", () => {
+  it("treats separate wrappers around the same component as distinct types", async () => {
     const active = Signal(false)
 
     const Content = () => <p>ready</p>
@@ -164,14 +164,14 @@ describe("identity", () => {
 
     expect(first).toHaveTextContent("ready")
 
-    act(() => active.write(true))
+    await act(() => active.write(true))
 
     expect(screen.getByRole("paragraph")).not.toBe(first)
   })
 })
 
 describe("props-change", () => {
-  it("compares prop values with Object.is", () => {
+  it("compares prop values with Object.is", async () => {
     const log: Array<number> = []
 
     const value = Signal(Number.NaN)
@@ -191,17 +191,17 @@ describe("props-change", () => {
 
     expect(log).toStrictEqual([Number.NaN])
 
-    act(() => tick.write(1))
+    await act(() => tick.write(1))
     expect(log).toStrictEqual([Number.NaN])
 
-    act(() => value.write(0))
+    await act(() => value.write(0))
     expect(log).toStrictEqual([Number.NaN, 0])
 
-    act(() => value.write(-0))
+    await act(() => value.write(-0))
     expect(log).toStrictEqual([Number.NaN, 0, -0])
   })
 
-  it("skips rendering when useMemo recomputes and returns the same prop reference", () => {
+  it("skips rendering when useMemo recomputes and returns the same prop reference", async () => {
     const log: Array<string> = []
 
     const first = { label: "first" }
@@ -227,18 +227,18 @@ describe("props-change", () => {
     expect(log).toStrictEqual(["compute", "render:first"])
     expect(screen.getByRole("paragraph")).toHaveTextContent("first")
 
-    act(() => input.write({ value: first }))
+    await act(() => input.write({ value: first }))
 
     expect(log).toStrictEqual(["compute", "render:first", "compute"])
     expect(screen.getByRole("paragraph")).toHaveTextContent("first")
 
-    act(() => input.write({ value: { label: "second" } }))
+    await act(() => input.write({ value: { label: "second" } }))
 
     expect(log).toStrictEqual(["compute", "render:first", "compute", "compute", "render:second"])
     expect(screen.getByRole("paragraph")).toHaveTextContent("second")
   })
 
-  it("compares children by reference and notices their removal", () => {
+  it("compares children by reference and notices their removal", async () => {
     const log: Array<string> = []
 
     const child = <span>same text</span>
@@ -260,18 +260,18 @@ describe("props-change", () => {
     expect(log).toStrictEqual(["render"])
     expect(screen.getByRole("paragraph")).toHaveTextContent("same text")
 
-    act(() => tick.write(1))
+    await act(() => tick.write(1))
     expect(log).toStrictEqual(["render"])
 
-    act(() => children.write(<span>same text</span>))
+    await act(() => children.write(<span>same text</span>))
     expect(log).toStrictEqual(["render", "render"])
 
-    act(() => children.write(undefined))
+    await act(() => children.write(undefined))
     expect(log).toStrictEqual(["render", "render", "render"])
     expect(screen.getByRole("paragraph")).toHaveTextContent("empty")
   })
 
-  it("compares incoming props against the last rendered props", () => {
+  it("compares incoming props against the last rendered props", async () => {
     const log: Array<string> = []
 
     const Content = memo(
@@ -287,20 +287,20 @@ describe("props-change", () => {
     expect(log).toStrictEqual([])
     expect(screen.getByRole("paragraph")).toHaveTextContent("first")
 
-    rerender(<Content label="skip" />)
+    await rerender(<Content label="skip" />)
     expect(log).toStrictEqual(["first:skip"])
     expect(screen.getByRole("paragraph")).toHaveTextContent("first")
 
-    rerender(<Content label="next" />)
+    await rerender(<Content label="next" />)
     expect(log).toStrictEqual(["first:skip", "first:next"])
     expect(screen.getByRole("paragraph")).toHaveTextContent("next")
 
-    rerender(<Content label="last" />)
+    await rerender(<Content label="last" />)
     expect(log).toStrictEqual(["first:skip", "first:next", "next:last"])
     expect(screen.getByRole("paragraph")).toHaveTextContent("last")
   })
 
-  it("renders after a custom comparator returns false for empty props", () => {
+  it("renders after a custom comparator returns false for empty props", async () => {
     const log: Array<string> = []
 
     const tick = Signal(0)
@@ -322,11 +322,11 @@ describe("props-change", () => {
 
     expect(log).toStrictEqual(["render"])
 
-    act(() => tick.write(1))
+    await act(() => tick.write(1))
     expect(log).toStrictEqual(["render", "render"])
   })
 
-  it("routes a comparator error to the enclosing error boundary", () => {
+  it("routes a comparator error to the enclosing error boundary", async () => {
     const label = Signal("ready")
 
     const Content = memo(
@@ -346,7 +346,7 @@ describe("props-change", () => {
 
     expect(screen.getByRole("paragraph")).toHaveTextContent("ready")
 
-    act(() => label.write("updated"))
+    await act(() => label.write("updated"))
     expect(screen.getByRole("paragraph")).toHaveTextContent("Error: comparison failed")
   })
 })
@@ -397,16 +397,16 @@ describe("tracking-owner", () => {
     expect(log).toStrictEqual(["a:first:before", "a:first:before"])
     expect(screen.getByRole("paragraph")).toHaveTextContent("a:first:before:ready")
 
-    act(() => tick.write(1))
+    await act(() => tick.write(1))
     expect(log).toStrictEqual(["a:first:before", "a:first:before"])
     expect(screen.getByRole("paragraph")).toHaveTextContent("a:first:before:ready")
     expect(screen.getByRole("status", { name: "Parent tick" })).toHaveTextContent("1")
 
-    act(() => label.write("b"))
+    await act(() => label.write("b"))
     expect(log).toStrictEqual(["a:first:before", "a:first:before", "b:first:before"])
     expect(screen.getByRole("paragraph")).toHaveTextContent("b:first:before:ready")
 
-    act(() => source.write("second"))
+    await act(() => source.write("second"))
     expect(log).toStrictEqual([
       "a:first:before",
       "a:first:before",
@@ -415,7 +415,7 @@ describe("tracking-owner", () => {
     ])
     expect(screen.getByRole("paragraph")).toHaveTextContent("b:second:before:ready")
 
-    act(() => provided.write("after"))
+    await act(() => provided.write("after"))
     expect(log).toStrictEqual([
       "a:first:before",
       "a:first:before",
@@ -426,7 +426,7 @@ describe("tracking-owner", () => {
     expect(screen.getByRole("paragraph")).toHaveTextContent("b:second:after:ready")
   })
 
-  it("renders for its own queued signal update even when the parent also renders", () => {
+  it("renders for its own queued signal update even when the parent also renders", async () => {
     const log: Array<string> = []
 
     const parentCount = Signal(0)
@@ -459,11 +459,11 @@ describe("tracking-owner", () => {
     expect(log).toStrictEqual(["render:0"])
     expect(screen.getByRole("status")).toHaveTextContent("0:child:0")
 
-    act(() => parentCount.write(1))
+    await act(() => parentCount.write(1))
     expect(log).toStrictEqual(["render:0", "compare"])
     expect(screen.getByRole("status")).toHaveTextContent("1:child:0")
 
-    act(() => {
+    await act(() => {
       parentCount.write(2)
       childCount.write(3)
     })
@@ -471,7 +471,7 @@ describe("tracking-owner", () => {
     expect(screen.getByRole("status")).toHaveTextContent("2:child:3")
   })
 
-  it("renders when its context changes even when its props remain equal", () => {
+  it("renders when its context changes even when its props remain equal", async () => {
     const log: Array<string> = []
 
     const Value = createContext<string>()
@@ -500,12 +500,12 @@ describe("tracking-owner", () => {
     expect(log).toStrictEqual(["first"])
     expect(screen.getByRole("paragraph")).toHaveTextContent("first")
 
-    act(() => value.write("second"))
+    await act(() => value.write("second"))
     expect(log).toStrictEqual(["first", "second"])
     expect(screen.getByRole("paragraph")).toHaveTextContent("second")
   })
 
-  it("keeps skipped props when a descendant schedules work through a boundary", () => {
+  it("keeps skipped props when a descendant schedules work through a boundary", async () => {
     const log: Array<string> = []
 
     const label = Signal("first")
@@ -536,16 +536,16 @@ describe("tracking-owner", () => {
     expect(log).toStrictEqual(["first"])
     expect(screen.getByRole("paragraph")).toHaveTextContent("first:0")
 
-    act(() => label.write("skipped"))
+    await act(() => label.write("skipped"))
     expect(log).toStrictEqual(["first"])
     expect(screen.getByRole("paragraph")).toHaveTextContent("first:0")
 
-    act(() => count.write(1))
+    await act(() => count.write(1))
     expect(log).toStrictEqual(["first"])
     expect(screen.getByRole("paragraph")).toHaveTextContent("first:1")
   })
 
-  it("keeps skipped props when its own update is routed through a boundary", () => {
+  it("keeps skipped props when its own update is routed through a boundary", async () => {
     const label = Signal("first")
     const count = Signal(0)
 
@@ -568,14 +568,14 @@ describe("tracking-owner", () => {
 
     expect(screen.getByRole("paragraph")).toHaveTextContent("first:0")
 
-    act(() => label.write("skipped"))
+    await act(() => label.write("skipped"))
     expect(screen.getByRole("paragraph")).toHaveTextContent("first:0")
 
-    act(() => count.write(1))
+    await act(() => count.write(1))
     expect(screen.getByRole("paragraph")).toHaveTextContent("first:1")
   })
 
-  it("preserves queued boundary work when a parent above it also renders", () => {
+  it("preserves queued boundary work when a parent above it also renders", async () => {
     const parent = Signal(0)
     const child = Signal(0)
 
@@ -598,7 +598,7 @@ describe("tracking-owner", () => {
     expect(screen.getByRole("status", { name: "Parent" })).toHaveTextContent("0")
     expect(screen.getByRole("paragraph")).toHaveTextContent("0")
 
-    act(() => {
+    await act(() => {
       parent.write(1)
       child.write(2)
     })
@@ -635,7 +635,7 @@ describe("tracking-owner", () => {
     expect(log).toStrictEqual(["first"])
     expect(screen.getByRole("paragraph")).toHaveTextContent("first")
 
-    act(() => value.write(pending.promise))
+    await act(() => value.write(pending.promise))
     expect(log).toStrictEqual(["first"])
     expect(screen.getByRole("paragraph")).toHaveTextContent("loading")
 

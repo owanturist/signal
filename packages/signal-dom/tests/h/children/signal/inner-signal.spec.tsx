@@ -7,7 +7,7 @@ import { render } from "../../../helpers"
 const SELF_REFERENTIAL_SIGNAL_CHILD_ERROR = new Error("A signal child cannot contain itself.")
 
 describe("replacement", () => {
-  it("allows a replacement wrapper to retain a previously rendered nested source", () => {
+  it("allows a replacement wrapper to retain a previously rendered nested source", async () => {
     const inner = Signal("first")
     const source = Signal<Node>()
     const wrapper = Signal<Node>()
@@ -19,16 +19,16 @@ describe("replacement", () => {
 
     expect(screen.getByText("first")).toBeInTheDocument()
 
-    act(() => source.write(wrapper))
+    await act(() => source.write(wrapper))
 
     expect(screen.getByText("first")).toBeInTheDocument()
 
-    act(() => inner.write("second"))
+    await act(() => inner.write("second"))
 
     expect(screen.getByText("second")).toBeInTheDocument()
   })
 
-  it("follows nested signals and replaces the inner subscription", () => {
+  it("follows nested signals and replaces the inner subscription", async () => {
     const log: Array<string> = []
 
     const first = Signal("first")
@@ -56,28 +56,28 @@ describe("replacement", () => {
     expect(screen.getByRole("status", { name: "Value" })).toHaveTextContent("first")
     expect(log).toStrictEqual(["first"])
 
-    act(() => {
+    await act(() => {
       first.write("updated")
     })
 
     expect(screen.getByRole("status", { name: "Value" })).toHaveTextContent("updated")
     expect(log).toStrictEqual(["first", "first"])
 
-    act(() => {
+    await act(() => {
       source.write(secondNode)
     })
 
     expect(screen.getByRole("status", { name: "Value" })).toHaveTextContent("second")
     expect(log).toStrictEqual(["first", "first", "second"])
 
-    act(() => {
+    await act(() => {
       first.write("stale")
     })
 
     expect(screen.getByRole("status", { name: "Value" })).toHaveTextContent("second")
     expect(log).toStrictEqual(["first", "first", "second"])
 
-    act(() => {
+    await act(() => {
       second.write("latest")
     })
 
@@ -87,7 +87,7 @@ describe("replacement", () => {
 })
 
 describe("initial", () => {
-  it("allows sibling consumers to share the same nested source", () => {
+  it("allows sibling consumers to share the same nested source", async () => {
     const inner = Signal("first")
     const source = Signal<Node>()
     source.write(inner)
@@ -100,7 +100,7 @@ describe("initial", () => {
 
     expect(screen.getByText("first|first")).toBeInTheDocument()
 
-    act(() => inner.write("second"))
+    await act(() => inner.write("second"))
 
     expect(screen.getByText("second|second")).toBeInTheDocument()
   })

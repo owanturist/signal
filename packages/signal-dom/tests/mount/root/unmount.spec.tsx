@@ -39,7 +39,7 @@ describe("standalone-call", () => {
     expect(log).toStrictEqual(["render:0", "start", "stop"])
 
     root.unmount()
-    act(root, () => {
+    await act(root, () => {
       source.write(2)
     })
     await Promise.resolve()
@@ -86,7 +86,7 @@ describe("standalone-call", () => {
     ])
 
     log.length = 0
-    act(first, () => {
+    const firstUpdate = act(first, () => {
       count.write(1)
       source.write(1)
       first.unmount()
@@ -96,7 +96,7 @@ describe("standalone-call", () => {
     expect(text(second)).toBe("0")
     expect(log).toStrictEqual(["stop:first:0"])
 
-    act(second, () => undefined)
+    await Promise.all([firstUpdate, act(second)])
 
     expect(text(second)).toBe("1")
     expect(log).toStrictEqual([
@@ -250,7 +250,7 @@ describe("render-callback-prop", () => {
 })
 
 describe("effect-callback", () => {
-  it("cleans a listener that unmounts its own root before returning", () => {
+  it("cleans a listener that unmounts its own root before returning", async () => {
     const log: Array<string> = []
 
     const active = Signal(false)
@@ -275,7 +275,7 @@ describe("effect-callback", () => {
     expect(screen.getByText("content")).toBeInTheDocument()
     expect(log).toStrictEqual([])
 
-    act(() => active.write(true))
+    await act(() => active.write(true))
 
     expect(snapshot(root)).toBeNull()
     expect(log).toStrictEqual(["start", "stop"])
@@ -309,7 +309,7 @@ describe("effect-callback", () => {
 })
 
 describe("effect-cleanup", () => {
-  it("skips the replacement listener when cleanup unmounts its own root", () => {
+  it("skips the replacement listener when cleanup unmounts its own root", async () => {
     const log: Array<string> = []
 
     const source = Signal(0)
@@ -334,7 +334,7 @@ describe("effect-cleanup", () => {
     expect(screen.getByText("0")).toBeInTheDocument()
     expect(log).toStrictEqual(["start:0"])
 
-    act(() => source.write(1))
+    await act(() => source.write(1))
 
     expect(snapshot(root)).toBeNull()
     expect(log).toStrictEqual(["start:0", "stop:0"])

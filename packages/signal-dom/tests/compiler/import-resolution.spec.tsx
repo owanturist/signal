@@ -144,7 +144,7 @@ describe("runtime-integration", () => {
     unmount()
   })
 
-  it("preserves independent hook state through namespace imports", () => {
+  it("preserves independent hook state through namespace imports", async () => {
     const tick = Signal(0)
 
     const App = () => {
@@ -167,7 +167,7 @@ describe("runtime-integration", () => {
 
     expect(text(root)).toBe("count:1:2")
 
-    act(root, () => {
+    await act(root, () => {
       tick.write(1)
     })
 

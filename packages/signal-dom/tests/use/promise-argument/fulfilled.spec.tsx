@@ -82,7 +82,7 @@ describe("use-reader-callback (use(reader))", () => {
 })
 
 describe("use-ref-initializer (useRef(init))", () => {
-  it("returns the available value once and retains it", () => {
+  it("returns the available value once and retains it", async () => {
     const log: Array<string> = []
 
     const promise = Promise.resolve("ready")
@@ -111,7 +111,7 @@ describe("use-ref-initializer (useRef(init))", () => {
     expect(screen.getByText("ready:0")).toBeInTheDocument()
     expect(log).toStrictEqual(["init"])
 
-    act(() => {
+    await act(() => {
       tick.write(1)
     })
 
@@ -452,7 +452,7 @@ describe("use-memo-factory", () => {
 })
 
 describe("memo-comparator", () => {
-  it("rejects a fulfilled promise", () => {
+  it("rejects a fulfilled promise", async () => {
     const promise = Promise.resolve(true)
     Object.assign(promise, { status: "fulfilled", value: true })
 
@@ -463,6 +463,6 @@ describe("memo-comparator", () => {
 
     const { rerender } = render(<Child />)
 
-    expect(() => rerender(<Child />)).toThrow(USE_IN_MEMO_COMPARATOR_ERROR)
+    await expect(rerender(<Child />)).rejects.toThrow(USE_IN_MEMO_COMPARATOR_ERROR)
   })
 })

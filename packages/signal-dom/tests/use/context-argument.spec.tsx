@@ -57,7 +57,7 @@ describe("portal-content", () => {
     expect(screen.getByRole("status", { name: "Value" })).toHaveTextContent("fallback")
   })
 
-  it("reads the source provider even when the destination has its own provider", () => {
+  it("reads the source provider even when the destination has its own provider", async () => {
     const Value = createContext<string>()
 
     const Content = () => <output aria-label="Value">{use(Value)}</output>
@@ -83,7 +83,7 @@ describe("portal-content", () => {
 
     const output = screen.getByRole("status", { name: "Value" })
     expect(output).toHaveTextContent("first")
-    rerender(
+    await rerender(
       <Value value="second">
         <Overlay />
       </Value>,
@@ -217,7 +217,7 @@ describe("use-reader-callback (use(reader))", () => {
 })
 
 describe("use-ref-initializer (useRef(init))", () => {
-  it("retains the initial value without subscribing initialization-only reads", () => {
+  it("retains the initial value without subscribing initialization-only reads", async () => {
     const log: Array<string> = []
 
     const Value = createContext<string>()
@@ -242,12 +242,12 @@ describe("use-ref-initializer (useRef(init))", () => {
     expect(screen.getByText("first")).toBeInTheDocument()
     expect(log).toStrictEqual(["first"])
 
-    act(() => value.write("second"))
+    await act(() => value.write("second"))
 
     expect(screen.getByText("first")).toBeInTheDocument()
     expect(log).toStrictEqual(["first"])
 
-    act(() => tick.write(1))
+    await act(() => tick.write(1))
 
     expect(screen.getByText("first")).toBeInTheDocument()
     expect(log).toStrictEqual(["first", "first"])
@@ -278,7 +278,7 @@ describe("use-ref-initializer (useRef(init))", () => {
 })
 
 describe("effect-callback", () => {
-  it("subscribes the effect without subscribing its component", () => {
+  it("subscribes the effect without subscribing its component", async () => {
     const log: Array<string> = []
 
     const Value = createContext<string>()
@@ -302,14 +302,16 @@ describe("effect-callback", () => {
 
     expect(log).toStrictEqual(["render", "first"])
 
-    act(() => value.write("second"))
+    await act(() => value.write("second"))
 
     expect(log).toStrictEqual(["render", "first", "second"])
   })
 })
 
 describe("effect-cleanup", () => {
-  it("reads current provider values without subscribing on rerun and unmount", ({ monitor }) => {
+  it("reads current provider values without subscribing on rerun and unmount", async ({
+    monitor,
+  }) => {
     const log: Array<string> = []
 
     const Value = createContext<string>()
@@ -338,15 +340,15 @@ describe("effect-cleanup", () => {
 
     expect(log).toStrictEqual(["render", "start:0"])
 
-    act(() => value.write("second"))
+    await act(() => value.write("second"))
 
     expect(log).toStrictEqual(["render", "start:0"])
 
-    act(() => tick.write(1))
+    await act(() => tick.write(1))
 
     expect(log).toStrictEqual(["render", "start:0", "second", "start:1"])
 
-    act(() => value.write("third"))
+    await act(() => value.write("third"))
 
     expect(log).toStrictEqual(["render", "start:0", "second", "start:1"])
 
@@ -376,7 +378,7 @@ describe("dom-ref-callback", () => {
     expect(log).toStrictEqual(["value"])
   })
 
-  it("reads on attach and detach without subscribing the component", ({ monitor }) => {
+  it("reads on attach and detach without subscribing the component", async ({ monitor }) => {
     const log: Array<string> = []
 
     const Value = createContext<string>()
@@ -408,15 +410,15 @@ describe("dom-ref-callback", () => {
 
     expect(log).toStrictEqual(["render", "attach:first"])
 
-    act(() => value.write("second"))
+    await act(() => value.write("second"))
 
     expect(log).toStrictEqual(["render", "attach:first"])
 
-    act(() => visible.write(false))
+    await act(() => visible.write(false))
 
     expect(log).toStrictEqual(["render", "attach:first", "render", "detach:second"])
 
-    act(() => value.write("third"))
+    await act(() => value.write("third"))
 
     expect(log).toStrictEqual(["render", "attach:first", "render", "detach:second"])
   })
@@ -562,7 +564,7 @@ describe("event-handler", () => {
 
     expect(log).toStrictEqual(["render", "click:first", "effect:effect"])
 
-    act(() => value.write("second"))
+    await act(() => value.write("second"))
 
     expect(log).toStrictEqual(["render", "click:first", "effect:effect"])
 
@@ -758,7 +760,7 @@ describe("lazy-loader", () => {
 })
 
 describe("render-callback-prop", () => {
-  it("subscribes the child that executes the callback under its provider", () => {
+  it("subscribes the child that executes the callback under its provider", async () => {
     const log: Array<string> = []
 
     const Value = createContext<string>()
@@ -791,7 +793,7 @@ describe("render-callback-prop", () => {
     expect(screen.getByText("first")).toBeInTheDocument()
     expect(log).toStrictEqual(["parent", "child"])
 
-    act(() => value.write("second"))
+    await act(() => value.write("second"))
 
     expect(screen.getByText("second")).toBeInTheDocument()
     expect(log).toStrictEqual(["parent", "child", "child"])
@@ -799,7 +801,7 @@ describe("render-callback-prop", () => {
 })
 
 describe("error-fallback-callback", () => {
-  it("reads the current enclosing provider while the fallback is visible", () => {
+  it("reads the current enclosing provider while the fallback is visible", async () => {
     const Value = createContext<string>()
     const source = Signal("first")
 
@@ -818,7 +820,7 @@ describe("error-fallback-callback", () => {
 
     expect(screen.getByText("first")).toBeInTheDocument()
 
-    act(() => source.write("second"))
+    await act(() => source.write("second"))
 
     expect(screen.getByText("second")).toBeInTheDocument()
   })
@@ -882,7 +884,7 @@ describe("public-types", () => {
 })
 
 describe("if-else", () => {
-  it("reads only the selected context and switches to its latest value", () => {
+  it("reads only the selected context and switches to its latest value", async () => {
     const First = createContext("first")
     const Second = createContext("second")
     const selected = Signal(true)
@@ -903,21 +905,21 @@ describe("if-else", () => {
 
     expect(screen.getByText("one")).toBeInTheDocument()
 
-    act(() => {
+    await act(() => {
       selected.write(false)
       second.write("updated")
     })
 
     expect(screen.getByText("updated")).toBeInTheDocument()
 
-    act(() => first.write("stale"))
+    await act(() => first.write("stale"))
 
     expect(screen.getByText("updated")).toBeInTheDocument()
   })
 })
 
 describe("early-return", () => {
-  it("skips the context read on an early return and reads the latest value when reached again", () => {
+  it("skips the context read on an early return and reads the latest value when reached again", async () => {
     const log: Array<string> = []
 
     const Value = createContext<string>()
@@ -949,23 +951,23 @@ describe("early-return", () => {
     expect(screen.getByText("first")).toBeInTheDocument()
     expect(log).toStrictEqual(["app", "content"])
 
-    act(() => active.write(false))
+    await act(() => active.write(false))
 
     expect(screen.getByText("inactive")).toBeInTheDocument()
     expect(log).toStrictEqual(["app", "content", "content"])
 
-    act(() => value.write("second"))
+    await act(() => value.write("second"))
 
     expect(screen.getByText("inactive")).toBeInTheDocument()
     expect(log).toStrictEqual(["app", "content", "content", "app"])
 
-    act(() => active.write(true))
+    await act(() => active.write(true))
 
     expect(screen.getByText("second")).toBeInTheDocument()
     expect(log).toStrictEqual(["app", "content", "content", "app", "content"])
   })
 
-  it("drops skipped effect subscriptions and reads the latest value on reactivation", () => {
+  it("drops skipped effect subscriptions and reads the latest value on reactivation", async () => {
     const log: Array<string> = []
 
     const Value = createContext<string>()
@@ -993,22 +995,22 @@ describe("early-return", () => {
 
     expect(log).toStrictEqual(["first"])
 
-    act(() => active.write(false))
+    await act(() => active.write(false))
 
     expect(log).toStrictEqual(["first", "skipped"])
 
-    act(() => value.write("second"))
+    await act(() => value.write("second"))
 
     expect(log).toStrictEqual(["first", "skipped"])
 
-    act(() => active.write(true))
+    await act(() => active.write(true))
 
     expect(log).toStrictEqual(["first", "skipped", "second"])
   })
 })
 
 describe("unkeyed-loop", () => {
-  it("reads the current list of contexts during render", () => {
+  it("reads the current list of contexts during render", async () => {
     const First = createContext<string>()
     const Second = createContext<string>()
     const contexts = Signal([First, Second])
@@ -1034,20 +1036,20 @@ describe("unkeyed-loop", () => {
 
     expect(screen.getByText("one,two")).toBeInTheDocument()
 
-    act(() => contexts.write([Second]))
+    await act(() => contexts.write([Second]))
 
     expect(screen.getByText("two")).toBeInTheDocument()
 
-    act(() => first.write("updated"))
+    await act(() => first.write("updated"))
 
     expect(screen.getByText("two")).toBeInTheDocument()
 
-    act(() => contexts.write([Second, First]))
+    await act(() => contexts.write([Second, First]))
 
     expect(screen.getByText("two,updated")).toBeInTheDocument()
   })
 
-  it("replaces effect context dependencies as loop membership changes", () => {
+  it("replaces effect context dependencies as loop membership changes", async () => {
     const log: Array<string> = []
 
     const First = createContext("first")
@@ -1079,22 +1081,22 @@ describe("unkeyed-loop", () => {
 
     expect(log).toStrictEqual(["one,two"])
 
-    act(() => contexts.write([Second]))
+    await act(() => contexts.write([Second]))
 
     expect(log).toStrictEqual(["one,two", "two"])
 
-    act(() => first.write("stale"))
+    await act(() => first.write("stale"))
 
     expect(log).toStrictEqual(["one,two", "two"])
 
-    act(() => second.write("updated"))
+    await act(() => second.write("updated"))
 
     expect(log).toStrictEqual(["one,two", "two", "updated"])
   })
 })
 
 describe("keyed-loop", () => {
-  it("reads each executing keyed child's own provider", () => {
+  it("reads each executing keyed child's own provider", async () => {
     const Value = createContext<string>()
     const values = Signal(["first", "second"])
 
@@ -1115,13 +1117,13 @@ describe("keyed-loop", () => {
     expect(screen.getByText("first")).toBeInTheDocument()
     expect(screen.getByText("second")).toBeInTheDocument()
 
-    act(() => values.write(["second"]))
+    await act(() => values.write(["second"]))
 
     expect(screen.queryByText("first")).not.toBeInTheDocument()
     expect(screen.getByText("second")).toBeInTheDocument()
   })
 
-  it("reads each keyed child's provider through keyed in its effect listener", () => {
+  it("reads each keyed child's provider through keyed in its effect listener", async () => {
     const log: Array<string> = []
 
     const Value = createContext<string>()
@@ -1151,22 +1153,22 @@ describe("keyed-loop", () => {
 
     expect(log).toStrictEqual(["first:0", "second:0"])
 
-    act(() => values.write(["second", "first"]))
+    await act(() => values.write(["second", "first"]))
 
     expect(log).toStrictEqual(["first:0", "second:0"])
 
-    act(() => values.write(["second"]))
+    await act(() => values.write(["second"]))
 
     expect(log).toStrictEqual(["first:0", "second:0"])
 
-    act(() => tick.write(1))
+    await act(() => tick.write(1))
 
     expect(log).toStrictEqual(["first:0", "second:0", "second:1"])
   })
 })
 
 describe("synchronous-writes", () => {
-  it("satisfies pending context and direct signal updates in one committed render", () => {
+  it("satisfies pending context and direct signal updates in one committed render", async () => {
     const log: Array<string> = []
 
     const Value = createContext<string>()
@@ -1193,7 +1195,7 @@ describe("synchronous-writes", () => {
     expect(log).toStrictEqual(["first:0"])
     expect(screen.getByText("first:0")).toBeInTheDocument()
 
-    act(() => {
+    await act(() => {
       local.write(1)
       value.write("second")
     })
@@ -1204,7 +1206,7 @@ describe("synchronous-writes", () => {
 })
 
 describe("dependency-change", () => {
-  it("returns a signal without subscribing to its value until it is separately consumed", () => {
+  it("returns a signal without subscribing to its value until it is separately consumed", async () => {
     const log: Array<string> = []
 
     const source = Signal("first")
@@ -1225,7 +1227,7 @@ describe("dependency-change", () => {
     expect(log).toStrictEqual(["render"])
     expect(screen.getByText("first")).toBeInTheDocument()
 
-    act(() => source.write("second"))
+    await act(() => source.write("second"))
 
     expect(log).toStrictEqual(["render"])
     expect(screen.getByText("second")).toBeInTheDocument()
@@ -1233,7 +1235,7 @@ describe("dependency-change", () => {
 })
 
 describe("unmount", () => {
-  it("cancels context work when a queued provider update loses its consumer", () => {
+  it("cancels context work when a queued provider update loses its consumer", async () => {
     const log: Array<string> = []
 
     const Value = createContext<string>()
@@ -1254,7 +1256,7 @@ describe("unmount", () => {
 
     expect(log).toStrictEqual(["first", "effect:first"])
 
-    act(() => {
+    await act(() => {
       value.write("second")
       active.write(false)
     })
@@ -1269,7 +1271,7 @@ describe("unmount", () => {
 })
 
 describe("independent-roots", () => {
-  it("settles separate providers of one context independently", () => {
+  it("settles separate providers of one context independently", async () => {
     const Value = createContext<string>()
     const value = Signal("first")
 
@@ -1287,17 +1289,17 @@ describe("independent-roots", () => {
     expect(within(first.container).getByRole("paragraph")).toHaveTextContent("one:first")
     expect(within(second.container).getByRole("paragraph")).toHaveTextContent("two:first")
 
-    first.act(() => value.write("second"))
+    const firstUpdate = first.act(() => value.write("second"))
 
     expect(within(first.container).getByRole("paragraph")).toHaveTextContent("one:second")
     expect(within(second.container).getByRole("paragraph")).toHaveTextContent("two:first")
 
-    second.act(() => undefined)
+    await Promise.all([firstUpdate, second.act()])
 
     expect(within(second.container).getByRole("paragraph")).toHaveTextContent("two:second")
 
     first.unmount()
-    second.act(() => value.write("third"))
+    await second.act(() => value.write("third"))
 
     expect(first.container).toBeEmptyDOMElement()
     expect(within(second.container).getByRole("paragraph")).toHaveTextContent("two:third")
@@ -1331,7 +1333,7 @@ describe("independent-roots", () => {
 })
 
 describe("use-memo-factory", () => {
-  it("recomputes only when the provider value changes", () => {
+  it("recomputes only when the provider value changes", async () => {
     const log: Array<string> = []
 
     const source = Signal("first")
@@ -1360,15 +1362,15 @@ describe("use-memo-factory", () => {
     expect(screen.getByText("first")).toBeInTheDocument()
     expect(log).toStrictEqual(["first"])
 
-    act(() => tick.write(1))
+    await act(() => tick.write(1))
     expect(log).toStrictEqual(["first"])
 
-    act(() => source.write("second"))
+    await act(() => source.write("second"))
     expect(screen.getByText("second")).toBeInTheDocument()
     expect(log).toStrictEqual(["first", "second"])
   })
 
-  it("tracks the same provider independently in two memo factories and the component body", () => {
+  it("tracks the same provider independently in two memo factories and the component body", async () => {
     const source = Signal(1)
     const Value = createContext(0)
 
@@ -1391,11 +1393,11 @@ describe("use-memo-factory", () => {
 
     expect(screen.getByText("1:2:3")).toBeInTheDocument()
 
-    act(() => source.write(2))
+    await act(() => source.write(2))
     expect(screen.getByText("2:4:6")).toBeInTheDocument()
   })
 
-  it("retries a failed memo when its provider value changes", () => {
+  it("retries a failed memo when its provider value changes", async () => {
     const source = Signal("failed")
     const Value = createContext("default")
 
@@ -1421,11 +1423,11 @@ describe("use-memo-factory", () => {
 
     expect(screen.getByText("failed")).toBeInTheDocument()
 
-    act(() => source.write("ready"))
+    await act(() => source.write("ready"))
     expect(screen.getByText("ready")).toBeInTheDocument()
   })
 
-  it("recomputes once when a suspended attempt sees a new provider value", () => {
+  it("recomputes once when a suspended attempt sees a new provider value", async () => {
     const log: Array<string> = []
 
     const source = Signal("first")
@@ -1457,18 +1459,18 @@ describe("use-memo-factory", () => {
     expect(screen.getByText("first")).toBeInTheDocument()
     expect(log).toStrictEqual(["first"])
 
-    act(() => suspend.write(true))
+    await act(() => suspend.write(true))
     expect(screen.getByText("loading")).toBeInTheDocument()
     expect(log).toStrictEqual(["first"])
 
-    act(() => source.write("second"))
+    await act(() => source.write("second"))
     expect(screen.getByText("loading")).toBeInTheDocument()
     expect(log).toStrictEqual(["first", "second"])
   })
 })
 
 describe("memo-comparator", () => {
-  it("rejects a context read even with a matching provider", () => {
+  it("rejects a context read even with a matching provider", async () => {
     const Value = createContext<boolean>()
 
     const Child = memo(
@@ -1484,12 +1486,12 @@ describe("memo-comparator", () => {
 
     const { rerender } = render(app)
 
-    expect(() => rerender(app)).toThrow(USE_IN_MEMO_COMPARATOR_ERROR)
+    await expect(rerender(app)).rejects.toThrow(USE_IN_MEMO_COMPARATOR_ERROR)
   })
 })
 
 describe("use-event-callback", () => {
-  it("reads the nearest provider without subscribing the component or calling effect", () => {
+  it("reads the nearest provider without subscribing the component or calling effect", async () => {
     const log: Array<string> = []
 
     const Label = createContext<string>()
@@ -1522,10 +1524,10 @@ describe("use-event-callback", () => {
     )
     expect(log).toStrictEqual(["render", "event:first", "effect:caller"])
 
-    act(() => eventValue.write("second"))
+    await act(() => eventValue.write("second"))
     expect(log).toStrictEqual(["render", "event:first", "effect:caller"])
 
-    rerender(
+    await rerender(
       <Label value="updated caller">
         <App />
       </Label>,

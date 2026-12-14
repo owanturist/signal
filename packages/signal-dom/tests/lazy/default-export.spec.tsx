@@ -38,7 +38,7 @@ describe("initial", () => {
     expect(log).toStrictEqual(["start"])
   })
 
-  it("does not load until hidden JSX becomes active", () => {
+  it("does not load until hidden JSX becomes active", async () => {
     const log: Array<string> = []
 
     const module = deferred<{ default: Component }>()
@@ -61,7 +61,7 @@ describe("initial", () => {
     expect(container).toBeEmptyDOMElement()
     expect(log).toStrictEqual([])
 
-    act(() => {
+    await act(() => {
       active.write(true)
     })
 
@@ -185,7 +185,7 @@ describe("update", () => {
     expect(screen.getByRole("button", { name: "first:1" })).toBe(button)
     expect(log).toStrictEqual(["init", "start"])
 
-    act(() => {
+    await act(() => {
       label.write("second")
     })
 
@@ -231,7 +231,7 @@ describe("errors", () => {
     expect(screen.getByText("failed")).toBeInTheDocument()
     expect(log).toStrictEqual(["load"])
 
-    act(() => {
+    await act(() => {
       version.write(1)
     })
 

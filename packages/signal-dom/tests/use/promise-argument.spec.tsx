@@ -25,13 +25,13 @@ describe("early-return", () => {
 
     expect(screen.getByText("inactive")).toBeInTheDocument()
 
-    act(() => {
+    await act(() => {
       active.write(true)
     })
 
     expect(screen.getByText("loading")).toBeInTheDocument()
 
-    act(() => {
+    await act(() => {
       active.write(false)
     })
 
@@ -44,7 +44,7 @@ describe("early-return", () => {
 
     expect(screen.getByText("inactive")).toBeInTheDocument()
 
-    act(() => {
+    await act(() => {
       active.write(true)
     })
 
@@ -97,7 +97,7 @@ describe("unkeyed-loop", () => {
 
     expect(screen.getByText("sum: 5")).toBeInTheDocument()
 
-    act(() => {
+    await act(() => {
       count.write(1)
     })
 
@@ -128,11 +128,11 @@ describe("unkeyed-loop", () => {
 
     expect(screen.getByText("1")).toBeInTheDocument()
 
-    act(() => promises.write([first, second.promise]))
+    await act(() => promises.write([first, second.promise]))
 
     expect(screen.getByText("loading")).toBeInTheDocument()
 
-    act(() => promises.write([second.promise]))
+    await act(() => promises.write([second.promise]))
 
     expect(screen.getByText("loading")).toBeInTheDocument()
 
@@ -143,7 +143,7 @@ describe("unkeyed-loop", () => {
 
     expect(screen.getByText("2")).toBeInTheDocument()
 
-    act(() => promises.write([second.promise, first]))
+    await act(() => promises.write([second.promise, first]))
 
     expect(screen.getByText("3")).toBeInTheDocument()
   })
@@ -173,7 +173,7 @@ describe("if-else", () => {
     expect(screen.getByText("1")).toBeInTheDocument()
     expect(screen.queryByText("loading")).not.toBeInTheDocument()
 
-    act(() => selected.write(false))
+    await act(() => selected.write(false))
 
     expect(screen.getByText("loading")).toBeInTheDocument()
 
@@ -184,7 +184,7 @@ describe("if-else", () => {
 
     expect(screen.getByText("2")).toBeInTheDocument()
 
-    act(() => selected.write(true))
+    await act(() => selected.write(true))
 
     expect(screen.getByText("1")).toBeInTheDocument()
     expect(screen.queryByText("loading")).not.toBeInTheDocument()
@@ -230,7 +230,7 @@ describe("keyed-loop", () => {
     expect(screen.getByText("loading")).toBeInTheDocument()
     expect(log).toStrictEqual(["render"])
 
-    act(() =>
+    await act(() =>
       items.write([
         { id: "second", promise: second.promise },
         { id: "first", promise: first.promise },
@@ -240,7 +240,7 @@ describe("keyed-loop", () => {
     expect(screen.getByText("loading")).toBeInTheDocument()
     expect(log).toStrictEqual(["render", "render"])
 
-    act(() => items.write([{ id: "second", promise: second.promise }]))
+    await act(() => items.write([{ id: "second", promise: second.promise }]))
 
     expect(screen.getByText("loading")).toBeInTheDocument()
     expect(log).toStrictEqual(["render", "render", "render"])

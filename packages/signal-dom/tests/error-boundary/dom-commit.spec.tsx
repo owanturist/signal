@@ -46,7 +46,7 @@ describe("initial", () => {
 })
 
 describe("update", () => {
-  it("cleans up committed hooks if a later sibling fails during DOM commit", () => {
+  it("cleans up committed hooks if a later sibling fails during DOM commit", async () => {
     const log: Array<string> = []
 
     const broken = Signal(false)
@@ -87,14 +87,14 @@ describe("update", () => {
     expect(screen.getByText("ready")).toBeInTheDocument()
     expect(log).toStrictEqual(["start"])
 
-    act(() => {
+    await act(() => {
       broken.write(true)
     })
 
     expect(screen.getByText("failed")).toBeInTheDocument()
     expect(log).toStrictEqual(["start", "stop"])
 
-    act(() => broken.write(false))
+    await act(() => broken.write(false))
 
     expect(screen.getByText("ready")).toBeInTheDocument()
     expect(log).toStrictEqual(["start", "stop", "start"])
@@ -185,7 +185,7 @@ describe("enclosing-boundary", () => {
     expect(attempted.read(monitor)).toBeNull()
     expect(log).toStrictEqual(["start"])
 
-    act(() => broken.write(true))
+    await act(() => broken.write(true))
 
     expect(screen.getByText("loading")).toBeInTheDocument()
     expect(content).not.toBeInTheDocument()
@@ -207,7 +207,7 @@ describe("enclosing-boundary", () => {
     expect(log).toStrictEqual(["start", "stop"])
   })
 
-  it("retries a failed binding before the error fallback promise settles", () => {
+  it("retries a failed binding before the error fallback promise settles", async () => {
     const bind = Signal(false)
     const title = Signal("failed")
     const pending = deferred<string>()
@@ -238,17 +238,17 @@ describe("enclosing-boundary", () => {
 
     expect(button).toHaveAttribute("title", "initial")
 
-    act(() => bind.write(true))
+    await act(() => bind.write(true))
 
     expect(screen.getByText("loading")).toBeInTheDocument()
 
-    act(() => title.write("ready"))
+    await act(() => title.write("ready"))
 
     expect(screen.getByRole("button", { name: "action" })).toBe(button)
     expect(button).toHaveAttribute("title", "ready")
   })
 
-  it("restores the previously checked radio when commit recovery suspends", () => {
+  it("restores the previously checked radio when commit recovery suspends", async () => {
     const broken = Signal(false)
     const pending = deferred<string>()
 
@@ -281,7 +281,7 @@ describe("enclosing-boundary", () => {
     expect(first).toBeChecked()
     expect(second).not.toBeChecked()
 
-    act(() => broken.write(true))
+    await act(() => broken.write(true))
 
     expect(screen.getByText("loading")).toBeInTheDocument()
     expect(first).toBeChecked()

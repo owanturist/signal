@@ -46,7 +46,7 @@ describe("initial", () => {
 })
 
 describe("update", () => {
-  it("discards a staged provider value when a consumer below a prop-free wrapper suspends", () => {
+  it("discards a staged provider value when a consumer below a prop-free wrapper suspends", async () => {
     const log: Array<string> = []
 
     const Value = createContext<string>()
@@ -77,13 +77,13 @@ describe("update", () => {
     expect(screen.getByText("ready")).toBeInTheDocument()
     expect(log).toStrictEqual(["ready"])
 
-    act(() => value.write("pending"))
+    await act(() => value.write("pending"))
 
     expect(screen.getByText("loading")).toBeInTheDocument()
     expect(log).toStrictEqual(["ready"])
   })
 
-  it("retries still-pending content once for a new provider value", () => {
+  it("retries still-pending content once for a new provider value", async () => {
     const log: Array<string> = []
 
     const Value = createContext<string>()
@@ -108,12 +108,12 @@ describe("update", () => {
     expect(screen.getByText("loading")).toBeInTheDocument()
     expect(log).toStrictEqual(["first"])
 
-    act(() => value.write("second"))
+    await act(() => value.write("second"))
 
     expect(screen.getByText("loading")).toBeInTheDocument()
     expect(log).toStrictEqual(["first", "second"])
 
-    act(() => value.write("third"))
+    await act(() => value.write("third"))
 
     expect(log).toStrictEqual(["first", "second", "third"])
   })
@@ -153,7 +153,7 @@ describe("update", () => {
     expect(screen.getByText("first:ready")).toBeInTheDocument()
     expect(log).toStrictEqual(["first:0"])
 
-    act(() => {
+    await act(() => {
       value.write("second")
       promise.write(pending.promise)
     })
@@ -161,7 +161,7 @@ describe("update", () => {
     expect(screen.getByText("loading")).toBeInTheDocument()
     expect(log).toStrictEqual(["first:0"])
 
-    act(() => tick.write(1))
+    await act(() => tick.write(1))
 
     expect(log).toStrictEqual(["first:0", "first:1"])
 
@@ -209,7 +209,7 @@ describe("update", () => {
     expect(screen.getByText("first:ready")).toBeInTheDocument()
     expect(log).toStrictEqual(["first:0"])
 
-    act(() => {
+    await act(() => {
       value.write("second")
       promise.write(pending.promise)
     })
@@ -217,7 +217,7 @@ describe("update", () => {
     expect(screen.getByText("loading")).toBeInTheDocument()
     expect(log).toStrictEqual(["first:0", "second:0"])
 
-    act(() => tick.write(1))
+    await act(() => tick.write(1))
 
     expect(log).toStrictEqual(["first:0", "second:0", "second:1"])
 
@@ -230,7 +230,7 @@ describe("update", () => {
     expect(log).toStrictEqual(["first:0", "second:0", "second:1"])
   })
 
-  it("retries a suspended context consumer with a newly supplied cached promise", () => {
+  it("retries a suspended context consumer with a newly supplied cached promise", async () => {
     const Value = createContext<Promise<string>>()
     const pending = deferred<string>()
     const ready = Promise.resolve("ready")
@@ -251,14 +251,14 @@ describe("update", () => {
 
     expect(screen.getByText("loading")).toBeInTheDocument()
 
-    act(() => promise.write(ready))
+    await act(() => promise.write(ready))
 
     expect(screen.getByText("ready")).toBeInTheDocument()
   })
 })
 
 describe("enclosing-boundary", () => {
-  it("retries pending content with a provider value staged by enclosing suspense", () => {
+  it("retries pending content with a provider value staged by enclosing suspense", async () => {
     const Value = createContext<string>()
     const value = Signal("first")
     const content = deferred<string>()
@@ -294,7 +294,7 @@ describe("enclosing-boundary", () => {
 
     expect(screen.getByText("inner loading")).toBeInTheDocument()
 
-    act(() => value.write("second"))
+    await act(() => value.write("second"))
 
     expect(screen.getByText("ready")).toBeInTheDocument()
   })

@@ -5,7 +5,7 @@ import { screen } from "@testing-library/dom"
 import { render } from "../../helpers"
 
 describe("update", () => {
-  it("replaces style objects and CSS text while clearing obsolete properties", () => {
+  it("replaces style objects and CSS text while clearing obsolete properties", async () => {
     const style = Signal<CSSProperties | string>({
       width: 20,
       opacity: 0.5,
@@ -24,7 +24,7 @@ describe("update", () => {
       "blue",
     )
 
-    act(() => {
+    await act(() => {
       style.write({ width: 0, "--color": "green" })
     })
 
@@ -35,14 +35,14 @@ describe("update", () => {
       "green",
     )
 
-    act(() => {
+    await act(() => {
       style.write("color: purple;")
     })
 
     expect(screen.getByRole("region", { name: "Preview" }).style.color).toBe("purple")
     expect(screen.getByRole("region", { name: "Preview" }).style.width).toBe("")
 
-    act(() => {
+    await act(() => {
       style.write({ height: 10 })
     })
 
@@ -54,7 +54,7 @@ describe("update", () => {
 })
 
 describe("removal", () => {
-  it("clears styles when the style value becomes undefined", () => {
+  it("clears styles when the style value becomes undefined", async () => {
     const style = Signal<{ height: number } | undefined>({ height: 10 })
 
     const App = () => <section aria-label="Preview" style={use(style)} />
@@ -63,7 +63,7 @@ describe("removal", () => {
 
     expect(screen.getByRole("region", { name: "Preview" }).style.height).toBe("10px")
 
-    act(() => {
+    await act(() => {
       style.write(undefined)
     })
 
@@ -136,7 +136,7 @@ describe("input-contract", () => {
     ])
   })
 
-  it("clears individual style values set to undefined", () => {
+  it("clears individual style values set to undefined", async () => {
     const style = Signal<CSSProperties>({ width: 20, "--accent": "red" })
 
     const App = () => <div role="status" aria-label="Preview" style={use(style)} />
@@ -148,13 +148,13 @@ describe("input-contract", () => {
     expect(element.style.width).toBe("20px")
     expect(element.style.getPropertyValue("--accent")).toBe("red")
 
-    act(() => style.write({ width: undefined, "--accent": undefined }))
+    await act(() => style.write({ width: undefined, "--accent": undefined }))
 
     expect(element.style.width).toBe("")
     expect(element.style.getPropertyValue("--accent")).toBe("")
   })
 
-  it("serializes raw numeric custom properties and updates SVG styles", () => {
+  it("serializes raw numeric custom properties and updates SVG styles", async () => {
     const count = Signal(2)
 
     const App = () => (
@@ -176,7 +176,7 @@ describe("input-contract", () => {
     expect(screen.getByRole("img", { name: "Shape" }).style.opacity).toBe("0.2")
     expect(screen.getByRole("img", { name: "Shape" }).style.getPropertyValue("--count")).toBe("2")
 
-    act(() => count.write(3))
+    await act(() => count.write(3))
 
     expect(screen.getByRole("region", { name: "Preview" }).style.getPropertyValue("--count")).toBe(
       "3",

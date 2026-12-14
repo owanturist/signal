@@ -43,7 +43,7 @@ describe("attach", () => {
 })
 
 describe("stable-update", () => {
-  it("does not call stable refs again when keyed nodes move", () => {
+  it("does not call stable refs again when keyed nodes move", async () => {
     const log: Array<unknown> = []
 
     const reversed = Signal(false)
@@ -94,7 +94,7 @@ describe("stable-update", () => {
       ["second", secondElement],
     ])
 
-    act(() => reversed.write(true))
+    await act(() => reversed.write(true))
 
     expect(screen.getAllByRole("button")).toStrictEqual([secondElement, firstElement])
     expect(log).toStrictEqual([
@@ -103,7 +103,7 @@ describe("stable-update", () => {
     ])
   })
 
-  it("does not call an unchanged ref again when the element rerenders", () => {
+  it("does not call an unchanged ref again when the element rerenders", async () => {
     const log: Array<HTMLButtonElement | null> = []
 
     const tick = Signal(0)
@@ -126,7 +126,7 @@ describe("stable-update", () => {
 
     expect(log).toStrictEqual([element])
 
-    act(() => {
+    await act(() => {
       tick.write(1)
     })
 
@@ -136,7 +136,7 @@ describe("stable-update", () => {
 })
 
 describe("replacement", () => {
-  it("clears replaced and removed callbacks while retaining the element", () => {
+  it("clears replaced and removed callbacks while retaining the element", async () => {
     const log: Array<readonly [string, HTMLParagraphElement | null]> = []
 
     const selected = Signal(0)
@@ -158,7 +158,7 @@ describe("replacement", () => {
 
     expect(log).toStrictEqual([["first", element]])
 
-    act(() => {
+    await act(() => {
       selected.write(1)
     })
 
@@ -169,7 +169,7 @@ describe("replacement", () => {
       ["second", element],
     ])
 
-    act(() => {
+    await act(() => {
       selected.write(2)
     })
 
@@ -191,7 +191,7 @@ describe("replacement", () => {
     ])
   })
 
-  it("clears the previous signal and attaches to the retained element", ({ monitor }) => {
+  it("clears the previous signal and attaches to the retained element", async ({ monitor }) => {
     const log: Array<HTMLDivElement | null> = []
 
     const element = Signal<HTMLDivElement | null>(null)
@@ -209,7 +209,7 @@ describe("replacement", () => {
     expect(element.read(monitor)).toBe(node)
     expect(log).toStrictEqual([])
 
-    act(() => {
+    await act(() => {
       active.write(false)
     })
 
@@ -379,7 +379,7 @@ describe("public-types", () => {
 })
 
 describe("errors", () => {
-  it("settles a branch removal requested by its attachment callback", () => {
+  it("settles a branch removal requested by its attachment callback", async () => {
     const log: Array<string> = []
 
     const visible = Signal(false)
@@ -403,13 +403,13 @@ describe("errors", () => {
     expect(screen.getByText("empty")).toBeInTheDocument()
     expect(log).toStrictEqual([])
 
-    act(() => visible.write(true))
+    await act(() => visible.write(true))
 
     expect(screen.getByText("empty")).toBeInTheDocument()
     expect(log).toStrictEqual(["attach", "detach"])
   })
 
-  it("cancels pending sibling attachments when a ref unmounts its root", () => {
+  it("cancels pending sibling attachments when a ref unmounts its root", async () => {
     const log: Array<string> = []
 
     const visible = Signal(false)
@@ -442,7 +442,7 @@ describe("errors", () => {
     expect(screen.getByText("empty")).toBeInTheDocument()
     expect(log).toStrictEqual([])
 
-    act(() => visible.write(true))
+    await act(() => visible.write(true))
 
     expect(screen.queryByText("first")).not.toBeInTheDocument()
     expect(screen.queryByText("second")).not.toBeInTheDocument()

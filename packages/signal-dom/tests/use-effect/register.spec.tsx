@@ -214,7 +214,7 @@ describe("standalone-call", () => {
 })
 
 describe("render-callback-prop", () => {
-  it("owns the registered effect in the executing child", () => {
+  it("owns the registered effect in the executing child", async () => {
     const log: Array<string> = []
 
     const visible = Signal(true)
@@ -242,7 +242,7 @@ describe("render-callback-prop", () => {
 
     expect(log).toStrictEqual(["start"])
 
-    act(() => {
+    await act(() => {
       visible.write(false)
     })
 
@@ -257,7 +257,7 @@ describe("without-compiler", () => {
 })
 
 describe("if-else", () => {
-  it("starts on activation, retains the active run, and restarts after cleanup", () => {
+  it("starts on activation, retains the active run, and restarts after cleanup", async () => {
     const log: Array<string> = []
 
     const active = Signal(false)
@@ -282,23 +282,23 @@ describe("if-else", () => {
     const root = mount(<App />)
     expect(log).toStrictEqual([])
 
-    act(root, () => {
+    await act(root, () => {
       active.write(true)
     })
     expect(log).toStrictEqual(["start"])
 
     // a re-render that still takes the branch keeps the effect running
-    act(root, () => {
+    await act(root, () => {
       tick.write(1)
     })
     expect(log).toStrictEqual(["start"])
 
-    act(root, () => {
+    await act(root, () => {
       active.write(false)
     })
     expect(log).toStrictEqual(["start", "stop"])
 
-    act(root, () => {
+    await act(root, () => {
       active.write(true)
     })
     expect(log).toStrictEqual(["start", "stop", "start"])
@@ -306,7 +306,7 @@ describe("if-else", () => {
 })
 
 describe("early-return", () => {
-  it("cleans up when an early return skips it and starts fresh when called again", () => {
+  it("cleans up when an early return skips it and starts fresh when called again", async () => {
     const log: Array<string> = []
 
     const active = Signal(false)
@@ -335,34 +335,34 @@ describe("early-return", () => {
     expect(text(root)).toBe("closed")
     expect(log).toStrictEqual([])
 
-    act(root, () => {
+    await act(root, () => {
       active.write(true)
     })
     expect(text(root)).toBe("open")
     expect(log).toStrictEqual(["start:0"])
 
     // no committed render skips the effect during a batched close/reopen
-    act(root, () => {
+    await act(root, () => {
       active.write(false)
       active.write(true)
     })
     expect(text(root)).toBe("open")
     expect(log).toStrictEqual(["start:0"])
 
-    act(root, () => {
+    await act(root, () => {
       active.write(false)
     })
     expect(text(root)).toBe("closed")
     expect(log).toStrictEqual(["start:0", "stop:0"])
 
     // cleanup also disconnects the effect's signal subscriptions
-    act(root, () => {
+    await act(root, () => {
       source.write(1)
     })
     expect(text(root)).toBe("closed")
     expect(log).toStrictEqual(["start:0", "stop:0"])
 
-    act(root, () => {
+    await act(root, () => {
       active.write(true)
     })
     expect(text(root)).toBe("open")
@@ -390,7 +390,7 @@ describe("unkeyed-loop", () => {
 })
 
 describe("dependency-mode-change", () => {
-  it("switches undefined dependencies to an array and back without changing identity", () => {
+  it("switches undefined dependencies to an array and back without changing identity", async () => {
     const log: Array<string> = []
 
     const arrayMode = Signal(false)
@@ -416,25 +416,25 @@ describe("dependency-mode-change", () => {
 
     expect(log).toStrictEqual(["start:0"])
 
-    act(root, () => {
+    await act(root, () => {
       arrayMode.write(true)
       tick.write(1)
     })
 
     expect(log).toStrictEqual(["start:0", "stop:0", "start:1"])
 
-    act(root, () => tick.write(2))
+    await act(root, () => tick.write(2))
 
     expect(log).toStrictEqual(["start:0", "stop:0", "start:1"])
 
-    act(root, () => arrayMode.write(false))
+    await act(root, () => arrayMode.write(false))
 
     expect(log).toStrictEqual(["start:0", "stop:0", "start:1", "stop:1", "start:2"])
 
     root.unmount()
   })
 
-  it("cancels a pending mode-change rerun when a later render restores the last-run array", () => {
+  it("cancels a pending mode-change rerun when a later render restores the last-run array", async () => {
     const log: Array<string> = []
 
     const arrayMode = Signal(true)
@@ -462,7 +462,7 @@ describe("dependency-mode-change", () => {
 
     expect(log).toStrictEqual(["start"])
 
-    act(root, () => arrayMode.write(false))
+    await act(root, () => arrayMode.write(false))
 
     expect(log).toStrictEqual(["start"])
 
@@ -584,7 +584,7 @@ describe("lazy-loader", () => {
 })
 
 describe("error-fallback-callback", () => {
-  it("starts the fallback effect after commit and cleans it on recovery", () => {
+  it("starts the fallback effect after commit and cleans it on recovery", async () => {
     const log: Array<string> = []
 
     const available = Signal(false)
@@ -618,7 +618,7 @@ describe("error-fallback-callback", () => {
 
     expect(log).toStrictEqual(["start"])
 
-    act(() => available.write(true))
+    await act(() => available.write(true))
 
     expect(screen.getByText("ready")).toBeInTheDocument()
     expect(log).toStrictEqual(["start", "cleanup"])
@@ -643,7 +643,7 @@ describe("use-memo-factory", () => {
 })
 
 describe("memo-comparator", () => {
-  it("rejects before invoking the listener", () => {
+  it("rejects before invoking the listener", async () => {
     const listener = vi.fn()
     const Child = memo(
       () => null,
@@ -656,7 +656,7 @@ describe("memo-comparator", () => {
 
     const { rerender } = render(<Child />)
 
-    expect(() => rerender(<Child />)).toThrow(USE_EFFECT_IN_MEMO_COMPARATOR_ERROR)
+    await expect(rerender(<Child />)).rejects.toThrow(USE_EFFECT_IN_MEMO_COMPARATOR_ERROR)
     expect(listener).not.toHaveBeenCalled()
   })
 })

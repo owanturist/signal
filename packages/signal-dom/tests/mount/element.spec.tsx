@@ -42,7 +42,7 @@ describe("update", () => {
     unmount()
   })
 
-  it("switches between empty, text, and element root output", () => {
+  it("switches between empty, text, and element root output", async () => {
     const container = document.createElement("main")
     const mode = Signal(0)
 
@@ -52,20 +52,20 @@ describe("update", () => {
 
     expect(container).toHaveTextContent("")
 
-    act(() => {
+    await act(() => {
       mode.write(1)
     })
 
     expect(container).toHaveTextContent("hello")
     expect(screen.getByText("hello")).toBe(container)
 
-    act(() => {
+    await act(() => {
       mode.write(2)
     })
 
     expect(screen.getByText("hello")).toHaveTextContent("hello")
 
-    act(() => {
+    await act(() => {
       mode.write(0)
     })
 
@@ -117,7 +117,7 @@ describe("commit-order", () => {
     container.remove()
   })
 
-  it("runs effect re-runs after the updated DOM is committed", () => {
+  it("runs effect re-runs after the updated DOM is committed", async () => {
     const log: Array<string> = []
 
     const container = document.createElement("main")
@@ -142,7 +142,7 @@ describe("commit-order", () => {
     expect(container).toHaveTextContent("0")
     expect(log).toStrictEqual(["start:0:0"])
 
-    act(() => {
+    await act(() => {
       count.write(1)
     })
 
@@ -152,7 +152,7 @@ describe("commit-order", () => {
     unmount()
   })
 
-  it("waits for pending sibling renders before starting a newly active effect", () => {
+  it("waits for pending sibling renders before starting a newly active effect", async () => {
     const log: Array<string> = []
 
     const container = document.createElement("main")
@@ -183,7 +183,7 @@ describe("commit-order", () => {
     expect(container).toHaveTextContent("closedold")
     expect(log).toStrictEqual([])
 
-    act(() => {
+    await act(() => {
       active.write(true)
       label.write("new")
     })
@@ -227,7 +227,7 @@ describe("unmount", () => {
     expect(log).toStrictEqual(["start", "stop"])
   })
 
-  it("unmounts an existing root before mounting another in the same container", () => {
+  it("unmounts an existing root before mounting another in the same container", async () => {
     const log: Array<string> = []
 
     const count = Signal(0)
@@ -262,10 +262,10 @@ describe("unmount", () => {
     expect(snapshot(first.root)).toBeNull()
     expect(log).toStrictEqual(["start:first", "stop:first", "start:second"])
 
-    first.act(() => {
+    await first.act(() => {
       first.unmount()
     })
-    second.act(() => {
+    await second.act(() => {
       count.write(2)
     })
 

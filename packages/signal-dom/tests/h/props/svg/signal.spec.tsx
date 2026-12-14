@@ -4,7 +4,7 @@ import { screen } from "@testing-library/dom"
 import { render } from "../../../helpers"
 
 describe("update", () => {
-  it("patches attributes using their namespaces", () => {
+  it("patches attributes using their namespaces", async () => {
     const color = Signal("red")
     const href = Signal("#first")
 
@@ -20,7 +20,7 @@ describe("update", () => {
       screen.getByLabelText("Reference").getAttributeNS("http://www.w3.org/1999/xlink", "href"),
     ).toBe("#first")
 
-    act(() => {
+    await act(() => {
       color.write("blue")
       href.write("#second")
     })
@@ -35,7 +35,7 @@ describe("update", () => {
 })
 
 describe("unmount", () => {
-  it("removes the namespaced attribute when its value becomes undefined", () => {
+  it("removes the namespaced attribute when its value becomes undefined", async () => {
     const href = Signal<string | undefined>("#shape")
 
     const App = () => (
@@ -50,7 +50,7 @@ describe("unmount", () => {
       screen.getByLabelText("Reference").getAttributeNS("http://www.w3.org/1999/xlink", "href"),
     ).toBe("#shape")
 
-    act(() => href.write(undefined))
+    await act(() => href.write(undefined))
 
     expect(
       screen.getByLabelText("Reference").hasAttributeNS("http://www.w3.org/1999/xlink", "href"),

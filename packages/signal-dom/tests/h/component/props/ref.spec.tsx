@@ -24,7 +24,7 @@ describe("attach", () => {
 })
 
 describe("replacement", () => {
-  it("forwards a replaced callback through multiple ordinary component props", () => {
+  it("forwards a replaced callback through multiple ordinary component props", async () => {
     const log: Array<unknown> = []
 
     const first = (element: HTMLInputElement | null) => {
@@ -47,7 +47,7 @@ describe("replacement", () => {
 
     expect(log).toStrictEqual([["first", element]])
 
-    act(() => selected.write({ ref: second }))
+    await act(() => selected.write({ ref: second }))
 
     expect(screen.getByRole("textbox", { name: "Name" })).toBe(element)
     expect(log).toStrictEqual([

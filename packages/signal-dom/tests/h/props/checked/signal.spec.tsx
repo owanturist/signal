@@ -40,7 +40,7 @@ describe("component-render", () => {
 
     expect(checked.read(monitor)).toBe(true)
 
-    act(() => {
+    await act(() => {
       tick.write(1)
     })
 
@@ -52,7 +52,7 @@ describe("component-render", () => {
 })
 
 describe("signal-write", () => {
-  it("patches the bound checked state without rendering the component", () => {
+  it("patches the bound checked state without rendering the component", async () => {
     const log: Array<string> = []
 
     const checked = Signal(true)
@@ -68,7 +68,7 @@ describe("signal-write", () => {
     expect(screen.getByRole("checkbox", { name: "Enabled" })).toBeChecked()
     expect(log).toStrictEqual(["render"])
 
-    act(() => {
+    await act(() => {
       checked.write(false)
     })
 

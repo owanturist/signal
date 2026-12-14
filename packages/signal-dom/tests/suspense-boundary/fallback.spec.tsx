@@ -72,7 +72,7 @@ describe("errors", () => {
     expect(screen.getByText("failed")).toBeInTheDocument()
   })
 
-  it("delegates an error from an updated fallback to the enclosing error boundary", () => {
+  it("delegates an error from an updated fallback to the enclosing error boundary", async () => {
     const broken = Signal(false)
     const pending = deferred<string>()
 
@@ -96,7 +96,7 @@ describe("errors", () => {
 
     expect(screen.getByText("loading")).toBeInTheDocument()
 
-    act(() => broken.write(true))
+    await act(() => broken.write(true))
 
     expect(screen.getByText("failed")).toBeInTheDocument()
     expect(screen.queryByText("loading")).not.toBeInTheDocument()
@@ -234,7 +234,7 @@ describe("enclosing-boundary", () => {
     expect(screen.getByText("inner loading")).toBeInTheDocument()
     expect(log).toStrictEqual(["content"])
 
-    act(() => delay.write(true))
+    await act(() => delay.write(true))
 
     expect(screen.getByText("outer loading")).toBeInTheDocument()
     expect(log).toStrictEqual(["content"])
@@ -250,7 +250,7 @@ describe("enclosing-boundary", () => {
 })
 
 describe("update", () => {
-  it("reuses a prop-free fallback on parent-only updates", () => {
+  it("reuses a prop-free fallback on parent-only updates", async () => {
     const log: Array<string> = []
 
     const tick = Signal(0)
@@ -277,7 +277,7 @@ describe("update", () => {
     expect(log).toStrictEqual(["fallback"])
     expect(screen.getByRole("status")).toHaveTextContent("0loading")
 
-    act(() => tick.write(1))
+    await act(() => tick.write(1))
 
     expect(log).toStrictEqual(["fallback"])
     expect(screen.getByRole("status")).toHaveTextContent("1loading")
@@ -305,7 +305,7 @@ describe("update", () => {
     expect(screen.getByText("loading")).toBeInTheDocument()
     expect(log).toStrictEqual(["content"])
 
-    act(() => label.write("still loading"))
+    await act(() => label.write("still loading"))
 
     expect(screen.getByText("still loading")).toBeInTheDocument()
     expect(log).toStrictEqual(["content"])
@@ -319,7 +319,7 @@ describe("update", () => {
     expect(log).toStrictEqual(["content", "content"])
   })
 
-  it("updates a fallback prop without retrying unchanged pending content", () => {
+  it("updates a fallback prop without retrying unchanged pending content", async () => {
     const log: Array<string> = []
 
     const label = Signal("loading")
@@ -341,7 +341,7 @@ describe("update", () => {
     expect(screen.getByText("loading")).toBeInTheDocument()
     expect(log).toStrictEqual(["content"])
 
-    act(() => label.write("still loading"))
+    await act(() => label.write("still loading"))
 
     expect(screen.getByText("still loading")).toBeInTheDocument()
     expect(log).toStrictEqual(["content"])
@@ -349,7 +349,7 @@ describe("update", () => {
 })
 
 describe("unmount", () => {
-  it("replaces a hidden fallback's lifecycle when its component type changes", () => {
+  it("replaces a hidden fallback's lifecycle when its component type changes", async () => {
     const log: Array<string> = []
 
     const changed = Signal(false)
@@ -388,7 +388,7 @@ describe("unmount", () => {
     expect(screen.getByText("first loading")).toBeInTheDocument()
     expect(log).toStrictEqual(["first:start"])
 
-    act(() => changed.write(true))
+    await act(() => changed.write(true))
 
     expect(screen.getByText("second loading")).toBeInTheDocument()
     expect(log).toStrictEqual(["first:start", "first:stop", "second:start"])

@@ -47,7 +47,7 @@ describe("initial", () => {
 })
 
 describe("update", () => {
-  it("updates children before observed attributes and runs effects after both", () => {
+  it("updates children before observed attributes and runs effects after both", async () => {
     const log: Array<string> = []
 
     const value = Signal("first")
@@ -74,7 +74,7 @@ describe("update", () => {
     expect(screen.getByText("first")).toBeInTheDocument()
     expect(log).toStrictEqual(["first:first", "effect:first"])
 
-    act(() => value.write("second"))
+    await act(() => value.write("second"))
 
     expect(screen.getByText("second")).toBeInTheDocument()
     expect(log).toStrictEqual(["first:first", "effect:first", "second:second", "effect:second"])

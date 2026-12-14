@@ -14,7 +14,7 @@ describe("initial", () => {
 })
 
 describe("update", () => {
-  it("keeps content reactive after insertion into an element", () => {
+  it("keeps content reactive after insertion into an element", async () => {
     const container = document.createElement("main")
     const fragment = document.createDocumentFragment()
     const active = Signal(false)
@@ -25,7 +25,7 @@ describe("update", () => {
 
     expect(fragment).toHaveTextContent("")
 
-    act(root, () => {
+    await act(root, () => {
       container.append(fragment)
       active.write(true)
     })
@@ -33,7 +33,7 @@ describe("update", () => {
     expect(container).toHaveTextContent("visible")
     expect(fragment.childNodes).toHaveLength(0)
 
-    act(root, () => {
+    await act(root, () => {
       active.write(false)
     })
 
@@ -75,7 +75,7 @@ describe("unmount", () => {
 })
 
 describe("errors", () => {
-  it("removes retained output after a failed update in a relocated fragment", () => {
+  it("removes retained output after a failed update in a relocated fragment", async () => {
     const fragment = document.createDocumentFragment()
     const container = document.createElement("main")
     const broken = Signal(false)
@@ -96,7 +96,7 @@ describe("errors", () => {
 
     expect(container).toHaveTextContent("ready")
 
-    expect(() => act(root, () => broken.write(true))).toThrow(failure)
+    await expect(act(root, () => broken.write(true))).rejects.toThrow(failure)
 
     root.unmount()
 

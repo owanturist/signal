@@ -128,7 +128,7 @@ describe("callback-failure", () => {
     expect(text(root)).toBe("0")
     expect(log).toStrictEqual(["action"])
 
-    act(root, () => {
+    await act(root, () => {
       count.write(1)
     })
 

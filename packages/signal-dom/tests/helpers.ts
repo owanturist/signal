@@ -25,9 +25,7 @@ function render(node: Node, options: { container?: HTMLElement } = {}) {
     }
   })
 
-  function scopedAct(action: () => PromiseLike<unknown>): Promise<void>
-  function scopedAct(action: VoidFunction): void
-  function scopedAct(action: VoidFunction | (() => PromiseLike<unknown>)): void | Promise<void> {
+  function scopedAct(action?: VoidFunction | (() => PromiseLike<unknown>)): Promise<void> {
     return act(root, action)
   }
 

@@ -33,7 +33,7 @@ describe("initial", () => {
 })
 
 describe("update", () => {
-  it("replaces the error supplied to the same fallback when a retry throws a new value", () => {
+  it("replaces the error supplied to the same fallback when a retry throws a new value", async () => {
     const reason = Signal("first")
 
     const Content = () => {
@@ -49,13 +49,13 @@ describe("update", () => {
     const alert = screen.getByRole("alert")
     expect(alert).toHaveTextContent("first")
 
-    act(() => reason.write("second"))
+    await act(() => reason.write("second"))
 
     expect(screen.getByRole("alert")).toBe(alert)
     expect(alert).toHaveTextContent("second")
   })
 
-  it("updates its own reads while retaining failed-content dependencies", () => {
+  it("updates its own reads while retaining failed-content dependencies", async () => {
     const log: Array<string> = []
 
     const name = Signal("")
@@ -84,14 +84,14 @@ describe("update", () => {
     expect(screen.getByText("failed")).toBeInTheDocument()
     expect(log).toStrictEqual(["render:"])
 
-    act(() => {
+    await act(() => {
       label.write("enter a name")
     })
 
     expect(screen.getByText("enter a name")).toBeInTheDocument()
     expect(log).toStrictEqual(["render:"])
 
-    act(() => {
+    await act(() => {
       name.write("Alice")
     })
 
@@ -100,7 +100,7 @@ describe("update", () => {
     expect(log).toStrictEqual(["render:", "render:Alice"])
   })
 
-  it("updates fallback reads without retrying failed content through an enclosing boundary", () => {
+  it("updates fallback reads without retrying failed content through an enclosing boundary", async () => {
     const log: Array<string> = []
 
     const label = Signal("failed")
@@ -130,7 +130,7 @@ describe("update", () => {
     expect(screen.getByText("failed")).toBeInTheDocument()
     expect(log).toStrictEqual(["render"])
 
-    act(() => {
+    await act(() => {
       label.write("try again later")
     })
 
@@ -178,7 +178,7 @@ describe("enclosing-boundary", () => {
     expect(log).toStrictEqual([undefined, innerFailure])
   })
 
-  it("retains failed dependencies when a fallback error reaches an enclosing boundary", () => {
+  it("retains failed dependencies when a fallback error reaches an enclosing boundary", async () => {
     const log: Array<string> = []
 
     const name = Signal("")
@@ -210,7 +210,7 @@ describe("enclosing-boundary", () => {
     expect(screen.getByText("failed")).toBeInTheDocument()
     expect(log).toStrictEqual(["render:"])
 
-    act(() => {
+    await act(() => {
       name.write("Alice")
     })
 
@@ -258,7 +258,7 @@ describe("errors", () => {
         return <p title={title}>inner failed</p>
       },
     },
-  ])("routes a fallback $kind failure to the enclosing boundary", ({ create }) => {
+  ])("routes a fallback $kind failure to the enclosing boundary", async ({ create }) => {
     const Broken = () => {
       throw new Error("content failed")
     }
@@ -271,7 +271,7 @@ describe("errors", () => {
       </ErrorBoundary>,
     )
 
-    act(() => undefined)
+    await act()
 
     expect(screen.getByText("outer failed")).toBeInTheDocument()
     expect(screen.queryByText("inner failed")).not.toBeInTheDocument()

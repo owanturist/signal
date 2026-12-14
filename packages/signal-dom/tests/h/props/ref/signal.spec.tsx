@@ -25,7 +25,7 @@ describe("attach", () => {
 })
 
 describe("replacement", () => {
-  it("clears the old signal and assigns the retained element to the new signal before effects", ({
+  it("clears the old signal and assigns the retained element to the new signal before effects", async ({
     monitor,
   }) => {
     const log: Array<string> = []
@@ -52,7 +52,7 @@ describe("replacement", () => {
     expect(second.read(monitor)).toBeNull()
     expect(log).toStrictEqual(["ready"])
 
-    act(() => {
+    await act(() => {
       selected.write(false)
     })
 
@@ -63,7 +63,7 @@ describe("replacement", () => {
     unmount()
   })
 
-  it("clears the previous callback and publishes the retained element", ({ monitor }) => {
+  it("clears the previous callback and publishes the retained element", async ({ monitor }) => {
     const log: Array<HTMLDivElement | null> = []
 
     const element = Signal<HTMLDivElement | null>(null)
@@ -81,7 +81,7 @@ describe("replacement", () => {
     expect(element.read(monitor)).toBeNull()
     expect(log).toStrictEqual([node])
 
-    act(() => {
+    await act(() => {
       active.write(true)
     })
 

@@ -10,7 +10,7 @@ const ARRAY_SELECT_VALUE_ERROR = new TypeError(
 )
 
 describe("update", () => {
-  it("selects a matching option when the select's ref becomes a portal target", () => {
+  it("selects a matching option when the select's ref becomes a portal target", async () => {
     const target = Signal<HTMLSelectElement | null>(null)
     const Choice = () => (
       <>
@@ -27,12 +27,12 @@ describe("update", () => {
 
     const select = screen.getByRole("combobox", { name: "Choice" })
     expect(select).toHaveProperty("selectedIndex", -1)
-    act(() => undefined)
+    await act()
 
     expect(select).toHaveValue("remote")
   })
 
-  it("reapplies both controls when a source root retargets or unmounts its option group", () => {
+  it("reapplies both controls when a source root retargets or unmounts its option group", async () => {
     render(
       <>
         <select aria-label="First" value="remote">
@@ -59,7 +59,7 @@ describe("update", () => {
 
     expect(first).toHaveValue("remote")
     expect(second).toHaveProperty("selectedIndex", -1)
-    source.rerender(<Choices target={second} />)
+    await source.rerender(<Choices target={second} />)
 
     expect(first).toHaveProperty("selectedIndex", -1)
     expect(second).toHaveValue("remote")
@@ -68,7 +68,7 @@ describe("update", () => {
     expect(second).toHaveProperty("selectedIndex", -1)
   })
 
-  it("selects a portaled option when its reactive text becomes the controlled value", () => {
+  it("selects a portaled option when its reactive text becomes the controlled value", async () => {
     const label = Signal("Draft")
     render(
       <select aria-label="Choice" value="Ready">
@@ -83,10 +83,10 @@ describe("update", () => {
     )
 
     expect(select).toHaveProperty("selectedIndex", -1)
-    source.act(() => label.write("Ready"))
+    await source.act(() => label.write("Ready"))
 
     expect(select).toHaveValue("Ready")
-    source.act(() => label.write("Changed"))
+    await source.act(() => label.write("Changed"))
 
     expect(select).toHaveProperty("selectedIndex", -1)
   })
@@ -112,7 +112,7 @@ describe("update", () => {
         throw failure
       },
     }
-    expect(() =>
+    await expect(
       source.rerender(
         <>
           <Portal target={select}>
@@ -123,13 +123,13 @@ describe("update", () => {
           <p title={title} />
         </>,
       ),
-    ).toThrow(failure)
+    ).rejects.toThrow(failure)
 
     expect(screen.queryByRole("option", { name: "Speculative" })).toBeNull()
     expect(select).toHaveValue("edited")
   })
 
-  it("applies the value after option children are created or updated", () => {
+  it("applies the value after option children are created or updated", async () => {
     const value = Signal("b")
 
     const App = () => (
@@ -146,7 +146,7 @@ describe("update", () => {
       screen.getByRole("option", { name: "B" }),
     )
 
-    act(() => {
+    await act(() => {
       value.write("a")
     })
 
@@ -191,7 +191,7 @@ describe("user-edits", () => {
     expect(screen.getByRole("combobox", { name: "Controlled" })).toHaveValue("b")
     expect(screen.getByRole("combobox", { name: "Uncontrolled" })).toHaveValue("b")
 
-    act(() => tick.write(1))
+    await act(() => tick.write(1))
 
     expect(screen.getByRole("combobox", { name: "Controlled" })).toHaveValue("a")
     expect(screen.getByRole("combobox", { name: "Uncontrolled" })).toHaveValue("b")
@@ -213,7 +213,7 @@ describe("input-contract", () => {
 
   it.each([undefined, "missing"])(
     "clears an existing selection for an unmatched value: %s",
-    (next) => {
+    async (next) => {
       const value = Signal<string | undefined>("a")
 
       const App = () => (
@@ -227,7 +227,7 @@ describe("input-contract", () => {
 
       expect(screen.getByRole("combobox", { name: "Choice" })).toHaveValue("a")
 
-      act(() => value.write(next))
+      await act(() => value.write(next))
 
       expect(screen.getByRole("combobox", { name: "Choice" })).toHaveProperty("value", "")
       expect(screen.getByRole("combobox", { name: "Choice" })).toHaveProperty("selectedIndex", -1)
@@ -261,7 +261,7 @@ describe("input-contract", () => {
     ).toThrow(ARRAY_SELECT_VALUE_ERROR)
   })
 
-  it("applies selected directly to option elements without controlling the select value", () => {
+  it("applies selected directly to option elements without controlling the select value", async () => {
     const selected = Signal(false)
 
     const App = () => (
@@ -279,7 +279,7 @@ describe("input-contract", () => {
 
     expect(screen.getByRole("combobox", { name: "Choice" })).toHaveValue("a")
 
-    act(() => selected.write(true))
+    await act(() => selected.write(true))
 
     expect(screen.getByRole("combobox", { name: "Choice" })).toHaveValue("b")
   })
@@ -308,7 +308,7 @@ describe("removal", () => {
 
     expect(element).toHaveValue("a")
 
-    act(() => controlled.write(false))
+    await act(() => controlled.write(false))
 
     expect(element).toHaveProperty("value", "")
 
@@ -322,7 +322,7 @@ describe("removal", () => {
     expect(element).toHaveValue("b")
     source.unmount()
 
-    act(() => tick.write(1))
+    await act(() => tick.write(1))
 
     expect(element).toHaveValue("b")
   })

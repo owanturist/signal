@@ -6,7 +6,7 @@ import { act, mount, use, useEffect } from "@owanturist/signal-dom"
 import { text } from "../helpers"
 
 describe("component-render", () => {
-  it("compares dependencies with Object.is", () => {
+  it("compares dependencies with Object.is", async () => {
     const log: Array<number> = []
 
     const value = Signal(Number.NaN)
@@ -28,15 +28,15 @@ describe("component-render", () => {
 
     expect(log).toStrictEqual([Number.NaN])
 
-    act(root, () => {
+    await act(root, () => {
       tick.write(1)
     })
     expect(log).toStrictEqual([Number.NaN])
 
-    act(root, () => {
+    await act(root, () => {
       value.write(0)
     })
-    act(root, () => {
+    await act(root, () => {
       value.write(-0)
     })
     expect(log).toStrictEqual([Number.NaN, 0, -0])
@@ -59,7 +59,7 @@ describe("signal-write", () => {
     },
   ])(
     "runs once with the latest closure when a signal write coincides with $change",
-    ({ invalidate, expected }) => {
+    async ({ invalidate, expected }) => {
       const log: Array<string> = []
 
       const label = Signal("a")
@@ -86,7 +86,7 @@ describe("signal-write", () => {
 
       expect(log).toStrictEqual(["start:a:0"])
 
-      act(root, () => {
+      await act(root, () => {
         source.write(1)
         invalidate(label, tick)
       })
@@ -99,7 +99,7 @@ describe("signal-write", () => {
 })
 
 describe("dependency-change", () => {
-  it("re-runs after rendering and cleans up the previous dependency value first", () => {
+  it("re-runs after rendering and cleans up the previous dependency value first", async () => {
     const log: Array<string> = []
 
     const count = Signal(0)
@@ -123,14 +123,14 @@ describe("dependency-change", () => {
 
     expect(log).toStrictEqual(["render:0", "effect:0"])
 
-    act(root, () => {
+    await act(root, () => {
       count.write(1)
     })
 
     expect(log).toStrictEqual(["render:0", "effect:0", "render:1", "cleanup:0", "effect:1"])
   })
 
-  it("reruns when the array grows despite equal existing entries", () => {
+  it("reruns when the array grows despite equal existing entries", async () => {
     const log: Array<string> = []
 
     const dependencies = Signal<ReadonlyArray<number>>([])
@@ -159,12 +159,12 @@ describe("dependency-change", () => {
 
     expect(log).toStrictEqual(["start:0"])
 
-    act(root, () => {
+    await act(root, () => {
       dependencies.write([1])
     })
     expect(log).toStrictEqual(["start:0", "stop:0", "start:1"])
 
-    act(root, () => {
+    await act(root, () => {
       dependencies.write([1, 2])
     })
     expect(log).toStrictEqual(["start:0", "stop:0", "start:1", "stop:1", "start:3"])
@@ -172,7 +172,7 @@ describe("dependency-change", () => {
     root.unmount()
   })
 
-  it("reruns when the array shrinks despite equal remaining entries", () => {
+  it("reruns when the array shrinks despite equal remaining entries", async () => {
     const log: Array<string> = []
 
     const dependencies = Signal([1, 2])
@@ -201,12 +201,12 @@ describe("dependency-change", () => {
 
     expect(log).toStrictEqual(["start:3"])
 
-    act(root, () => {
+    await act(root, () => {
       dependencies.write([1])
     })
     expect(log).toStrictEqual(["start:3", "stop:3", "start:1"])
 
-    act(root, () => {
+    await act(root, () => {
       dependencies.write([])
     })
     expect(log).toStrictEqual(["start:3", "stop:3", "start:1", "stop:1", "start:0"])
@@ -214,7 +214,7 @@ describe("dependency-change", () => {
     root.unmount()
   })
 
-  it("uses the latest closure when a dependency changes", () => {
+  it("uses the latest closure when a dependency changes", async () => {
     const log: Array<string> = []
 
     const label = Signal("a")
@@ -236,7 +236,7 @@ describe("dependency-change", () => {
     expect(text(root)).toBe("a")
     expect(log).toStrictEqual(["a:0"])
 
-    act(root, () => {
+    await act(root, () => {
       label.write("b")
       source.write(1)
     })
@@ -245,7 +245,7 @@ describe("dependency-change", () => {
 })
 
 describe("cancellation", () => {
-  it("cancels a queued re-run when a later render restores the last-run dependencies", () => {
+  it("cancels a queued re-run when a later render restores the last-run dependencies", async () => {
     const log: Array<number> = []
 
     const value = Signal(0)
@@ -267,7 +267,7 @@ describe("cancellation", () => {
     const root = mount(<App />)
     expect(log).toStrictEqual([0])
 
-    act(root, () => {
+    await act(root, () => {
       value.write(1)
     })
     expect(log).toStrictEqual([0])
