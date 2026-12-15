@@ -54,6 +54,10 @@ interface NativeElementAttributes<TElement extends Element = Element>
    */
   readonly lang?: Bindable<string | undefined>
   /**
+   * Inserts trusted or sanitized HTML in place of JSX children. Null or undefined restores JSX children.
+   */
+  readonly unsafeHTML?: string | null | undefined
+  /**
    * Receives the element before effects and null on detach. Accepts a callback or writable signal. Callback use reads are untracked.
    */
   readonly ref?: Ref<TElement>

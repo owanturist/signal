@@ -74,4 +74,4 @@ function* nodes(rendered: Rendered): Generator<Node> {
 }
 
 export type { Container, DomScope }
-export { createElement, isContainer, nodes, rangeScope, remove }
+export { HTML_NAMESPACE, createElement, isContainer, nodes, rangeScope, remove }

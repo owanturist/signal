@@ -1,7 +1,7 @@
 // biome-ignore lint/style/noExcessiveLinesPerFile: Keep native property application and its lifecycle cleanup together.
 import type { Commit } from "./commit"
 import { EMPTY_PROVIDERS, type ProviderEnvironment } from "./context-environment"
-import { isContainer } from "./dom"
+import { HTML_NAMESPACE, isContainer } from "./dom"
 import { CONTROLLED_PROPERTIES, disposeBindings, patchBinding } from "./dom-bindings"
 import { writeRef } from "./dom-refs"
 import {
@@ -25,7 +25,6 @@ interface Handler {
   readonly listener: EventListener
 }
 
-const HTML_NAMESPACE = "http://www.w3.org/1999/xhtml"
 const XLINK_NAMESPACE = "http://www.w3.org/1999/xlink"
 const EVENT_NAME = /^on(?<event>.+?)(?<capture>Capture)?$/u
 const CAPITAL_LETTER = /[A-Z]/gu
@@ -401,6 +400,10 @@ function patchProperty(
   value: unknown,
   preparation: Preparation,
 ): void {
+  if (name === "unsafeHTML") {
+    return
+  }
+
   if (name === "ref" || EVENT_NAME.test(name) || CONTENT_PROPERTIES.has(name)) {
     applyProperty(element, name, previous, value, preparation.commit)
   } else {

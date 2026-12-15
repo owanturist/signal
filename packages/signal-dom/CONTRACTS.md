@@ -315,6 +315,12 @@ Recovery after effect, ref, binding, or commit failure needs assertions with cha
 | [`mount/foreign-document`](./tests/mount/foreign-document.spec.tsx) | element uses target's ownerDocument | Reactive SVG creation uses the foreign ownerDocument; native events and attach/detach refs target those elements. | Reuses mount/element commit-order; target changes alone do not require duplicate ordering tests. | Empty after unmount | Failed mount clears target content without altering surrounding nodes in the foreign document. |
 | [`portal`](./tests/portal.spec.tsx) | Appends its range to the target and preserves existing nodes. A null target skips mounting its children. | An unchanged target retains the subtree and its position after the host’s own children and among portals sharing the target. A different target remounts it. Fragment targets follow insertion into the document. | Reuses `mount/element` × `commit-order` for refs and effects in the source root. | Removal detaches the portal’s ranges, including nested portals, before ref and effect cleanup. Disposal completes even if a cleanup throws or unmounts the source root. A failed commit restores the ranges without detaching refs. | An error or suspension reaches the source boundary. Rerendering a portal into a target cleared by another root throws, and the source error boundary can display the diagnostic. Hidden portal content is restored on reveal, and a failed commit leaves no speculative target nodes. |
 
+### Unsafe HTML × content lifecycle
+
+| API path | initial | update | ownership-transition | rollback | input-contract |
+| --- | --- | --- | --- | --- | --- |
+| [`h/props/unsafe-html`](./tests/h/props/unsafe-html.spec.tsx) | The host's `innerHTML` parser creates DOM in table and SVG contexts; the prop stays off the host and JSX children are skipped. | Equal markup skips the setter; reactive markup assigns the new string to the same host and preserves external portal node identity and controlled selection. Unmount removes the host. | Raw markup disposes managed effects, refs, and listeners; `""` clears the content; null, undefined, or omission remounts JSX. Template content supports both forms. | A failed commit restores the original nodes and their order. | Accepts strings, null, undefined, or omission; rejects other values. Headless snapshots store the markup prop with no managed children. |
+
 ### Native element props × value lifecycle
 
 | API path / prop form | initial | update | removal | user-edits | input-contract |

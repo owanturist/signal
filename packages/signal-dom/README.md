@@ -145,6 +145,16 @@ Define components once as ordinary functions receiving props. JSX or `h(Counter,
 
 Children are passed through `props.children`. Fragments (`<>...</>`) and nested arrays group children without adding an HTML element. Use `keyed(id, fn)` to identify sibling nodes and scope hooks called inside its callback. A prop named `key` is an ordinary prop and does not assign node identity.
 
+Use `unsafeHTML` on a native element to render trusted or sanitized markup. SignalDOM assigns the string directly to the element's `innerHTML` without sanitizing it.
+
+```tsx
+<section unsafeHTML={trustedMarkup}>
+  <Preview />
+</section>
+```
+
+A string takes precedence over JSX children and disposes any previously mounted children, including their effects, refs, and listeners. The setter runs only when the string changes, and `""` leaves the element's own content empty. Pass `null`, `undefined`, or omit `unsafeHTML` to restore JSX children. SignalDOM reattaches any external portal nodes after an `innerHTML` assignment, preserving their identity. Snapshots retain the string in `props.unsafeHTML` with an empty `children` array.
+
 `mount(node, container)` unmounts the previous root and replaces ordinary content in the container. Portals from other roots stay in place. Elements, shadow roots, and document fragments are supported. Omitting the container renders snapshots without accessing the DOM. `root.unmount()` removes its rendered nodes, listeners, and refs.
 
 For tests, `await act(root, () => count.write(1))` runs an action and settles that root's pending renders, bindings, and effects. Use `await act(root)` to flush pending work without a callback. For asynchronous actions, `act` waits for the promise returned by the callback. Call it from test code outside the component render and lifecycle cycle, including outside component event handlers, timers, and promise continuations. Awaited `user-event` interactions do not need an extra `act` wrapper.
@@ -497,8 +507,6 @@ Do not swallow `use()` suspension in `try/catch`; recover with a promise's `.cat
 The [tests](./tests) cover these contracts. DOM tests use Testing Library queries and `user-event` for interactions.
 
 ## Roadmap
-
-**Raw HTML rendering.** Introduce an explicit API for inserting caller-supplied HTML, with contents managed separately from ordinary JSX children. Define updates, removal, transitions to and from managed children, and lifecycle cleanup. Make the caller's responsibility for supplying trusted or sanitized HTML clear.
 
 **Research: static context requirements.** Explore compiler analysis of context requirements across components, custom hooks, and callbacks, with diagnostics for missing required providers. Combine consumption across reachable branches and intersect provider guarantees across paths where a child slot renders. Resolve requirements within their actual provider scope: returned providers cannot satisfy the component's own reads or sibling consumers. Preserve callback execution ownership and transitive requirements across modules. Assess TypeScript or lint integration, distinguishing verified coverage, missing providers, and unknown dynamic composition.
 
