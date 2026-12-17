@@ -79,4 +79,53 @@ describe("after-await", () => {
     })
     expect(rule.reportAt("let result = read(source)")).toBeUndefined()
   })
+
+  it("reports reads after branches that may suspend and accepts paths that return first", () => {
+    expect(rule.reportFor("The read follows an if branch that may suspend.")).toBeDefined()
+    expect(rule.reportFor("The read follows an else branch that may suspend.")).toBeDefined()
+    expect(rule.reportAt("result = read(source)")).toBeUndefined()
+    expect(rule.reportAt("const synchronous = read(source)")).toBeUndefined()
+  })
+
+  it("accepts reads after branches that cannot suspend the callback", () => {
+    expect(rule.reportAt("const unsuspended = read(source) + offset")).toBeUndefined()
+    expect(rule.reportAt("const outerRead = read(source)")).toBeUndefined()
+  })
+
+  it("follows evaluation order through expressions", () => {
+    expect(rule.reportFor("An await nested in an initializer expression suspends.")).toBeDefined()
+    expect(rule.reportFor("An await in a call argument suspends.")).toBeDefined()
+    expect(rule.highlightAt("return read(await sources)")).toEqual({
+      span: "read(await sources)",
+      message: DEFERRED_USE_ERROR,
+    })
+    expect(rule.reportFor("A conditional operand may suspend.")).toBeDefined()
+    expect(rule.reportFor("A short-circuit operand may suspend.")).toBeDefined()
+    expect(rule.reportAt("const before = read(source) + (await cached)")).toBeUndefined()
+    expect(rule.reportAt("const other = flag ? await cached : read(source)")).toBeUndefined()
+  })
+
+  it("carries suspension into later loop iterations and past loop exits", () => {
+    expect(rule.reportFor("A later iteration starts after the previous await.")).toBeDefined()
+    expect(rule.reportFor("A while test runs again after the body suspends.")).toBeDefined()
+    expect(rule.reportFor("Continue carries the suspension into the next iteration.")).toBeDefined()
+    expect(rule.reportFor("Break carries the suspension past the loop.")).toBeDefined()
+    expect(rule.reportAt("const current = read(source) + item")).toBeUndefined()
+    expect(rule.reportFor("Each for await step suspends before the body.")).toBeDefined()
+    expect(rule.reportFor("Leaving a for await loop suspends.")).toBeDefined()
+    expect(rule.reportFor("A labeled break carries the suspension.")).toBeDefined()
+  })
+
+  it("follows suspension through try, catch, finally, and switch clauses", () => {
+    expect(rule.reportFor("The catch clause may start after the try block suspends.")).toBeDefined()
+    expect(rule.reportFor("The finally clause also runs after an early return.")).toBeDefined()
+    expect(rule.reportAt("log(read(Count))")).toBeUndefined()
+    expect(rule.reportFor("A suspended case falls through.")).toBeDefined()
+    expect(rule.reportFor("A suspended case breaks out of the switch.")).toBeDefined()
+  })
+
+  it("checks inline iterator callbacks with the enclosing callback", () => {
+    expect(rule.reportFor("An inline iterator callback runs after the await.")).toBeDefined()
+    expect(rule.reportAt("return async () => read(source)")).toBeUndefined()
+  })
 })
