@@ -9,12 +9,46 @@ import { Signal } from "./signal"
 class DerivedSignal<T> extends BaseSignal<T> {
   // the inner monitor proxies the setters to the outer monitor
   private readonly _monitor = new MonitorEmitter(() => {
-    if (this._equals(this._value, this._getValue(UNTRACKED_MONITOR))) {
-      // subscribe back to the dependencies
-      injectMonitor(this._getValue, this._monitor)
-    } else {
-      this._stale = true
-      enqueue((push) => push(this._emitters))
+    let subscribed = false
+
+    /**
+     * The getter's exceptions are swallowed: the readers re-run the getter on their next read
+     * and observe the exception there, or a fresh value. The readers never call equals,
+     * so its exception is rethrown to surface from the write.
+     */
+    let rethrow = false
+
+    try {
+      /**
+       * A stale value is not comparable: the getter threw on the last read,
+       * so the readers observed an exception rather than the value.
+       */
+      if (!this._stale) {
+        const value = this._getValue(UNTRACKED_MONITOR)
+
+        rethrow = true
+        const equal = this._equals(this._value, value)
+        rethrow = false
+
+        if (equal) {
+          // subscribe back to the dependencies
+          injectMonitor(this._getValue, this._monitor)
+          subscribed = true
+        }
+      }
+    } catch (error) {
+      if (rethrow) {
+        throw error
+      }
+    } finally {
+      /**
+       * The emitter is already detached from the dependencies, so unless it subscribed back,
+       * it treats the derived as changed, even when something threw.
+       */
+      if (!subscribed) {
+        this._stale = true
+        enqueue((push) => push(this._emitters))
+      }
     }
   }, true)._create()
 
