@@ -32,10 +32,13 @@ function injectMonitor<TResult>(
   const prevMonitor = implicitMonitor
 
   implicitMonitor = monitor
-  const result = execute(monitor)
-  implicitMonitor = prevMonitor
 
-  return result
+  try {
+    return execute(monitor)
+  } finally {
+    // restore even when the execution throws, otherwise the later implicit reads subscribe the wrong monitor
+    implicitMonitor = prevMonitor
+  }
 }
 
 function extractMonitor(): Monitor {
