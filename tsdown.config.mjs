@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs"
+import { readFile } from "node:fs/promises"
 import path from "node:path"
 import process from "node:process"
 import { minify } from "terser"
@@ -13,11 +13,11 @@ const INTERNALS = /^@owanturist\/internals\//u
  * Anything else, such as a devDependency, is a leak that consumers would not have installed.
  *
  * @param {string} cwd
- * @returns {Array<string>}
+ * @returns {Promise<Array<string>>}
  */
-function runtimeDependencies(cwd) {
+async function runtimeDependencies(cwd) {
   const { dependencies, peerDependencies } = JSON.parse(
-    readFileSync(path.join(cwd, "package.json"), "utf8"),
+    await readFile(path.join(cwd, "package.json"), "utf8"),
   )
 
   return Object.keys({ ...dependencies, ...peerDependencies })
@@ -69,7 +69,7 @@ function terserPlugin(format) {
   }
 }
 
-export default defineConfig(({ minify: shouldMinify }) => ({
+export default defineConfig(async ({ minify: shouldMinify }) => ({
   // the config is shared by the packages, so build in the package directory pnpm runs the script from
   cwd: process.cwd(),
   target: "es2020",
@@ -84,7 +84,7 @@ export default defineConfig(({ minify: shouldMinify }) => ({
   deps: {
     neverBundle: true,
     alwaysBundle: [INTERNALS],
-    onlyImport: runtimeDependencies(process.cwd()),
+    onlyImport: await runtimeDependencies(process.cwd()),
   },
   minify: false,
   outputOptions: (options, format) => ({

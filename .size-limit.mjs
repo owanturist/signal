@@ -10,11 +10,11 @@ export default [
     name: "signal-react",
     ignore: ["@owanturist/signal", "react", "use-sync-external-store"],
   },
-]
-  .flatMap((config) => [".js", ".cjs"].map((ext) => ({ ...config, ext })))
-  .map(({ name, ignore, ext }) => ({
+].flatMap(({ name, ignore }) =>
+  [".js", ".cjs"].map((ext) => ({
     name: `${name}/*${ext}`,
     path: `packages/${name}/dist/*${ext}`,
     gzip: true,
     ignore,
-  }))
+  })),
+)

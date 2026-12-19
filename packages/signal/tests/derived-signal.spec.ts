@@ -670,6 +670,7 @@ describe.concurrent("Signal(getter) garbage collection", () => {
     expect(source).toHaveEmittersSize(1)
     expect(derived).toHaveEmittersSize(0)
 
+    // biome-ignore lint/nursery/noUselessAssignment: releases the reference so the garbage collector can collect it
     derived = null
 
     await globalThis.gc?.({ execution: "async" })
