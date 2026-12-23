@@ -117,6 +117,7 @@ class FormUnitState<TInput, TError, TOutput> extends SignalFormState<
       // proxies the validated setter where `false` means revalidate
       // and `true` sets the validated state to `true`
       (next, monitor) => {
+        // biome-ignore lint/nursery/noMixedReturns: the switch is exhaustive, every path returns a value
         isValidated.write(() => {
           if (next || _transform.read(monitor)._transformer) {
             return true

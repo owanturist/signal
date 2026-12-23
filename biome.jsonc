@@ -8,7 +8,7 @@
   },
   "files": {
     "ignoreUnknown": false,
-    "includes": ["**/*", "!pnpm-lock.yaml", "!CHANGELOG.md"]
+    "includes": ["**/*", "!pnpm-lock.yaml", "!**/CHANGELOG.md", "!.changeset/*.md"]
   },
   "assist": {
     "enabled": true,
@@ -205,13 +205,15 @@
                 "skipBlankLines": true
               }
             },
-            "noMultiAssign": "info"
+            "noMultiAssign": "info",
+            "useThisInClassMethods": "off" // false-positives for overridable hooks (e.g. _clone, _getChildren) where subclasses depend on the instance-method shape
           },
 
           "correctness": {
             "useQwikClasslist": "off", // irrelevant
             "useQwikValidLexicalScope": "off", // irrelevant
             "noSolidDestructuredProps": "off", // irrelevant
+            "noReactNativeRawText": "off", // irrelevant
 
             "useImportExtensions": "off", // irrelevant,
             "noUndeclaredVariables": "off", // handled by TS
@@ -257,8 +259,20 @@
           },
 
           "nursery": {
-            "noReactNativeRawText": "off", // irrelevant
+            "usePackageJsonCpu": "off", // irrelevant, the packages are platform-agnostic JavaScript
+            "usePackageJsonEngines": "off", // irrelevant, the packages run in any JS environment
 
+            "useCapitalizedConstructors": "off", // the public API exposes PascalCase factories called without `new` (e.g. Signal(), FormUnit())
+            "noDanglingUnderscore": "off", // `_` prefix marks internal members, see the terser property mangling in tsdown.config.mjs
+            "noNull": "off", // null is a meaningful value in the public API (e.g. no error), and == null checks both null and undefined
+            "noExcessiveStatementsPerFunction": "info", // same reasoning as noExcessiveLinesPerFunction: indicate refactoring potential, but not too strict
+            "useEarlyContinue": "off", // conflicts with style/noContinue
+            "useDescribeFunctionTitle": "off", // conflicts with useValidTestTitle, which requires string titles
+            "useConsistentBooleanName": "off", // boolean names mirror the public API options (e.g. equals, touched) and type guards
+
+            "noTestGlobals": "off", // vitest globals are enabled, see `globals: true` in vitest.config.mjs and `vitest/globals` in tsconfig.json
+            "noTestHooks": "off", // hooks set up spies, mocks, fake timers and globals in setup files, test helpers and specs
+            "useTopLevelDescribe": "off", // a test file is a group on its own, and setup files register global hooks
             "useExplicitType": "off", // it is too much noise to enforce explicit types everywhere, even none module-public exports
             "useExplicitReturnType": "off", // same reasoning as useExplicitType: too noisy on non module-public exports
             "useAwaitThenable": "off", // false-positives
@@ -271,8 +285,7 @@
               // React components are defined as arrow functions
               "level": "error",
               "options": { "namedComponents": "arrowFunction" }
-            },
-            "useThisInClassMethods": "off" // false-positives for overridable hooks (e.g. _clone, _getChildren) where subclasses depend on the instance-method shape
+            }
           }
         }
       }
@@ -375,22 +388,29 @@
             "noExcessiveClassesPerFile": "off" // test files can have many test classes
           },
           "complexity": {
-            "noExcessiveLinesPerFunction": "off" // test `describe/it` blocks can be long
+            "noExcessiveLinesPerFunction": "off", // test `describe/it` blocks can be long
+            "noExcessiveNestedCallbacks": "off" // describe/it nesting often exceeds the default threshold
+          },
+          "correctness": {
+            "noComponentHookFactories": "off" // inline component factories are a common test pattern
           },
           "suspicious": {
             "noArrayIndexKey": "off", // array index keys are fine in tests
             "noConfusingVoidType": "off", // void is often used to follow source signatures
             "noMisplacedAssertion": "off", // false-positives when abstracting expect assertions in helper functions
-            "noShadow": "off" // shadowing is fine in tests
+            "noShadow": "off", // shadowing is fine in tests
+            "noConditionalExpect": "off" // conditional expect() is common in test helper utilities
           },
           "security": {
             "noSecrets": "off" // too much false-positives in tests
           },
           "nursery": {
-            "noConditionalExpect": "off", // conditional expect() is common in test helper utilities
-            "noComponentHookFactories": "off", // inline component factories are a common test pattern
-            "noExcessiveNestedCallbacks": "off", // describe/it nesting often exceeds the default threshold
             "useControlLabel": "off", // test controls are queried by data-testid, not by accessible label
+            "noExcessiveStatementsPerFunction": "off", // test `describe/it` blocks can be long
+            "useLowercaseTestTitle": "off", // test titles start with API names (e.g. "Signal#write()", "FormUnitOptions")
+            "useBlockStatementOverIife": "off", // IIFEs scope references in garbage collection tests, a block does not release them
+            "noExpectToHaveBeenCalledOnce": "off", // toHaveBeenCalledOnce() is preferred for readability
+            "useCalledWith": "off", // many spies (e.g. onRender) are checked for the call count only, their arguments are irrelevant
             "noThisOutsideOfClass": "off" // expect.extend matchers receive MatcherState via `this`
           }
         }

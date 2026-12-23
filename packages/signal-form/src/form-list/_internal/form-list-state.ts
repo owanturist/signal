@@ -158,7 +158,9 @@ class FormListState<TElement extends SignalForm = SignalForm> extends SignalForm
   public _setError(monitor: Monitor, setter: FormListErrorSetter<TElement>): void {
     const setters = isFunction(setter) ? setter(this._errorVerbose.read(monitor)) : setter
 
-    for (const [index, element] of entries(this._elements.read(monitor))) {
+    const elements = this._elements.read(monitor)
+
+    for (const [index, element] of entries(elements)) {
       const error = isNull(setters) ? setters : setters.at(index)
 
       if (!isUndefined(error)) {
@@ -185,7 +187,9 @@ class FormListState<TElement extends SignalForm = SignalForm> extends SignalForm
   public _setValidateOn(monitor: Monitor, setter: FormListValidateOnSetter<TElement>): void {
     const setters = isFunction(setter) ? setter(this._validateOnVerbose.read(monitor)) : setter
 
-    for (const [index, element] of entries(this._elements.read(monitor))) {
+    const elements = this._elements.read(monitor)
+
+    for (const [index, element] of entries(elements)) {
       const validateOn = isString(setters) ? setters : setters.at(index)
 
       if (!isUndefined(validateOn)) {
@@ -208,7 +212,9 @@ class FormListState<TElement extends SignalForm = SignalForm> extends SignalForm
   public _setTouched(monitor: Monitor, setter: FormListFlagSetter<TElement>): void {
     const setters = isFunction(setter) ? setter(this._touchedVerbose.read(monitor)) : setter
 
-    for (const [index, element] of entries(this._elements.read(monitor))) {
+    const elements = this._elements.read(monitor)
+
+    for (const [index, element] of entries(elements)) {
       const touched = isBoolean(setters) ? setters : setters.at(index)
 
       if (!isUndefined(touched)) {

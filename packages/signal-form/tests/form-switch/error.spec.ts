@@ -519,7 +519,7 @@ describe("when after trigger", () => {
 
   describe.each<
     [
-      ValidateStrategy,
+      strategy: ValidateStrategy,
       verbose: unknown,
       trigger?: (form: ReturnType<typeof setup>) => void | Promise<void>,
     ]

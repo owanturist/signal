@@ -251,13 +251,11 @@ describe("transform computed Signal's", () => {
       initialProps: { signal },
     })
 
-    let prev = result.current
-
     // produces initial result
     expect(result.current).toStrictEqual([false, true])
 
     // increments 1 -> 2
-    prev = result.current
+    let prev = result.current
     act(() => {
       signal.write(Counter.inc)
     })
@@ -310,13 +308,11 @@ describe("transform computed Signal's", () => {
       initialProps: { signal },
     })
 
-    let prev = result.current
-
     // produces initial result
     expect(result.current).toStrictEqual([false, true])
 
     // increments 1 -> 2
-    prev = result.current
+    let prev = result.current
     act(() => {
       signal.write(Counter.inc)
     })
