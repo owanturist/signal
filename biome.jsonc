@@ -8,7 +8,7 @@
   },
   "files": {
     "ignoreUnknown": false,
-    "includes": ["**/*", "!pnpm-lock.yaml", "!**/CHANGELOG.md"]
+    "includes": ["**/*", "!pnpm-lock.yaml", "!**/CHANGELOG.md", "!.changeset/*.md"]
   },
   "assist": {
     "enabled": true,
@@ -266,6 +266,13 @@
             "noDanglingUnderscore": "off", // `_` prefix marks internal members, see the terser property mangling in tsdown.config.mjs
             "noNull": "off", // null is a meaningful value in the public API (e.g. no error), and == null checks both null and undefined
             "noExcessiveStatementsPerFunction": "info", // same reasoning as noExcessiveLinesPerFunction: indicate refactoring potential, but not too strict
+            "useEarlyContinue": "off", // conflicts with style/noContinue
+            "useDescribeFunctionTitle": "off", // conflicts with useValidTestTitle, which requires string titles
+            "useConsistentBooleanName": "off", // boolean names mirror the public API options (e.g. equals, touched) and type guards
+
+            "noTestGlobals": "off", // vitest globals are enabled, see globals.d.ts in every package
+            "noTestHooks": "off", // shared hooks reset spies and mocks in setup files and test helpers
+            "useTopLevelDescribe": "off", // a test file is a group on its own, and setup files register global hooks
             "useExplicitType": "off", // it is too much noise to enforce explicit types everywhere, even none module-public exports
             "useExplicitReturnType": "off", // same reasoning as useExplicitType: too noisy on non module-public exports
             "useAwaitThenable": "off", // false-positives
@@ -402,6 +409,8 @@
             "noExcessiveStatementsPerFunction": "off", // test `describe/it` blocks can be long
             "useLowercaseTestTitle": "off", // test titles start with API names (e.g. "Signal#write()", "FormUnitOptions")
             "useBlockStatementOverIife": "off", // IIFEs scope references in garbage collection tests, a block does not release them
+            "noExpectToHaveBeenCalledOnce": "off", // toHaveBeenCalledOnce() is preferred for readability
+            "useCalledWith": "off", // many spies (e.g. onRender) are checked for the call count only, their arguments are irrelevant
             "noThisOutsideOfClass": "off" // expect.extend matchers receive MatcherState via `this`
           }
         }

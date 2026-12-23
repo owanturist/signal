@@ -32,7 +32,7 @@ it("returns the `factory` function result without tracking signals", () => {
   first.write({ count: 2 })
   second.write({ count: 3 })
   expect(screen.getByRole("button")).toHaveTextContent("3")
-  expect(onRender).toHaveBeenCalledTimes(0)
+  expect(onRender).not.toHaveBeenCalled()
   vi.clearAllMocks()
 
   rerender(<Component multiplier={2} />)
@@ -43,7 +43,7 @@ it("returns the `factory` function result without tracking signals", () => {
   first.write({ count: 3 })
   second.write({ count: 4 })
   expect(screen.getByRole("button")).toHaveTextContent("10")
-  expect(onRender).toHaveBeenCalledTimes(0)
+  expect(onRender).not.toHaveBeenCalled()
   vi.clearAllMocks()
 
   fireEvent.click(screen.getByRole("button"))

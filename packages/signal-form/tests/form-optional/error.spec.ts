@@ -309,7 +309,7 @@ describe("when after trigger", () => {
   }
 
   describe.each<
-    [ValidateStrategy, trigger?: (form: ReturnType<typeof setup>) => void | Promise<void>]
+    [strategy: ValidateStrategy, trigger?: (form: ReturnType<typeof setup>) => void | Promise<void>]
   >([
     ["onInit" as const],
 

@@ -37,7 +37,7 @@ describe("single Signal", () => {
       const count = signal.read(monitor)
 
       if (count === 2) {
-        return
+        return undefined
       }
 
       return () => {
