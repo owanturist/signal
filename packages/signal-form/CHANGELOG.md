@@ -1,5 +1,15 @@
 # @owanturist/signal-form
 
+## 0.5.2
+
+### Patch Changes
+
+- [#1135](https://github.com/owanturist/signal/pull/1135) [`7782e43`](https://github.com/owanturist/signal/commit/7782e43916d9d6235671b953e6e384510d740921) Thanks [@owanturist](https://github.com/owanturist)! - Internal refactor to comply with Biome `^2.6.10` lint rules: `FormList` reads its elements into a variable before iterating over them in `setError`, `setValidateOn`, and `setTouched`. No public API or behavior changes.
+
+- [#1126](https://github.com/owanturist/signal/pull/1126) [`1826dae`](https://github.com/owanturist/signal/commit/1826dae4fbbcd08b7acf519ba95e66b0cbd838c1) Thanks [@dependabot](https://github.com/apps/dependabot)! - Build with tsdown `^0.23.8` instead of `^0.23.4`.
+- Updated dependencies [[`1826dae`](https://github.com/owanturist/signal/commit/1826dae4fbbcd08b7acf519ba95e66b0cbd838c1), [`85f420d`](https://github.com/owanturist/signal/commit/85f420d143ec32447a7265b49e0addd584d677c5)]:
+  - @owanturist/signal@0.1.2
+
 ## 0.5.1
 
 ### Patch Changes
