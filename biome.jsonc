@@ -270,7 +270,7 @@
             "useDescribeFunctionTitle": "off", // conflicts with useValidTestTitle, which requires string titles
             "useConsistentBooleanName": "off", // boolean names mirror the public API options (e.g. equals, touched) and type guards
 
-            "noTestGlobals": "off", // vitest globals are enabled, see globals.d.ts in every package
+            "noTestGlobals": "off", // vitest globals are enabled, see `globals: true` in vitest.config.mjs and `vitest/globals` in tsconfig.json
             "noTestHooks": "off", // shared hooks reset spies and mocks in setup files and test helpers
             "useTopLevelDescribe": "off", // a test file is a group on its own, and setup files register global hooks
             "useExplicitType": "off", // it is too much noise to enforce explicit types everywhere, even none module-public exports
