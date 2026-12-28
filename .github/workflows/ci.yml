@@ -135,6 +135,9 @@ jobs:
     name: Size Limit
     runs-on: ubuntu-latest
     if: ${{ github.event_name == 'pull_request' }}
+    permissions:
+      contents: read # checkout
+      pull-requests: write # the comment with the sizes
 
     steps:
       - name: Checkout repository
