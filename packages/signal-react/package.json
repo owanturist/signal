@@ -43,7 +43,7 @@
   "devDependencies": {
     "@owanturist/internals": "workspace:*",
     "@owanturist/signal": "workspace:*",
-    "@testing-library/jest-dom": "^7.0.1",
+    "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
     "@types/react": "^19.3.3",
     "@types/use-sync-external-store": "^1.7.0",
