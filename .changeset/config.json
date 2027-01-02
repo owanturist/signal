@@ -2,6 +2,7 @@
   "$schema": "https://unpkg.com/@changesets/config@4.0.1/schema.json",
   "changelog": ["@changesets/changelog-github", { "repo": "owanturist/signal" }],
   "access": "public",
+  "format": false,
   "baseBranch": "master",
   "commit": false,
   "bumpVersionsWithWorkspaceProtocolOnly": true,
