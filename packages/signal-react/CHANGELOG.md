@@ -1,5 +1,15 @@
 # @owanturist/signal-react
 
+## 0.1.2
+
+### Patch Changes
+
+- [#1141](https://github.com/owanturist/signal/pull/1141) [`cf7bc00`](https://github.com/owanturist/signal/commit/cf7bc00ca6cd3bad06c8a31a0e0a606281325dc0) Thanks [@owanturist](https://github.com/owanturist)! - Minify the build with terser `^5.51.4` instead of `^5.51.2`.
+
+- [#1126](https://github.com/owanturist/signal/pull/1126) [`1826dae`](https://github.com/owanturist/signal/commit/1826dae4fbbcd08b7acf519ba95e66b0cbd838c1) Thanks [@dependabot](https://github.com/apps/dependabot)! - Build with tsdown `^0.23.8` instead of `^0.23.4`.
+- Updated dependencies [[`cf7bc00`](https://github.com/owanturist/signal/commit/cf7bc00ca6cd3bad06c8a31a0e0a606281325dc0), [`1826dae`](https://github.com/owanturist/signal/commit/1826dae4fbbcd08b7acf519ba95e66b0cbd838c1), [`85f420d`](https://github.com/owanturist/signal/commit/85f420d143ec32447a7265b49e0addd584d677c5)]:
+  - @owanturist/signal@0.1.2
+
 ## 0.1.1
 
 ### Patch Changes
